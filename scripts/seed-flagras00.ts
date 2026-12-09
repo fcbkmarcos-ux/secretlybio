@@ -13,10 +13,16 @@
 //
 // Conteúdo inicial montado a partir do perfil público @flagras00
 // (nome, bio, foto e reels em destaque). Nada aqui é definitivo: quando o
-// editor estiver funcionando, tudo pode ser trocado por lá. A foto e as
-// capas dos reels usam as URLs atuais do CDN do Instagram, que podem
-// expirar com o tempo — se alguma imagem sumir, basta trocar pela foto
-// enviada no editor.
+// editor estiver funcionando, tudo pode ser trocado por lá.
+//
+// As imagens NÃO usam mais links do CDN do Instagram: em 09/12/2026 os
+// links gerados de manhã já retornavam 403 (assinatura vencida) para a
+// foto de perfil e 2 das 3 capas. Por isso as fotos foram baixadas e
+// guardadas em `client/public/images/flagras00/` — o Vite as serve junto
+// com o site na Vercel e elas não expiram. Os reels em destaque são os
+// com capa legível e mais curtidas; o reel "Dia de treino" (o mais
+// curtido, 66 curtidas) ficou de fora porque a capa dele vem toda
+// preta — dá pra incluir depois com outra capa.
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { eq } from "drizzle-orm";
@@ -29,40 +35,36 @@ const SLUG = "flagras00";
 const PAGE_NAME = "flagras00";
 const PUBLIC_URL = `https://secretly.vercel.app/p/${SLUG}`;
 
-const AVATAR_URL =
-  "https://scontent.cdninstagram.com/v/t51.82787-19/792863851_17895490815605392_670812296729768260_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=100&ig_cache_key=GGskQi_QOiWl2pM-AESxitE6NE8JbmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=_Up-TKZRp9QQ7kNvwGrCvOd&_nc_oc=AdpT5EgvLfH7_QSCsODNHhSFpNqNOuzf9ekklAaAzSFoJZLNp_bCxJSsO8huc0kZtCDF_Xsc7xs98RDFVcBj0eCk&_nc_zt=24&_nc_ht=scontent.cdninstagram.com&_nc_gid=f6AiBuZJmJFsU7JxQNO-yA&_nc_ct=FQQ1Ciw8FQIVAgAAAA&oh=00_AQVvG-d7dUke6j9AnNOmxLBXMepoh9uMCk2pt3YYeAZFBw&oe=6B1F2BEA";
+const AVATAR_URL = "https://secretly.vercel.app/images/flagras00/avatar.jpg";
 
-/** Reels em destaque do perfil, com as capas atuais do CDN do Instagram. */
+/** Reels em destaque do perfil, com as capas salvas no projeto. */
 const HIGHLIGHTS = [
   {
     id: "seed-highlight-1",
-    internalName: "Reel em destaque",
-    title: "Reel em destaque",
+    internalName: "Conversa estranha",
+    title: "Conversa estranha",
     category: "Reels",
-    description: "O reel mais curtido do perfil.",
-    imageUrl:
-      "https://scontent-dfw6-2.cdninstagram.com/v/t51.71878-15/842529464_1916488669330204_6499840082709349431_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=BS3DDWi2kmgQ7kNvwHnJeXG&_nc_oc=AdrKgWZDSEiJlr6mmmRkcrxKoQ4Et-oR5QDlKIv2H8RJo_4uB-bKcXbuPtcyKe8OW0qqnlM5v2Wuwiq9FF4HqFfY&_nc_zt=23&_nc_ht=scontent-dfw6-2.cdninstagram.com&_nc_gid=f6AiBuZJmJFsU7JxQNO-yA&_nc_ct=FQQ1Ciw8FQoVBAAAAA&oh=00_AQUZqdAY6upBs4JQtQbIHjbc2slD4NiVzfkAnQAVoyyK9g&oe=6B1F0AF4",
-    destination: "https://www.instagram.com/reel/DeS0YzAO-z_/",
+    description: "Essa conversa estranha 😄",
+    imageUrl: "https://secretly.vercel.app/images/flagras00/reel-conversa.jpg",
+    destination: "https://www.instagram.com/reel/Dd9vbubSjAi/",
   },
   {
     id: "seed-highlight-2",
-    internalName: "Outro destaque",
-    title: "Outro destaque",
+    internalName: "Reel em destaque",
+    title: "Reel em destaque",
     category: "Reels",
-    description: "Um dos reels mais comentados do perfil.",
-    imageUrl:
-      "https://scontent-dfw5-2.cdninstagram.com/v/t51.71878-15/843397454_4677243352558274_2360548647377859876_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=c7g8WzkFLw8Q7kNvwH2_5Hq&_nc_oc=AdoqxhFYSCLo_6I3AbJqI1BOX7Jo_qB_pqtOENSuh4NdHeXpRDsmUMNucMWRsbwBjJotoWLywjGiKHopyx-hA9Q3&_nc_zt=23&_nc_ht=scontent-dfw5-2.cdninstagram.com&_nc_gid=f6AiBuZJmJFsU7JxQNO-yA&_nc_ct=FQQ1Ciw8FQoVBAAAAA&oh=00_AQVlQa87LbS6mJvf8q61H_Ni7nbq6M4c7IXOuVOUpWv6sA&oe=6B1F03CF",
-    destination: "https://www.instagram.com/reel/DefHHOoJe7G/",
+    description: "Um dos reels mais curtidos do perfil.",
+    imageUrl: "https://secretly.vercel.app/images/flagras00/reel-destaque.jpg",
+    destination: "https://www.instagram.com/reel/DesNKY_h2Dr/",
   },
   {
     id: "seed-highlight-3",
-    internalName: "Treino",
-    title: "Treino",
-    category: "Rotina",
-    description: "Dia de treino.",
-    imageUrl:
-      "https://scontent-dfw6-1.cdninstagram.com/v/t51.71878-15/833462042_1023545344029520_5249613126363414156_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=c7g8WzkFLw8Q7kNvwHnJeXG&_nc_oc=AdoqxhFYSCLo_6I3AbJqI1BOX7Jo_qB_pqtOENSuh4NdHeXpRDsmUMNucMWRsbwBjJotoWLywjGiKHopyx-hA9Q3&_nc_zt=23&_nc_ht=scontent-dfw6-1.cdninstagram.com&_nc_gid=f6AiBuZJmJFsU7JxQNO-yA&_nc_ct=FQQ1Ciw8FQoVBAAAAA&oh=00_AQVEV5G5Fg4SHdYeq8Z_H50XHF0-eem3qj9Wk6R_4rl-FQ&oe=6B1F2A37",
-    destination: "https://www.instagram.com/reel/Dd98_yAxwyC/",
+    internalName: "Bem baixo",
+    title: "Bem baixo",
+    category: "Reels",
+    description: "Bem baixo 😉😋",
+    imageUrl: "https://secretly.vercel.app/images/flagras00/reel-baixo.jpg",
+    destination: "https://www.instagram.com/reel/Dgvfl5Hu2ng/",
   },
 ];
 
