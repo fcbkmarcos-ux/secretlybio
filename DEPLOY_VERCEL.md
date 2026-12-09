@@ -54,11 +54,28 @@ DATABASE_URL='mysql://...:4000/test?sslaccept=strict' pnpm tsx scripts/migrate.t
 causa do SSL — por isso existe o `scripts/migrate.ts`, que usa o mesmo
 `getDb()` do app.)
 
+## 4b. Publicar a página /p/flagras00 sem depender do login (atalho)
+
+O login e o editor dependem das variáveis `MANUS_*` (ver seção 6). Mas a
+página pública não precisa de login: ela só lê a linha publicada no
+banco. O script `scripts/seed-flagras00.ts` cria essa linha com o
+conteúdo inicial do @flagras00 (nome, bio, foto, botão do Instagram e 3
+reels em destaque) — dá pra rodar logo depois das migrations:
+
+```bash
+DATABASE_URL='mysql://usuario.root:senha@gateway...:4000/test?sslaccept=strict' pnpm seed:flagras00
+```
+
+Ele é idempotente: rodar de novo só atualiza o conteúdo. Depois disso,
+`https://secretly.vercel.app/p/flagras00` já responde 200 — e o editor
+pode ser resolvido depois, sem pressa.
+
 ## 5. Testar
 
 - `https://secretly.vercel.app/api/health` → `{"status":"ok"}`
 - `https://secretly.vercel.app/` → abre a home
 - `https://secretly.vercel.app/login` → tela de login
+- `https://secretly.vercel.app/p/flagras00` → a página do @flagras00 (depois do seed)
 
 ## 6. O que ainda pode travar (sincero)
 
@@ -68,7 +85,9 @@ causa do SSL — por isso existe o `scripts/migrate.ts`, que usa o mesmo
   servidor sobe e a página pública funciona, mas o login vai falhar com
   `[OAuth] ERROR: MANUS_OAUTH_API_URL is not configured!`. Se você ainda tem
   o projeto original no Manus, copie essas variáveis para a Vercel. Se não
-  tem, o próximo passo é trocar a autenticação — não é só deploy.
+  tem, o próximo passo é trocar a autenticação — não é só deploy. **Mas
+  isso não trava a bio:** com o seed da seção 4b, a página pública já
+  funciona sem login; o que fica pendente é só o editor.
 - **Cold start:** no plano Hobby da Vercel a função dorme quando fica sem
   uso; a primeira visita pode demorar alguns segundos, e o TiDB também
   acorda devagar. É normal no grátis.
@@ -78,9 +97,12 @@ causa do SSL — por isso existe o `scripts/migrate.ts`, que usa o mesmo
 
 ## 7. Colocar na bio do Instagram (@flagras00)
 
-Depois do login funcionar: crie a presell, publique com o slug `flagras00`
-e coloque na bio:
+Depois do seed (seção 4b), o link já funciona — não precisa esperar o
+login. Coloque na bio:
 
 ```
 https://secretly.vercel.app/p/flagras00
 ```
+
+Quando o login estiver funcionando, dá pra editar a página no editor
+visual; o conteúdo do seed é só o ponto de partida.
