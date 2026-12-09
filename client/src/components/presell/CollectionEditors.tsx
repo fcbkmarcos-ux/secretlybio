@@ -1,0 +1,293 @@
+import { useEffect, useState } from "react";
+import { ArrowUpRight, GripVertical, ImagePlus, Link2, MessageCircle, Plus, Trash2, Zap, Phone, Mail, CalendarDays, Download, Sparkles, Globe2 } from "lucide-react";
+import { SiFacebook, SiInstagram, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
+import type { IconType } from "react-icons";
+import { toast } from "sonner";
+import type { PresellConfig, PresellButton, PresellHighlight, PresellSocial } from "@shared/presell";
+import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
+import { MediaPicker } from "./MediaPicker";
+import { duplicateId, moveItem, socialNetworkOptions, validatePublicLink, type ConfigSetter } from "./editor-utils";
+
+type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
+
+const socialIconMap: Record<PresellSocial["network"], IconType> = {
+  instagram: SiInstagram,
+  telegram: SiTelegram,
+  whatsapp: SiWhatsapp,
+  tiktok: SiTiktok,
+  youtube: SiYoutube,
+  x: SiX,
+  facebook: SiFacebook,
+  website: Globe2,
+  custom: Link2,
+};
+const socialColors: Record<PresellSocial["network"], string> = {
+  instagram: "#e86fb8", telegram: "#48a8e7", whatsapp: "#42c97b", tiktok: "#f3f3f3",
+  youtube: "#ff5454", x: "#f3f3f3", facebook: "#7caaf2", website: "#d8c8e6", custom: "#d8c8e6",
+};
+const networkLabel = (network: PresellSocial["network"]) => socialNetworkOptions.find(option => option.value === network)?.label ?? "Link";
+
+function moveDrag(event: React.DragEvent, action: (from: number) => void) {
+  event.preventDefault();
+  const from = Number(event.dataTransfer.getData("text/plain"));
+  if (Number.isInteger(from)) action(from);
+}
+
+function DragHandle({ index }: { index: number }) {
+  return <button type="button" draggable className="drag-handle" aria-label="Arraste para reordenar" onDragStart={event => {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(index));
+  }}><GripVertical size={16} /></button>;
+}
+
+export function SocialsEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  const add = () => {
+    if (config.socials.length >= 30) return toast.error("Limite de 30 redes por presell.");
+    const item: PresellSocial = { id: duplicateId(), network: "instagram", label: "Instagram", url: "", enabled: false, color: socialColors.instagram, size: 28 };
+    setConfig(current => ({ ...current, socials: [...current.socials, item] }));
+  };
+  const update = (id: string, patch: Partial<PresellSocial>) => setConfig(current => ({ ...current, socials: current.socials.map(item => item.id === id ? { ...item, ...patch } : item) }));
+  const reorder = (from: number, to: number) => setConfig(current => ({ ...current, socials: moveItem(current.socials, from, to) }));
+  const duplicate = (social: PresellSocial) => {
+    if (config.socials.length >= 30) return toast.error("Limite de 30 redes por presell.");
+    setConfig(current => ({ ...current, socials: [...current.socials, { ...social, id: duplicateId(), label: `${social.label} (cópia)`, enabled: false }] }));
+  };
+  const remove = (social: PresellSocial) => {
+    if (!window.confirm(`Excluir o link “${social.label || networkLabel(social.network)}” desta presell?`)) return;
+    setConfig(current => ({ ...current, socials: current.socials.filter(item => item.id !== social.id) }));
+  };
+  return <Group title="Redes sociais" description={`${config.socials.length}/30 · ícones de marca oficiais e links independentes`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Adicionar rede</button>}>
+    {config.socials.length === 0 ? <div className="empty-state-inline">Adicione suas redes; destinos nunca são preenchidos automaticamente.</div> : <div className="collection-stack">{config.socials.map((social, index) => {
+      const Icon = socialIconMap[social.network];
+      const linkError = validatePublicLink(social.url);
+      return <article key={social.id} className={`collection-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
+        <header className="collection-card-heading"><DragHandle index={index} /><div className="social-logo-chip" style={{ color: social.color }}><Icon size={20} /></div><strong>{social.label || networkLabel(social.network)}</strong><span className="collection-count">{index + 1}</span>
+          <ReorderButtons canMoveUp={index > 0} canMoveDown={index < config.socials.length - 1} onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)} />
+          <button type="button" className="delete-btn" aria-label="Excluir rede social" onClick={() => remove(social)}><Trash2 size={15} /></button>
+        </header>
+        <div className="editor-fields-grid compact-fields">
+          <SelectField label="Rede e ícone oficial" value={social.network} options={socialNetworkOptions} onChange={network => update(social.id, { network, label: social.label === networkLabel(social.network) ? networkLabel(network) : social.label, color: social.color === socialColors[social.network] ? socialColors[network] : social.color })} />
+          <Field label="Nome acessível" value={social.label} maxLength={240} placeholder={networkLabel(social.network)} onChange={label => update(social.id, { label })} />
+          <Field label="URL" value={social.url} maxLength={2048} placeholder="https://..." onChange={url => update(social.id, { url })} help={linkError || "Links tel:, mailto: e HTTP(S) seguros são aceitos."} />
+          <ColorField label="Cor do ícone" value={social.color} onChange={color => update(social.id, { color })} />
+          <RangeField label="Tamanho do ícone" value={social.size} min={18} max={64} onChange={size => update(social.id, { size })} unit="px" />
+        </div>
+        <footer className="collection-card-footer"><Toggle label="Ativar esta rede" checked={social.enabled} onChange={enabled => update(social.id, { enabled })} /><button type="button" className="subtle-action" onClick={() => duplicate(social)}>Duplicar</button></footer>
+      </article>;
+    })}</div>}
+  </Group>;
+}
+
+const defaultButton = (appearance: PresellConfig["appearance"]): PresellButton => {
+  return {
+    id: duplicateId(),
+    internalName: "Novo botão",
+    title: "",
+    description: "",
+    url: "",
+    icon: "arrow",
+    iconPosition: "right",
+    enabled: false,
+    visible: true,
+    openInNewTab: true,
+    inheritGlobalBackground: true,
+    style: {
+      backgroundType: "gradient",
+      backgroundColor: appearance.buttonColor,
+      gradientStart: appearance.accent,
+      gradientEnd: appearance.accent2,
+      textColor: "#21132c",
+      width: "full",
+      height: 46,
+      fontSize: 13,
+      fontWeight: 700,
+      borderRadius: 10,
+      borderColor: appearance.borderColor,
+      borderWidth: 1,
+      shadow: 16,
+      glow: 12,
+      animation: "none",
+      marginTop: 0,
+      marginBottom: 0,
+    },
+  };
+};
+
+const buttonIconOptions = [
+  { value: "none", label: "Sem ícone" }, { value: "arrow", label: "Seta externa" },
+  { value: "link", label: "Link" }, { value: "message", label: "Mensagem" },
+  { value: "phone", label: "Telefone" }, { value: "mail", label: "E-mail" },
+  { value: "calendar", label: "Calendário" }, { value: "download", label: "Download" },
+  { value: "sparkles", label: "Brilho" },
+] as const;
+const buttonIcons = { arrow: ArrowUpRight, link: Link2, message: MessageCircle, phone: Phone, mail: Mail, calendar: CalendarDays, download: Download, sparkles: Sparkles };
+
+export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  const add = () => {
+    if (config.buttons.length >= 50) return toast.error("Limite de 50 botões por presell.");
+    setConfig(current => ({ ...current, buttons: [...current.buttons, defaultButton(current.appearance)] }));
+  };
+  const update = (id: string, patch: Partial<PresellButton>) => setConfig(current => ({ ...current, buttons: current.buttons.map(item => item.id === id ? { ...item, ...patch } : item) }));
+  const updateStyle = (id: string, patch: Partial<PresellButton["style"]>) => setConfig(current => ({ ...current, buttons: current.buttons.map(item => item.id === id ? { ...item, style: { ...item.style, ...patch } } : item) }));
+  const reorder = (from: number, to: number) => setConfig(current => ({ ...current, buttons: moveItem(current.buttons, from, to) }));
+  const duplicate = (item: PresellButton) => {
+    if (config.buttons.length >= 50) return toast.error("Limite de 50 botões por presell.");
+    setConfig(current => ({ ...current, buttons: [...current.buttons, { ...structuredClone(item), id: duplicateId(), internalName: `${item.internalName} (cópia)`, enabled: false }] }));
+  };
+  const remove = (item: PresellButton) => {
+    if (!window.confirm(`Excluir o botão “${item.internalName || item.title || "sem nome"}” desta presell?`)) return;
+    setConfig(current => ({ ...current, buttons: current.buttons.filter(button => button.id !== item.id) }));
+  };
+  return <Group title="Botões de ação" description={`${config.buttons.length}/50 · cada botão tem destino e estilo próprios`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo botão</button>}>
+    {config.buttons.length === 0 ? <div className="empty-state-inline">Não há botão nesta presell. Adicione apenas destinos que você configurou.</div> : <div className="collection-stack">{config.buttons.map((item, index) => {
+      const linkError = validatePublicLink(item.url);
+      const Icon = item.icon === "none" ? null : buttonIcons[item.icon];
+      return <article key={item.id} className={`collection-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
+        <header className="collection-card-heading"><DragHandle index={index} /><div className="social-logo-chip"><Zap size={17} /></div><strong>{item.internalName || item.title || "Novo botão"}</strong><span className="collection-count">{index + 1}</span>
+          <ReorderButtons canMoveUp={index > 0} canMoveDown={index < config.buttons.length - 1} onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)} />
+          <button type="button" className="delete-btn" aria-label="Excluir botão" onClick={() => remove(item)}><Trash2 size={15} /></button>
+        </header>
+        <div className="editor-fields-grid compact-fields">
+          <Field label="Nome interno" value={item.internalName} maxLength={240} placeholder="Ex.: Ação principal" onChange={internalName => update(item.id, { internalName })} />
+          <Field label="Título público" value={item.title} maxLength={240} placeholder="Ex.: Fale comigo" onChange={title => update(item.id, { title })} />
+          <Field label="Descrição auxiliar" value={item.description} maxLength={240} placeholder="Opcional" onChange={description => update(item.id, { description })} />
+          <Field label="URL de destino" value={item.url} maxLength={2048} placeholder="https://..." onChange={url => update(item.id, { url })} help={linkError || "Destino não preenchido automaticamente."} />
+          {/* A biblioteca visual de ícones abaixo já escolhe o ícone; o
+              select anterior repetia o mesmo campo. */}
+          <div className="button-icon-library" role="group" aria-label="Biblioteca visual de ícones para o botão">
+            {buttonIconOptions.map(option => { const OptionIcon = option.value === "none" ? null : buttonIcons[option.value]; return <button type="button" key={option.value} aria-label={option.label} aria-pressed={item.icon === option.value} title={option.label} className={item.icon === option.value ? "selected" : ""} onClick={() => update(item.id, { icon: option.value })}>{OptionIcon ? <OptionIcon size={17} /> : <span aria-hidden="true">—</span>}<small>{option.label}</small></button>; })}
+          </div>
+          <SelectField label="Posição do ícone" value={item.iconPosition} options={[{ value: "left", label: "Esquerda" }, { value: "right", label: "Direita" }]} onChange={iconPosition => update(item.id, { iconPosition })} />
+          <SelectField label="Abertura do link" value={item.openInNewTab ? "new" : "same"} options={[{ value: "new", label: "Nova aba" }, { value: "same", label: "Mesma aba" }]} onChange={value => update(item.id, { openInNewTab: value === "new" })} />
+          <SelectField label="Largura" value={item.style.width} options={[{ value: "full", label: "100%" }, { value: "auto", label: "Automática" }]} onChange={width => updateStyle(item.id, { width })} />
+        </div>
+        <details className="style-details"><summary>Estilo individual deste botão</summary>
+          <div className="editor-fields-grid compact-fields">
+            <Toggle label="Herdar cor global dos botões" checked={item.inheritGlobalBackground} onChange={inheritGlobalBackground => update(item.id, { inheritGlobalBackground })} />
+            {!item.inheritGlobalBackground && <>
+              <SelectField label="Fundo" value={item.style.backgroundType} options={[{ value: "solid", label: "Cor sólida" }, { value: "gradient", label: "Gradiente" }]} onChange={backgroundType => updateStyle(item.id, { backgroundType })} />
+              <ColorField label="Cor de fundo" value={item.style.backgroundColor} onChange={backgroundColor => updateStyle(item.id, { backgroundColor })} />
+              <ColorField label="Gradiente: início" value={item.style.gradientStart} onChange={gradientStart => updateStyle(item.id, { gradientStart })} />
+              <ColorField label="Gradiente: fim" value={item.style.gradientEnd} onChange={gradientEnd => updateStyle(item.id, { gradientEnd })} />
+            </>}
+            <ColorField label="Cor do texto" value={item.style.textColor} onChange={textColor => updateStyle(item.id, { textColor })} />
+            <ColorField label="Cor da borda" value={item.style.borderColor} onChange={borderColor => updateStyle(item.id, { borderColor })} />
+            <RangeField label="Altura" value={item.style.height} min={32} max={96} onChange={height => updateStyle(item.id, { height })} unit="px" />
+            <RangeField label="Tamanho da fonte" value={item.style.fontSize} min={8} max={28} onChange={fontSize => updateStyle(item.id, { fontSize })} unit="px" />
+            <RangeField label="Peso da fonte" value={item.style.fontWeight} min={300} max={900} step={100} onChange={fontWeight => updateStyle(item.id, { fontWeight })} />
+            <RangeField label="Arredondamento" value={item.style.borderRadius} min={0} max={48} onChange={borderRadius => updateStyle(item.id, { borderRadius })} unit="px" />
+            <RangeField label="Espessura da borda" value={item.style.borderWidth} min={0} max={8} onChange={borderWidth => updateStyle(item.id, { borderWidth })} unit="px" />
+            <RangeField label="Sombra" value={item.style.shadow} min={0} max={40} onChange={shadow => updateStyle(item.id, { shadow })} unit="px" />
+            <RangeField label="Brilho" value={item.style.glow} min={0} max={40} onChange={glow => updateStyle(item.id, { glow })} unit="px" />
+            <RangeField label="Margem superior" value={item.style.marginTop} min={0} max={80} onChange={marginTop => updateStyle(item.id, { marginTop })} unit="px" />
+            <RangeField label="Margem inferior" value={item.style.marginBottom} min={0} max={80} onChange={marginBottom => updateStyle(item.id, { marginBottom })} unit="px" />
+            <SelectField label="Animação discreta" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulso suave" }, { value: "float", label: "Flutuação suave" }]} onChange={animation => updateStyle(item.id, { animation })} />
+          </div>
+        </details>
+        <footer className="collection-card-footer"><Toggle label="Ativo" checked={item.enabled} onChange={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })} /><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar</button>
+          {/* Um só interruptor de exibição: antes "Ativo" e "Visível" eram
+              dois controles para o mesmo efeito (a página pública exige os
+              dois). Ativar o botão agora também o deixa visível; o campo
+              `visible` continua no schema por compatibilidade. */}
+          <span className="button-preview-chip" style={{ color: item.style.textColor, background: item.inheritGlobalBackground ? config.appearance.buttonColor : item.style.backgroundType === "gradient" ? `linear-gradient(110deg, ${item.style.gradientStart}, ${item.style.gradientEnd})` : item.style.backgroundColor, borderRadius: `${item.style.borderRadius}px` }}>{Icon && <Icon size={14} />} {item.title || "Prévia do título"}</span>
+        </footer>
+      </article>;
+    })}</div>}
+  </Group>;
+}
+
+const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | "custom">, [number, number]> = { "1:1": [1000, 1000], "4:5": [1000, 1250], "3:4": [900, 1200], "9:16": [900, 1600], "2:3": [800, 1200], "4:3": [1200, 900], "3:2": [1200, 800], "16:9": [1600, 900] };
+
+export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
+  useEffect(() => {
+    setSelectedId(current => current && config.highlights.some(item => item.id === current) ? current : config.highlights[0]?.id ?? null);
+  }, [config.highlights]);
+  const add = () => {
+    if (config.highlights.length >= 40) return toast.error("Limite de 40 destaques por presell.");
+    const item: PresellHighlight = {
+      id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
+      imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
+      overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom",
+    };
+    setConfig(current => ({ ...current, highlights: [...current.highlights, item] }));
+    setSelectedId(item.id);
+  };
+  const update = (id: string, patch: Partial<PresellHighlight>) => setConfig(current => ({ ...current, highlights: current.highlights.map(item => item.id === id ? { ...item, ...patch } : item) }));
+  const reorder = (from: number, to: number) => setConfig(current => ({ ...current, highlights: moveItem(current.highlights, from, to) }));
+  const duplicate = (item: PresellHighlight) => {
+    if (config.highlights.length >= 40) return toast.error("Limite de 40 destaques por presell.");
+    setConfig(current => ({ ...current, highlights: [...current.highlights, { ...structuredClone(item), id: duplicateId(), internalName: `${item.internalName} (cópia)`, enabled: false }] }));
+  };
+  const remove = (item: PresellHighlight) => {
+    if (!window.confirm(`Excluir o destaque “${item.internalName || item.title || "sem nome"}”?`)) return;
+    setConfig(current => ({ ...current, highlights: current.highlights.filter(highlight => highlight.id !== item.id) }));
+    if (selectedId === item.id) setSelectedId(current => current === item.id ? config.highlights.find(highlight => highlight.id !== item.id)?.id ?? null : current);
+  };
+  return <Group title="Destaques" description={`${config.highlights.length}/40 · cada cartão tem sua imagem, conteúdo e destino`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo destaque</button>}>
+    {config.highlights.length === 0 ? <div className="empty-state-inline">Adicione os trabalhos que queira mostrar; um cartão sem destino não será um link clicável.</div> : <>
+      <div className="highlights-minimap" aria-label="Mapa visual dos destaques">
+        <div className="highlights-minimap-heading"><strong>Mapa dos destaques</strong><span>{config.highlights.length}/40</span></div>
+        <div className="highlights-minimap-grid">
+          {config.highlights.map((item, index) => <button type="button" key={item.id} className={selectedId === item.id ? "selected" : ""} aria-label={`Editar ${item.internalName || item.title || `Destaque ${index + 1}`}`} aria-pressed={selectedId === item.id} onClick={() => setSelectedId(item.id)}>
+            {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" /> : <span className="highlights-minimap-empty"><ImagePlus size={14} /></span>}
+            <small>{item.internalName || item.title || `Destaque ${index + 1}`}</small><i>{index + 1}</i>
+          </button>)}
+          <button type="button" className="highlights-minimap-add" onClick={add}><Plus size={16} /><small>Novo</small></button>
+        </div>
+      </div>
+      <div className="collection-stack">{config.highlights.map((item, index) => {
+      const linkError = validatePublicLink(item.destination);
+      const effectiveAspect = item.aspectRatio === "auto" ? config.layout.highlightAspect : item.aspectRatio;
+      const [width, height] = item.shape === "square" ? [1000, 1000] : effectiveAspect === "custom" ? [1200, Math.round(1200 / item.customAspectRatio)] : ratioDimensions[effectiveAspect];
+      return <article key={item.id} className={`collection-card ${dragOver === index ? "drag-over" : ""} ${selectedId === item.id ? "selected-collection-card" : ""}`} onClick={() => setSelectedId(item.id)} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
+        <header className="collection-card-heading"><DragHandle index={index} /><img className="highlight-thumbnail" src={item.imageUrl || undefined} alt="" loading="lazy" width={44} height={36} /><strong>{item.internalName || item.title || "Novo destaque"}</strong><span className="collection-count">{index + 1}</span>
+          <ReorderButtons canMoveUp={index > 0} canMoveDown={index < config.highlights.length - 1} onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)} />
+          <button type="button" className="delete-btn" aria-label="Excluir destaque" onClick={event => { event.stopPropagation(); remove(item); }}><Trash2 size={15} /></button>
+        </header>
+        <div className="editor-fields-grid compact-fields">
+          <Field label="Nome interno" value={item.internalName} maxLength={240} onChange={internalName => update(item.id, { internalName })} />
+          <Field label="Título público" value={item.title} maxLength={240} onChange={title => update(item.id, { title })} />
+          <Field label="Categoria" value={item.category} maxLength={240} onChange={category => update(item.id, { category })} />
+          <Field label="Texto de identificação" value={item.label} maxLength={240} onChange={label => update(item.id, { label })} />
+          <Field label="Descrição" value={item.description} maxLength={4000} multiline onChange={description => update(item.id, { description })} />
+          <Field label="URL de destino" value={item.destination} maxLength={2048} placeholder="Opcional: https://..." onChange={destination => update(item.id, { destination })} help={linkError || "Sem URL, o cartão não executará ação nem terá href vazio."} />
+        </div>
+        <MediaPicker pageId={pageId} label="Imagem do destaque" currentUrl={item.imageUrl} images={images} targetWidth={width} targetHeight={height} imagePositionX={item.imagePositionX} imagePositionY={item.imagePositionY} imageZoom={item.imageZoom} imageRotation={item.imageRotation} imageFlipX={item.imageFlipX} imageFlipY={item.imageFlipY} imageFitMode={item.imageFitMode} onTransformChange={patch => update(item.id, patch)} onSelect={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onSelectExisting={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onRemoveImage={image => setConfig(current => ({
+          ...current,
+          profile: { ...current.profile, avatar: { ...current.profile.avatar, url: current.profile.avatar.url === image.imageUrl ? "" : current.profile.avatar.url } },
+          highlights: current.highlights.map(highlight => highlight.imageUrl === image.imageUrl ? { ...highlight, imageUrl: "" } : highlight),
+          appearance: { ...current.appearance, backgroundImageUrl: current.appearance.backgroundImageUrl === image.imageUrl ? "" : current.appearance.backgroundImageUrl },
+        }))} />
+        <details className="style-details"><summary>Formato, imagem, overlay e textos</summary>
+          <div className="editor-fields-grid compact-fields">
+            <SelectField label="Formato" value={item.shape} options={[{ value: "card", label: "Cartão" }, { value: "wide", label: "Largo" }, { value: "square", label: "Quadrado" }]} onChange={shape => update(item.id, { shape })} />
+            {item.shape === "square" ? <p className="field-help">Proporção fixa: 1:1.</p> : <><SelectField label="Proporção" value={item.aspectRatio} options={[{ value: "1:1", label: "1:1 · Quadrado" }, { value: "4:5", label: "4:5 · Retrato" }, { value: "3:4", label: "3:4 · Retrato" }, { value: "9:16", label: "9:16 · Stories" }, { value: "2:3", label: "2:3 · Vertical" }, { value: "4:3", label: "4:3 · Paisagem" }, { value: "3:2", label: "3:2" }, { value: "16:9", label: "16:9 · Paisagem" }, { value: "custom", label: "Personalizado" }, { value: "auto", label: "Usar layout" }]} onChange={aspectRatio => update(item.id, { aspectRatio })} />{item.aspectRatio === "custom" && <RangeField label="Proporção personalizada" value={item.customAspectRatio} min={0.25} max={4} step={0.01} onChange={customAspectRatio => update(item.id, { customAspectRatio })} unit=":1" />}</>}
+            <Toggle label="Herdar cor global dos destaques" checked={item.inheritGlobalBorderColor} onChange={inheritGlobalBorderColor => update(item.id, { inheritGlobalBorderColor })} />
+            {!item.inheritGlobalBorderColor && <ColorField label="Cor da borda" value={item.borderColor} onChange={borderColor => update(item.id, { borderColor })} />}
+            <ColorField label="Overlay" value={item.overlayColor} onChange={overlayColor => update(item.id, { overlayColor })} />
+            <RangeField label="Largura máxima" value={item.width} min={80} max={800} onChange={width => update(item.id, { width })} unit="px" />
+            {item.shape === "square" ? <p className="field-help">A altura acompanha a largura no formato quadrado.</p> : <RangeField label="Altura mínima" value={item.height} min={80} max={1000} onChange={height => update(item.id, { height })} unit="px" />}
+            <RangeField label="Borda" value={item.borderWidth} min={0} max={8} onChange={borderWidth => update(item.id, { borderWidth })} unit="px" />
+            <RangeField label="Arredondamento" value={item.borderRadius} min={0} max={48} onChange={borderRadius => update(item.id, { borderRadius })} unit="px" />
+            <RangeField label="Sombra" value={item.shadow} min={0} max={40} onChange={shadow => update(item.id, { shadow })} unit="px" />
+            <RangeField label="Opacidade do overlay" value={item.overlayOpacity} min={0} max={1} step={0.05} onChange={overlayOpacity => update(item.id, { overlayOpacity })} />
+            {/*
+              Posição da imagem: o stage do MediaPicker acima já permite
+              arrastar/zoom — os sliders repetidos foram removidos.
+            */}
+            <SelectField label="Alinhamento do texto" value={item.textAlignment} options={[{ value: "left", label: "Esquerda" }, { value: "center", label: "Centro" }, { value: "right", label: "Direita" }]} onChange={textAlignment => update(item.id, { textAlignment })} />
+            <SelectField label="Posição do texto" value={item.textPosition} options={[{ value: "top", label: "Topo" }, { value: "center", label: "Centro" }, { value: "bottom", label: "Base" }]} onChange={textPosition => update(item.id, { textPosition })} />
+          </div>
+        </details>
+        <footer className="collection-card-footer"><Toggle label="Ativo" checked={item.enabled} onChange={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })} /><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar</button></footer>
+        {/* Um só interruptor de exibição: "Ativo" e "Visível" duplicavam o
+            mesmo efeito (a página pública exige os dois). Ativar o destaque
+            agora também o deixa visível; `visible` segue no schema. */}
+      </article>;
+    })}</div></>}
+  </Group>;
+}

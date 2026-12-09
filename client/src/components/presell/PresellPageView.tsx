@@ -1,0 +1,369 @@
+import {
+  ArrowUpRight, CalendarDays, Download, Globe2, Link2, Mail, MessageCircle, Phone, Sparkles,
+} from "lucide-react";
+import { SiFacebook, SiInstagram, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
+import type { IconType } from "react-icons";
+import React, { type CSSProperties, type ReactNode } from "react";
+import type { PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
+import { validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
+import { useState, type FormEvent } from "react";
+
+type SocialBrand = PresellSocial["network"];
+const socialBrands: Partial<Record<SocialBrand, IconType>> = {
+  instagram: SiInstagram, telegram: SiTelegram, whatsapp: SiWhatsapp, tiktok: SiTiktok,
+  youtube: SiYoutube, x: SiX, facebook: SiFacebook,
+};
+
+const actionIcons = {
+  none: null, arrow: ArrowUpRight, link: Link2, message: MessageCircle, phone: Phone,
+  mail: Mail, calendar: CalendarDays, download: Download, sparkles: Sparkles,
+};
+
+/** Marca um link de saída com a UTM da origem do visitante. */
+function taggedHref(raw: string, utmSource?: UtmSource | null): string | undefined {
+  const safe = safeHref(raw);
+  if (!safe) return undefined;
+  return withUtm(safe, utmSource);
+}
+
+function safeHref(raw: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    return ["https:", "http:", "mailto:", "tel:"].includes(url.protocol) && !url.username && !url.password ? raw : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function cssUrl(raw: string): string {
+  if (raw.startsWith("/manus-storage/") && !raw.includes("..") && !raw.includes("\\")) return `url(${JSON.stringify(raw)})`;
+  const safe = safeHref(raw);
+  if (!safe || !/^https?:/i.test(safe)) return "none";
+  return `url(${JSON.stringify(new URL(safe).href)})`;
+}
+
+function textStyle(style: TextStyle): CSSProperties {
+  return {
+    color: style.inheritGlobalColor ? "var(--pv-global-text-color)" : style.color,
+    fontFamily: style.inheritGlobalFont ? "var(--pv-global-font-family)" : `'${style.fontFamily}', sans-serif`,
+    fontSize: `${style.fontSize}px`,
+    fontWeight: style.fontWeight,
+    textAlign: style.alignment,
+    lineHeight: style.lineHeight,
+    letterSpacing: `${style.letterSpacing}px`,
+    marginTop: `${style.marginTop}px`,
+    marginBottom: `${style.marginBottom}px`,
+    whiteSpace: style.preserveLineBreaks ? "pre-wrap" : "normal",
+    display: style.visible ? undefined : "none",
+  };
+}
+
+function pageBackground(config: PresellConfig): CSSProperties {
+  const appearance = config.appearance;
+  const direction = `${appearance.gradientDirection}deg`;
+  const pageShadows = [
+    appearance.shadow > 0 ? `0 ${appearance.shadow / 3}px ${appearance.shadow}px #0008` : "",
+    appearance.borderGlow > 0 ? `0 0 ${appearance.borderGlow}px ${appearance.borderColor}66` : "",
+  ].filter(Boolean).join(", ") || "none";
+  let base: string = appearance.backgroundColor;
+  if (appearance.backgroundType === "linear") base = `linear-gradient(${direction}, ${appearance.gradientStart}, ${appearance.gradientEnd})`;
+  // Radial: o centro é fixo em 50% 50%. Antes `gradientDirection` (graus,
+  // 0–360) era usado como porcentagem de posição, deslocando o gradiente
+  // para fora da página (ex.: 135%). O ângulo só vale para o linear.
+  // A ordem das cores também foi corrigida para coincidir com o linear
+  // (início → fim), em vez de invertida.
+  if (appearance.backgroundType === "radial") base = `radial-gradient(ellipse at 50% 50%, ${appearance.gradientStart}, ${appearance.gradientEnd} 75%)`;
+  if (appearance.backgroundType === "image") {
+    const image = cssUrl(appearance.backgroundImageUrl);
+    // "Escurecimento" (brightness): aumentar o slider deve escurecer.
+    // Antes a opacidade era `1 - brightness * opacity`, ou seja, aumentar
+    // o slider clareava a imagem — o inverso do rótulo.
+    if (image !== "none") base = `linear-gradient(rgba(16, 12, 22, ${appearance.brightness * appearance.opacity}), rgba(16, 12, 22, ${appearance.brightness * appearance.opacity})), ${image}`;
+  }
+  const radialAccent = `radial-gradient(ellipse at 50% 12%, ${appearance.accent}${Math.round(appearance.brightness * appearance.opacity * 55).toString(16).padStart(2, "0")}, transparent 43%)`;
+  const radialSecondary = `radial-gradient(ellipse at 100% 50%, ${appearance.accent2}${Math.round(appearance.brightness * appearance.opacity * 38).toString(16).padStart(2, "0")}, transparent 43%)`;
+  // Enquadramento da imagem de fundo (editado no MediaPicker): posição e
+  // ajuste são aplicados aqui. Rotação/espelho são persistidos, mas o CSS
+  // `background-image` não suporta rotação/espelho — por isso o zoom só
+  // afeta o modo "free" (em cover/contain o navegador define o tamanho).
+  const backgroundFit = appearance.backgroundImageFitMode === "fit" ? "contain" : appearance.backgroundImageFitMode === "free" ? `${Math.round(appearance.backgroundImageZoom * 100)}% auto` : "cover";
+  return {
+    backgroundColor: appearance.backgroundColor,
+    backgroundImage: `${radialAccent}, ${radialSecondary}, ${base}`,
+    backgroundSize: appearance.backgroundType === "image" ? `auto, auto, ${backgroundFit}` : "auto, auto, cover",
+    backgroundPosition: appearance.backgroundType === "image" ? `center top, center top, ${appearance.backgroundImagePositionX}% ${appearance.backgroundImagePositionY}%` : "center top",
+    color: appearance.textColor,
+    border: `1px solid ${appearance.borderColor}`,
+    boxShadow: pageShadows,
+    fontFamily: `'${appearance.fontFamily}', sans-serif`,
+    fontSize: `${appearance.fontSize}px`,
+    fontWeight: appearance.fontWeight,
+    lineHeight: appearance.lineHeight,
+    letterSpacing: `${appearance.letterSpacing}px`,
+    "--accent": appearance.accent,
+    "--accent2": appearance.accent2,
+    "--page": appearance.backgroundColor,
+    "--pv-global-text-color": appearance.textColor,
+    "--pv-global-font-family": appearance.fontFamily,
+    "--pv-highlight-color": appearance.highlightColor,
+    "--pv-opacity": appearance.opacity,
+    "--pv-transparency": appearance.transparency,
+    "--pv-blur": `${appearance.blur}px`,
+    "--pv-glow": `${appearance.glow}px`,
+    "--pv-border-glow": `${appearance.borderGlow}px`,
+    "--pv-shadow": `${appearance.shadow}px`,
+    "--pv-border-color": appearance.borderColor,
+  } as CSSProperties;
+}
+
+function isSectionVisible(config: PresellConfig, key: keyof PresellConfig["layout"]["sectionVisibility"]): boolean {
+  return config.layout.sectionVisibility[key];
+}
+
+function SocialLogo({ network, size }: { network: SocialBrand; size: number }) {
+  const Brand = socialBrands[network];
+  if (Brand) return <Brand size={size} aria-hidden="true" focusable="false" />;
+  if (network === "website") return <Globe2 size={size} aria-hidden="true" />;
+  return <Link2 size={size} aria-hidden="true" />;
+}
+
+function ButtonContent({ config, item }: { config: PresellConfig; item: PresellConfig["buttons"][number] }) {
+  const Icon = actionIcons[item.icon];
+  const titleStyle: TextStyle = {
+    ...config.textStyles.buttonTitle,
+    color: item.style.textColor,
+    fontSize: item.style.fontSize,
+    fontWeight: item.style.fontWeight,
+  };
+  return <>
+    {item.icon !== "none" && item.iconPosition === "left" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
+    <span className="pv-button-copy">
+      <strong style={textStyle(titleStyle)}>{item.title}</strong>
+      {item.description && <small style={textStyle(config.textStyles.buttonDescription)}>{item.description}</small>}
+    </span>
+    {item.icon !== "none" && item.iconPosition === "right" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
+  </>;
+}
+
+function Avatar({ config }: { config: PresellConfig }) {
+  const avatar = config.profile.avatar;
+  const radius = avatar.shape === "circle" ? "50%" : avatar.shape === "rounded" ? "22%" : "10px";
+  const frameStyle: CSSProperties = {
+    width: `${avatar.size}px`, height: `${avatar.size}px`, borderRadius: radius,
+    border: `${avatar.borderWidth}px solid ${avatar.borderColor}`,
+    boxShadow: `0 0 0 ${Math.max(0, avatar.glow / 4)}px ${avatar.borderColor}22, 0 0 0 ${avatar.glow / 2}px ${avatar.borderColor}22, 0 0 ${avatar.glow}px ${avatar.borderColor}55, 0 ${avatar.shadow / 2}px ${avatar.shadow * 2}px #0008`,
+  };
+  const imageStyle: CSSProperties = {
+    objectPosition: `${avatar.positionX}% ${avatar.positionY}%`,
+    objectFit: avatar.imageFitMode === "fit" ? "contain" : "cover",
+    transform: `translate(${(avatar.positionX - 50) / 2}%, ${(avatar.positionY - 50) / 2}%) scale(${avatar.zoom}) rotate(${avatar.imageRotation}deg) scaleX(${avatar.imageFlipX ? -1 : 1}) scaleY(${avatar.imageFlipY ? -1 : 1})`,
+    transformOrigin: `${avatar.positionX}% ${avatar.positionY}%`,
+  };
+  const nameIsPublic = config.layout.sectionVisibility.name && config.profile.visibility.name && config.textStyles.name.visible;
+  const publicName = nameIsPublic ? config.profile.name.trim() : "";
+  const initials = publicName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "✦";
+  const alignSelf = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
+  return <div className="pv-avatar-area" style={{ alignSelf }}>
+    <div className="pv-avatar-frame" style={frameStyle}>
+      {avatar.url ? <img className="pv-avatar-image" src={avatar.url} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} /> : <span className="pv-avatar-fallback" aria-label="Foto de perfil ainda não definida">{initials}</span>}
+    </div>
+  </div>;
+}
+
+function ProfileStatus({ config }: { config: PresellConfig }) {
+  if (!config.profile.status.trim() || !config.textStyles.status.visible) return null;
+  return <div className="public-top" style={textStyle(config.textStyles.status)}><span className="live-dot" aria-hidden="true" />{config.profile.status}</div>;
+}
+
+function PublicSocials({ config, utmSource }: { config: PresellConfig; utmSource?: UtmSource | null }) {
+  const items = config.socials.filter(item => item.enabled && item.url && safeHref(item.url));
+  if (items.length === 0) return null;
+  return <nav className="social-row" aria-label="Redes sociais">{items.map(item => <a
+    key={item.id} href={taggedHref(item.url, utmSource)} target="_blank" rel="noopener noreferrer"
+    aria-label={item.label || item.network} title={item.label || item.network}
+    data-analytics-event="social_click" data-analytics-id={item.id}
+    style={{ color: item.color, width: `${item.size + 10}px`, height: `${item.size + 10}px`, borderColor: `${item.color}55`, boxShadow: `0 2px var(--pv-shadow, 16px) #0008, 0 0 var(--pv-border-glow, 0px) ${item.color}55` }}
+  ><SocialLogo network={item.network} size={item.size} /></a>)}</nav>;
+}
+
+function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b" }) {
+  const items = config.buttons.filter(item => item.enabled && item.visible && item.title.trim() && safeHref(item.url));
+  if (!items.length) return null;
+  // Teste A/B: só o botão principal (o 1º) tem variante B. Sem login, sem
+  // etapas: a variante é sorteada no servidor a cada carregamento.
+  const ab = config.abTest;
+  const abActive = ab.enabled && abVariant === "b" && ab.variantBTitle.trim().length > 0;
+  const justify = config.layout.buttonPosition === "left" ? "flex-start" : config.layout.buttonPosition === "right" ? "flex-end" : "center";
+  return <section className="pv-buttons-section" aria-label="Links">
+    {config.textStyles.sectionTitle.visible && <h2 className="section-heading" style={textStyle(config.textStyles.sectionTitle)}><span>LINKS</span><i /></h2>}
+    <div className="pv-buttons" style={{ justifyContent: justify }}>
+    {items.map((item, index) => {
+      const isMain = index === 0 && abActive;
+      const displayItem = isMain ? { ...item, title: ab.variantBTitle } : item;
+      const style = item.style;
+      const background = isMain
+        ? ab.variantBBackgroundColor
+        : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
+      const textColor = isMain ? ab.variantBTextColor : style.textColor;
+      const buttonStyle: CSSProperties = {
+        width: style.width === "full" ? "100%" : "auto", minHeight: `${style.height}px`,
+        marginTop: `${style.marginTop}px`, marginBottom: `${style.marginBottom}px`,
+        borderRadius: `${style.borderRadius}px`, border: `${style.borderWidth}px solid ${style.borderColor}`,
+        background, color: style.textColor, fontSize: `${style.fontSize}px`, fontWeight: style.fontWeight,
+        boxShadow: `0 ${Math.max(1, style.shadow / 3)}px ${style.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${style.borderColor}55, 0 0 ${style.glow}px ${style.gradientStart}55`,
+      };
+      return <a
+        className={`public-cta pv-button ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} ${item.iconPosition === "left" ? "pv-icon-left" : ""}`}
+        key={item.id} href={taggedHref(item.url, utmSource)} target={item.openInNewTab ? "_blank" : undefined}
+        rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
+        data-analytics-event="button_click" data-analytics-id={item.id}
+        aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
+      ><ButtonContent config={config} item={displayItem} /></a>;
+    })}
+    </div>
+  </section>;
+}
+
+function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSource?: UtmSource | null }) {
+  const items = config.highlights.filter(item => item.enabled && item.visible);
+  if (!items.length) return null;
+  const aspect = config.layout.highlightAspect.replace(":", " / ");
+  return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
+    {config.textStyles.sectionTitle.visible && <h2 className="section-heading" style={textStyle(config.textStyles.sectionTitle)}><span>{config.sectionTitles.highlights || "EM DESTAQUE"}</span><i /></h2>}
+    <div className={`highlight-grid pv-highlight-grid pv-highlight-cols-${config.layout.highlightColumns}`} style={{ gridTemplateColumns: `repeat(${config.layout.highlightColumns}, minmax(0, 1fr))`, gap: `${config.layout.spacingHorizontal}px` }}>
+      {items.map(item => {
+        const style: CSSProperties = {
+          aspectRatio: item.shape === "square" ? "1 / 1" : item.aspectRatio === "auto" ? aspect : item.aspectRatio === "custom" ? String(item.customAspectRatio) : item.aspectRatio.replace(":", " / "),
+          width: "100%", maxWidth: `${item.width}px`, minHeight: item.shape === "square" ? undefined : `${item.height}px`,
+          border: `${item.borderWidth}px solid ${item.inheritGlobalBorderColor ? config.appearance.highlightColor : item.borderColor}`, borderRadius: `${item.borderRadius}px`,
+          boxShadow: `0 ${item.shadow / 3}px ${item.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${item.borderColor}55`,
+          "--pv-overlay": item.overlayColor, "--pv-overlay-opacity": item.overlayOpacity,
+          "--pv-text-align": item.textAlignment,
+          "--pv-text-position": item.textPosition === "top" ? "flex-start" : item.textPosition === "center" ? "center" : "flex-end",
+          "--pv-text-block-align": item.textAlignment === "left" ? "flex-start" : item.textAlignment === "right" ? "flex-end" : "center",
+        } as CSSProperties;
+        const contents = <>
+          {item.imageUrl && <img src={item.imageUrl} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="lazy" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%` }} />}
+          <div className="highlight-overlay" style={{ textAlign: item.textAlignment }}>
+            {item.category && <small style={textStyle(config.textStyles.highlightCategory)}>{item.category}</small>}
+            {item.title && <strong style={textStyle(config.textStyles.highlightTitle)}>{item.title}</strong>}
+            {item.description && <span style={textStyle(config.textStyles.highlightDescription)}>{item.description}</span>}
+            {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)}>{item.label}</small>}
+          </div>
+        </>;
+        const href = taggedHref(item.destination, utmSource);
+        return href ? <a className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} href={href} target="_blank" rel="noopener noreferrer" style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ")}>{contents}</a>
+          : <div className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} style={style} role="group" aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Destaque"}>{contents}</div>;
+      })}
+    </div>
+  </section>;
+}
+
+
+/**
+ * Formulário de captura de lead — sem login, sem etapas extras.
+ * Abre direto na página pública; o visitante digita nome + WhatsApp e
+ * envia. Com JS, o envio é via fetch e a confirmação aparece na hora;
+ * sem JS, o formulário faz POST normal e o servidor redireciona de
+ * volta para a página com ?lead=ok, onde a confirmação é exibida.
+ */
+function LeadForm({ config, slug, leadSubmitted, leadError }: { config: PresellConfig; slug?: string; leadSubmitted?: boolean; leadError?: boolean }) {
+  const capture = config.leadCapture;
+  const [name, setName] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [sent, setSent] = useState(leadSubmitted ?? false);
+  const [error, setError] = useState<string | null>(leadError ? "Não foi possível registrar agora. Tente novamente." : null);
+  const [sending, setSending] = useState(false);
+  if (!capture.enabled) return null;
+  if (sent) return <section className="pv-lead-form" aria-live="polite"><p className="pv-lead-success">{capture.successMessage}</p></section>;
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const whatsappError = validateWhatsApp(whatsapp);
+    if (!name.trim()) { setError("Informe seu nome."); return; }
+    if (whatsappError) { setError(whatsappError); return; }
+    if (!slug) { setError("Não foi possível registrar agora."); return; }
+    setSending(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/leads/submit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, name: name.trim(), whatsapp: whatsapp.trim() }),
+      });
+      const result = (await response.json()) as { ok?: boolean; error?: string };
+      if (result.ok) setSent(true);
+      else setError(result.error ?? "Não foi possível registrar agora.");
+    } catch {
+      setError("Não foi possível registrar agora. Verifique a conexão e tente novamente.");
+    } finally {
+      setSending(false);
+    }
+  };
+  return <section className="pv-lead-form" aria-label={capture.title}>
+    <h2>{capture.title}</h2>
+    {capture.subtitle && <p>{capture.subtitle}</p>}
+    <form action="/api/leads/submit" method="post" onSubmit={(event) => void submit(event)}>
+      <input type="hidden" name="slug" value={slug ?? ""} />
+      <input type="hidden" name="backTo" value={slug ? `/p/${slug}` : ""} />
+      <label><span>Nome</span><input name="name" value={name} onChange={event => setName(event.target.value)} maxLength={160} autoComplete="name" placeholder="Seu nome" /></label>
+      <label><span>WhatsApp</span><input name="whatsapp" value={whatsapp} onChange={event => setWhatsapp(event.target.value)} maxLength={32} autoComplete="tel" inputMode="tel" placeholder="(11) 99999-9999" /></label>
+      {error && <p role="alert" className="pv-lead-error">{error}</p>}
+      <button type="submit" disabled={sending}>{sending ? "Enviando…" : capture.buttonLabel}</button>
+    </form>
+  </section>;
+}
+
+function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean }): ReactNode {
+  const profile = config.profile;
+  const independentBadge = id === "status" && profile.visibility.badge && Boolean(profile.badge.trim());
+  if (!isSectionVisible(config, id) && id !== "name" && !independentBadge) return null;
+  switch (id) {
+    case "status": {
+      const showStatus = isSectionVisible(config, "status") && profile.visibility.status && profile.status.trim() && config.textStyles.status.visible;
+      const showBadge = profile.visibility.badge && profile.badge.trim();
+      if (!showStatus && !showBadge) return null;
+      const justifyContent = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
+      return <div key={id} className="pv-profile-status" style={{ justifyContent }}>
+        {showStatus && <ProfileStatus config={config} />}
+        {showBadge && <span className="pv-badge pv-status-badge" aria-label="Selo do perfil">{profile.badge}</span>}
+      </div>;
+    }
+    case "avatar": return profile.visibility.avatar ? <Avatar key={id} config={config} /> : null;
+    case "name": {
+      if (!isSectionVisible(config, "name")) return null;
+      const hasPublicName = profile.visibility.name && config.textStyles.name.visible && profile.name.trim();
+      const headingStyle = textStyle({ ...config.textStyles.name, visible: true });
+      return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}</h1>;
+    }
+    case "handle": return profile.visibility.handle && profile.handle.trim() ? <div key={id} className="handle" style={textStyle(config.textStyles.handle)}>{profile.handle}</div> : null;
+    case "subtitle": return profile.visibility.subtitle && profile.subtitle.trim() ? <p key={id} className="pv-subtitle" style={textStyle(config.textStyles.subtitle)}>{profile.subtitle}</p> : null;
+    case "description": return profile.visibility.description && profile.description.trim() ? <p key={id} className="bio" style={textStyle(config.textStyles.description)}>{profile.description}</p> : null;
+    case "socials": return profile.visibility.socials ? <PublicSocials key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "buttons": return profile.visibility.buttons ? <PublicButtons key={id} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} /> : null;
+    case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;
+    case "highlights": return profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "footer": return profile.visibility.footer && profile.footer.trim() ? <footer key={id} className="public-footer" style={textStyle(config.textStyles.footer)}>{profile.footer.split("✦").map((part, i) => <span key={`${i}-${part}`}>{i > 0 && <b aria-hidden="true">✦</b>}{part}</span>)}</footer> : null;
+  }
+}
+
+export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean }) {
+  const orderedSections = config.layout.sectionOrder.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError }));
+  const style: CSSProperties = {
+    ...pageBackground(config),
+    maxWidth: standalone ? `${displayWidth ?? config.layout.maxWidth}px` : undefined,
+    padding: `${config.layout.padding}px ${config.layout.spacingHorizontal}px`,
+    margin: standalone ? `${config.layout.margin}px auto` : undefined,
+    textAlign: config.layout.alignment,
+    gap: `${config.layout.spacingVertical}px`,
+  };
+  return <div className={standalone ? "public-page-host" : undefined}>
+    <main className={`public-page pv-card-${config.appearance.cardStyle} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
+      <div className="pv-ambient pv-ambient-one" aria-hidden="true" />
+      <div className="pv-ambient pv-ambient-two" aria-hidden="true" />
+      <div className="pv-content" style={{ width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center", gap: `${config.layout.spacingVertical}px` }}>
+        {orderedSections}
+        {standalone && slug && <LeadForm config={config} slug={slug} leadSubmitted={leadSubmitted} leadError={leadError} />}
+      </div>
+    </main>
+  </div>;
+}

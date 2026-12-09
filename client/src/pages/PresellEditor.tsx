@@ -1,0 +1,507 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowLeft, ArrowUpRight, Check, ChevronDown, Copy, Eye, ExternalLink, FileImage, LayoutDashboard,
+  LogOut, Monitor, Pencil, Redo2, Save, ShieldCheck, Smartphone, Tablet, Undo2,
+  Share2, UploadCloud, Users, X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useLocation, useRoute } from "wouter";
+import type { inferRouterOutputs } from "@trpc/server";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { trpc } from "@/lib/trpc";
+import { createDefaultPresellConfig, normalizeCollectionIds, type PresellConfig } from "@shared/presell";
+import type { AppRouter } from "../../../server/routers";
+import type { ConfigSetter } from "@/components/presell/editor-utils";
+import { PresellPageView } from "@/components/presell/PresellPageView";
+import { PageAnalytics } from "@/components/presell/AnalyticsPanel";
+import { LeadsPanel } from "@/components/presell/LeadsPanel";
+import { AbTestEditor, LeadCaptureEditor, SeoEditor } from "@/components/presell/ConversionEditors";
+
+const ProfileEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.ProfileEditor })));
+const PhotosEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.PhotosEditor })));
+const TextsEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.TextsEditor })));
+const SocialsEditor = lazy(() => import("@/components/presell/CollectionEditors").then(module => ({ default: module.SocialsEditor })));
+const ButtonsEditor = lazy(() => import("@/components/presell/CollectionEditors").then(module => ({ default: module.ButtonsEditor })));
+const HighlightsEditor = lazy(() => import("@/components/presell/CollectionEditors").then(module => ({ default: module.HighlightsEditor })));
+const AppearanceEditor = lazy(() => import("@/components/presell/StyleEditors").then(module => ({ default: module.AppearanceEditor })));
+const LayoutEditor = lazy(() => import("@/components/presell/StyleEditors").then(module => ({ default: module.LayoutEditor })));
+const SettingsEditor = lazy(() => import("@/components/presell/SettingsEditor").then(module => ({ default: module.SettingsEditor })));
+const LoginScreen = lazy(() => import("./Home").then(module => ({ default: module.LoginScreen })));
+
+type OwnedPage = inferRouterOutputs<AppRouter>["presell"]["pages"]["get"];
+type SectionId = "overview" | "profile" | "photos" | "texts" | "socials" | "buttons" | "highlights" | "appearance" | "layout" | "leads" | "settings";
+type PreviewMode = "mobile" | "tablet" | "desktop";
+type SaveState = "saved" | "pending" | "saving" | "error";
+
+const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutDashboard; summary: string }> = [
+  { id: "overview", title: "Visão geral", Icon: LayoutDashboard, summary: "Resumo desta presell" },
+  { id: "profile", title: "Perfil", Icon: Pencil, summary: "Nome, descrição e visibilidade" },
+  { id: "photos", title: "Fotos", Icon: FileImage, summary: "Imagens e acervo independente" },
+  { id: "texts", title: "Textos", Icon: Pencil, summary: "Conteúdo e estilo por texto" },
+  { id: "socials", title: "Redes sociais", Icon: UploadCloud, summary: "Logos e links próprios" },
+  { id: "buttons", title: "Botões", Icon: ArrowUpRight, summary: "Ações e estilos independentes" },
+  { id: "highlights", title: "Destaques", Icon: Eye, summary: "Projetos e destinos" },
+  { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Cores, fundo, efeitos e temas" },
+  { id: "layout", title: "Layout", Icon: ChevronDown, summary: "Ordem, medidas e seções" },
+  { id: "leads", title: "Leads e conversão", Icon: Users, summary: "Clientes, captura, teste A/B e SEO" },
+  { id: "settings", title: "Configurações", Icon: ShieldCheck, summary: "Slug, domínio, histórico e backups" },
+];
+
+function deviceWidth(mode: PreviewMode) {
+  return mode === "mobile" ? 390 : mode === "tablet" ? 768 : 1080;
+}
+
+function dateText(value?: Date | string | null) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function stateMessage(state: SaveState) {
+  return state === "saving" ? "Salvando…" : state === "pending" ? "Alterações pendentes" : state === "error" ? "Falha ao salvar" : "Tudo salvo";
+}
+
+/** updatedAt pode chegar como Date (superjson) ou string: nunca chame .getTime() direto. */
+function toTime(value: Date | string): number {
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? 0 : time;
+}
+
+function Loading({ message }: { message: string }) {
+  return <main className="login-shell"><div className="loading-card"><span className="loading-spinner" />{message}</div></main>;
+}
+
+function PublishSuccessDialog({ publicUrl, onClose }: { publicUrl: string; onClose: () => void }) {
+  // Sem PUBLIC_SITE_ORIGIN configurado o servidor devolve só o caminho
+  // relativo (/p/slug): avisar em vez de apresentar o caminho como URL.
+  const isRelativePath = publicUrl.startsWith("/");
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(publicUrl);
+      toast.success("Link copiado para a área de transferência.");
+    } catch {
+      toast.error("Não foi possível copiar automaticamente. Selecione o link e copie manualmente.");
+    }
+  };
+  const shareLink = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Minha Secret Ly", url: publicUrl });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    await copyLink();
+  };
+  return <div className="dialog-backdrop" role="presentation">
+    <section className="create-dialog publish-success-dialog" role="dialog" aria-modal="true" aria-labelledby="publish-success-title">
+      <button type="button" className="dialog-close" aria-label="Fechar confirmação" onClick={onClose}>×</button>
+      <div className="dialog-icon"><Check size={22} /></div>
+      <p className="eyebrow">PUBLICAÇÃO CONCLUÍDA</p>
+      <h2 id="publish-success-title">Sua Secret Ly foi publicada com sucesso!</h2>
+      <p>Compartilhe este endereço no Instagram, WhatsApp ou onde quiser. Ele continuará igual nas próximas atualizações.</p>
+      {isRelativePath && <p role="note" className="form-error">Domínio público (PUBLIC_SITE_ORIGIN) não configurado: isto é só o caminho da página, não uma URL completa. Configure o domínio HTTPS real (veja o README) antes de compartilhar.</p>}
+      <div className="publish-link-box"><code>{publicUrl}</code><button type="button" aria-label="Copiar link público" title="Copiar link" onClick={() => void copyLink()}><Copy size={16} /></button></div>
+      <div className="publish-dialog-actions">
+        <button type="button" className="toolbar-secondary" onClick={() => window.open(publicUrl, "_blank", "noopener,noreferrer")}><ExternalLink size={15} />ABRIR MINHA SECRET LY</button>
+        <button type="button" className="toolbar-secondary" onClick={() => void shareLink()}><Share2 size={15} />COMPARTILHAR</button>
+        <button type="button" className="toolbar-publish" onClick={() => void copyLink()}><Copy size={15} />COPIAR LINK</button>
+      </div>
+    </section>
+  </div>;
+}
+
+function LazyEditorSection({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<div className="editor-module-loading" role="status"><span className="loading-spinner" />Carregando controles…</div>}>{children}</Suspense>;
+}
+
+function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
+  config: PresellConfig;
+  mode: PreviewMode;
+  zoom: number;
+  onMode?: (mode: PreviewMode) => void;
+  onZoom?: (zoom: number) => void;
+  compact?: boolean;
+}) {
+  const width = deviceWidth(mode);
+  const scaledWidth = width * zoom / 100;
+  return <>
+    {onMode && <div className="device-switcher" role="group" aria-label="Tamanho da prévia">
+      <button type="button" aria-pressed={mode === "mobile"} className={mode === "mobile" ? "active" : ""} onClick={() => onMode("mobile")}><Smartphone size={14} />Mobile</button>
+      <button type="button" aria-pressed={mode === "tablet"} className={mode === "tablet" ? "active" : ""} onClick={() => onMode("tablet")}><Tablet size={14} />Tablet</button>
+      <button type="button" aria-pressed={mode === "desktop"} className={mode === "desktop" ? "active" : ""} onClick={() => onMode("desktop")}><Monitor size={14} />Desktop</button>
+    </div>}
+    <div className={`preview-frame-scroll ${compact ? "compact" : ""}`}>
+      <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, minHeight: `${Math.max(440, width * 1.38 * zoom / 100)}px` }}>
+        <div className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${zoom / 100})`, transformOrigin: "top left" }}>
+          <PresellPageView config={config} standalone displayWidth={width} />
+        </div>
+      </div>
+    </div>
+    {onZoom && <label className="preview-zoom-control"><span>Zoom</span><input type="range" min={50} max={100} step={5} value={zoom} onChange={event => onZoom(Number(event.target.value))} /><output>{zoom}%</output></label>}
+  </>;
+}
+
+function EditorOverview({ page, saveState, activeItems, onOpenSettings }: {
+  page: OwnedPage;
+  saveState: SaveState;
+  activeItems: number;
+  onOpenSettings: () => void;
+}) {
+  return <>
+    <div className="editor-welcome-card"><div><span className="eyebrow">SECRET LY INDIVIDUAL</span><h3>Construa uma página com a sua cara.</h3><p>Edite, confira a prévia e mantenha o rascunho seguro antes de publicar.</p></div><div className="welcome-mark">✦</div></div>
+    <div className="editor-stat-grid"><div className="editor-stat"><span>ESTADO</span><strong className={`save-state-inline ${saveState}`}><i />{page.status === "published" ? "Publicada" : "Rascunho"}</strong><small>{page.status === "published" ? `Publicada em ${dateText(page.publishedAt)}` : "Somente você pode ver o rascunho"}</small></div><div className="editor-stat"><span>ELEMENTOS ATIVOS</span><strong>{activeItems}</strong><small>Redes, botões e destaques configurados</small></div><div className="editor-stat"><span>AUTO-SALVAMENTO</span><strong className={`save-state-inline ${saveState}`}><i />{stateMessage(saveState)}</strong><small>Banco da conta · atualizado em {dateText(page.updatedAt)}</small></div></div>
+    <div className="editor-overview-actions"><button type="button" onClick={onOpenSettings}><ShieldCheck size={17} /><span><strong>Configure endereço e publicação</strong><small>Escolha um slug, verifique disponibilidade e gerencie snapshots.</small></span><ArrowUpRight size={16} /></button><div className="editor-overview-note"><Check size={16} /> O rascunho e a versão publicada são armazenados separadamente.</div></div>
+    <PageAnalytics pageId={page.id} />
+  </>;
+}
+
+function PageEditorWorkspace({ page }: { page: OwnedPage }) {
+  const [, setLocation] = useLocation();
+  const auth = useAuth();
+  const utils = trpc.useUtils();
+  const [section, setSection] = useState<SectionId>("overview");
+  const [config, setConfigState] = useState<PresellConfig>(page.draftConfig);
+  const configRef = useRef(config);
+  const lastSavedRef = useRef(JSON.stringify(page.draftConfig));
+  const serverUpdatedAtRef = useRef(page.updatedAt);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const timelineRef = useRef<{ past: PresellConfig[]; future: PresellConfig[] }>({ past: [], future: [] });
+  // Versão do histórico como estado: canUndo/canRedo eram lidos de um ref
+  // durante o render e só se atualizavam "por acidente" quando outro estado
+  // forçava re-render. O bump abaixo garante o re-render a cada mudança.
+  const [timelineVersion, setTimelineVersion] = useState(0);
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("mobile");
+  const [previewZoom, setPreviewZoom] = useState(75);
+  const [previewVersion, setPreviewVersion] = useState<"draft" | "published">("draft");
+  const [showPreview, setShowPreview] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  const saveDraft = trpc.presell.pages.saveDraft.useMutation();
+  const publishPage = trpc.presell.pages.publish.useMutation();
+  const unpublishPage = trpc.presell.pages.unpublish.useMutation();
+  const imagesQuery = trpc.presell.images.list.useQuery({ pageId: page.id }, { staleTime: 10_000, refetchOnWindowFocus: false });
+  // timelineVersion é lido aqui de propósito: ele força o re-render quando
+  // o ref muda, então a leitura do ref abaixo está sempre atualizada.
+  const canUndo = timelineVersion >= 0 && timelineRef.current.past.length > 0;
+  const canRedo = timelineVersion >= 0 && timelineRef.current.future.length > 0;
+  const images = imagesQuery.data ?? [];
+  const previewConfig = previewVersion === "published" && page.status === "published" && page.publishedConfig ? page.publishedConfig : config;
+  const activeItems = config.socials.filter(item => item.enabled).length + config.buttons.filter(item => item.enabled && item.visible).length + config.highlights.filter(item => item.enabled && item.visible).length;
+  const sectionTitle = editorSections.find(item => item.id === section)?.title ?? "Visão geral";
+
+  useEffect(() => { configRef.current = config; }, [config]);
+
+  useEffect(() => {
+    const incomingTime = toTime(page.updatedAt);
+    if (incomingTime === toTime(serverUpdatedAtRef.current)) return;
+    const next = normalizeCollectionIds(page.draftConfig);
+    serverUpdatedAtRef.current = page.updatedAt;
+    configRef.current = next;
+    lastSavedRef.current = JSON.stringify(next);
+    setConfigState(next);
+    setPreviewVersion("draft");
+    setSaveState("saved");
+  }, [page.updatedAt, page.draftConfig]);
+
+  useEffect(() => {
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      if (JSON.stringify(configRef.current) === lastSavedRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, []);
+
+  const setConfig: ConfigSetter = useCallback(action => {
+    const before = configRef.current;
+    const next = normalizeCollectionIds(typeof action === "function" ? action(before) : action);
+    if (JSON.stringify(before) === JSON.stringify(next)) return;
+    timelineRef.current.past.push(before);
+    if (timelineRef.current.past.length > 50) timelineRef.current.past.shift();
+    timelineRef.current.future = [];
+    configRef.current = next;
+    setTimelineVersion(version => version + 1);
+    setConfigState(next);
+    // Any local edit, including deleting a highlight or unlinking its image,
+    // must immediately be visible in the draft preview rather than the last
+    // published snapshot.
+    setPreviewVersion("draft");
+  }, []);
+
+  const queueSave = useCallback((snapshot: PresellConfig, recordHistory: boolean) => {
+    const run = async () => {
+      const savedPage = await saveDraft.mutateAsync({ pageId: page.id, config: snapshot, recordHistory, expectedUpdatedAt: serverUpdatedAtRef.current });
+      serverUpdatedAtRef.current = savedPage.updatedAt;
+      lastSavedRef.current = JSON.stringify(savedPage.draftConfig);
+      utils.presell.pages.get.setData({ pageId: page.id }, savedPage);
+      void utils.presell.pages.list.invalidate();
+      return savedPage;
+    };
+    const pending = saveQueueRef.current.then(run, run);
+    saveQueueRef.current = pending.then(() => undefined, () => undefined);
+    return pending;
+  }, [page.id, saveDraft, utils]);
+
+  const persist = useCallback(async (snapshot: PresellConfig, recordHistory = false) => {
+    const serialized = JSON.stringify(snapshot);
+    if (serialized === lastSavedRef.current && !recordHistory) {
+      if (serialized === JSON.stringify(configRef.current)) setSaveState("saved");
+      return;
+    }
+    setSaveState("saving");
+    try {
+      await queueSave(snapshot, recordHistory);
+      if (JSON.stringify(configRef.current) === serialized) setSaveState("saved");
+      else setSaveState("pending");
+    } catch (error) {
+      if (JSON.stringify(configRef.current) === serialized) setSaveState("error");
+      toast.error(error instanceof Error ? `Não foi possível salvar: ${error.message}` : "Não foi possível salvar a presell.");
+      throw error;
+    }
+  }, [queueSave]);
+
+  useEffect(() => {
+    const serialized = JSON.stringify(config);
+    if (serialized === lastSavedRef.current) return;
+    setSaveState("pending");
+    const timer = window.setTimeout(() => { void persist(config, false).catch(() => undefined); }, 700);
+    return () => window.clearTimeout(timer);
+  }, [config, persist]);
+
+  useEffect(() => {
+    const retryPendingSave = () => {
+      if (!navigator.onLine) return;
+      const current = configRef.current;
+      if (JSON.stringify(current) !== lastSavedRef.current) void persist(current, false).catch(() => undefined);
+    };
+    window.addEventListener("online", retryPendingSave);
+    window.addEventListener("focus", retryPendingSave);
+    return () => {
+      window.removeEventListener("online", retryPendingSave);
+      window.removeEventListener("focus", retryPendingSave);
+    };
+  }, [persist]);
+
+  const manualSave = useCallback(async () => {
+    const serialized = JSON.stringify(configRef.current);
+    try {
+      await persist(configRef.current, true);
+      if (JSON.stringify(configRef.current) === serialized) {
+        setSaveState("saved");
+        toast.success("Rascunho salvo e versionado no banco.");
+        await utils.presell.pages.history.invalidate({ pageId: page.id });
+      }
+    } catch { /* The persistence handler reports an actionable error. */ }
+  }, [persist, utils, page.id]);
+
+  const undo = useCallback(() => {
+    const previous = timelineRef.current.past.pop();
+    if (!previous) return;
+    timelineRef.current.future.unshift(configRef.current);
+    // Undo/redo passam pela mesma normalização do setConfig: sem isso, um
+    // snapshot antigo com ids duplicados voltava sem normalizar.
+    const normalized = normalizeCollectionIds(previous);
+    configRef.current = normalized;
+    setTimelineVersion(version => version + 1);
+    setConfigState(normalized);
+    setPreviewVersion("draft");
+  }, []);
+  const redo = useCallback(() => {
+    const next = timelineRef.current.future.shift();
+    if (!next) return;
+    timelineRef.current.past.push(configRef.current);
+    const normalized = normalizeCollectionIds(next);
+    configRef.current = normalized;
+    setTimelineVersion(version => version + 1);
+    setConfigState(normalized);
+    setPreviewVersion("draft");
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const target = event.target as HTMLElement | null;
+      const editingField = target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      if (event.key.toLowerCase() === "s") { event.preventDefault(); void manualSave(); }
+      if (!editingField && event.key.toLowerCase() === "z") { event.preventDefault(); event.shiftKey ? redo() : undo(); }
+      if (!editingField && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // undo/redo/manualSave são useCallback estáveis: o listener é registrado
+    // uma vez, e não a cada render (antes este useEffect não tinha array de
+    // dependências e re-registrava o listener em todo render).
+  }, [manualSave, undo, redo]);
+
+  const refreshPage = async () => {
+    const nextPage = await utils.presell.pages.get.fetch({ pageId: page.id });
+    serverUpdatedAtRef.current = nextPage.updatedAt;
+    utils.presell.pages.get.setData({ pageId: page.id }, nextPage);
+    void utils.presell.pages.list.invalidate();
+    return nextPage;
+  };
+
+  const publish = async () => {
+    if (!window.confirm(`Publicar “${page.name}” em /p/${page.slug}?\n\nVisitantes sem login poderão ver a configuração pública atual. Você ainda poderá editar o rascunho sem mudar a publicação até publicar novamente.`)) return;
+    setPublishing(true);
+    try {
+      await persist(configRef.current, true);
+      const publishedPage = await publishPage.mutateAsync({ pageId: page.id, expectedUpdatedAt: serverUpdatedAtRef.current });
+      await refreshPage();
+      await utils.presell.pages.history.invalidate({ pageId: page.id });
+      setPreviewVersion("published");
+      setPublishedUrl(publishedPage.publicUrl);
+      toast.success("Presell publicada.", { description: publishedPage.publicUrl });
+    } catch (error) { toast.error(error instanceof Error ? `A publicação não foi concluída: ${error.message}` : "Não foi possível publicar."); }
+    finally { setPublishing(false); }
+  };
+  const unpublish = async () => {
+    if (!window.confirm(`Despublicar “${page.name}”? A URL /p/${page.slug} passará a responder como não encontrada; o rascunho continuará salvo.`)) return;
+    setPublishing(true);
+    try {
+      await unpublishPage.mutateAsync({ pageId: page.id });
+      await refreshPage();
+      await utils.presell.pages.history.invalidate({ pageId: page.id });
+      setPreviewVersion("draft");
+      toast.success("Página despublicada. O rascunho permanece disponível na sua conta.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível despublicar."); }
+    finally { setPublishing(false); }
+  };
+
+  const saveBeforeLeaving = async () => {
+    const current = configRef.current;
+    if (JSON.stringify(current) === lastSavedRef.current) return true;
+    if (!window.confirm("Há alterações ainda não confirmadas pelo servidor. Salvar agora antes de sair?")) return false;
+    try {
+      await persist(current, false);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const returnToDashboard = async () => {
+    if (await saveBeforeLeaving()) setLocation("/");
+  };
+
+  const resetConfig = () => {
+    if (!window.confirm("Redefinir todos os textos, estilos e conteúdos do rascunho para o padrão? A publicação atual e as versões do histórico serão preservadas.")) return;
+    setConfig(createDefaultPresellConfig());
+    setSection("overview");
+  };
+
+  const openPreview = () => {
+    const previewWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+    if (!previewWindow) {
+      toast.error("O navegador bloqueou a prévia. Permita pop-ups para esta página e tente novamente.");
+      return;
+    }
+    previewWindow.document.title = "Secret Ly · salvando prévia";
+    void persist(configRef.current, false).then(() => {
+      previewWindow.location.href = `/preview?pageId=${encodeURIComponent(page.id)}&version=${previewVersion}`;
+    }).catch(() => {
+      previewWindow.close();
+    });
+  };
+  const logout = async () => {
+    if (!(await saveBeforeLeaving())) return;
+    try { await auth.logout(); setLocation("/login"); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível encerrar a sessão."); }
+  };
+
+  return <div className="studio-layout editor-studio-layout">
+    {publishedUrl && <PublishSuccessDialog publicUrl={publishedUrl} onClose={() => setPublishedUrl(null)} />}
+    <aside className="studio-sidebar editor-sidebar">
+      <a className="studio-brand-link" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><div className="brand-mark">✦</div><div><strong>secret ly</strong><small>LINK SPACE</small></div></a>
+      <button type="button" className="back-to-list" onClick={() => void returnToDashboard()}><ArrowLeft size={15} />Minhas presells</button>
+      <div className="edited-page-card"><span className="page-orb">✦</span><span><small>EDITANDO</small><strong>{page.name}</strong><small className="edited-slug">/p/{page.slug}</small></span></div>
+      <nav className="studio-nav editor-nav" aria-label="Seções do editor">{editorSections.map(item => <button type="button" key={item.id} className={section === item.id ? "active" : ""} aria-current={section === item.id ? "page" : undefined} title={item.summary} onClick={() => setSection(item.id)}><item.Icon size={16} /><span>{item.title}</span>{section === item.id && <i />}</button>)}</nav>
+      <div className="studio-sidebar-bottom"><p><ShieldCheck size={14} />Rascunhos privados da sua conta</p><button type="button" onClick={() => void logout()}><LogOut size={15} />Sair da conta</button></div>
+    </aside>
+
+    <main className="studio-main editor-main">
+      <header className="studio-topbar editor-topbar">
+        <div className="editor-breadcrumb"><button type="button" onClick={() => void returnToDashboard()}>Minhas presells</button><span>/</span><strong>{sectionTitle}</strong></div>
+        <div className="editor-toolbar"><span className={`editor-save-indicator ${saveState}`} aria-live="polite"><i />{stateMessage(saveState)}</span>
+          <button type="button" className="toolbar-icon" aria-label="Desfazer" title="Desfazer (Ctrl/⌘+Z)" disabled={!canUndo} onClick={undo}><Undo2 size={16} /></button>
+          <button type="button" className="toolbar-icon" aria-label="Refazer" title="Refazer (Ctrl/⌘+Shift+Z)" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
+          {/* O botão "Prévia" foi removido daqui: a prévia ao vivo já está ao
+              lado e o próprio painel tem o botão de abrir em nova aba. */}
+          <button type="button" className="toolbar-save" disabled={saveDraft.isPending} onClick={() => void manualSave()}><Save size={15} />Salvar</button>
+          {page.status === "published" ? <button type="button" className="toolbar-unpublish" disabled={publishing} onClick={() => void unpublish()}><X size={15} />Despublicar</button> : null}
+          <button type="button" className="toolbar-publish" disabled={publishing || publishPage.isPending} onClick={() => void publish()}><ArrowUpRight size={15} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
+        </div>
+      </header>
+
+      <div className={`editor-workspace ${showPreview ? "with-preview" : "preview-hidden"}`}>
+        <section className="editor-pane" aria-label={`Editor: ${sectionTitle}`}>
+          <div className="editor-page-heading"><div><p className="eyebrow">SECRET LY <span>•</span> {activeItems} ELEMENTOS ATIVOS</p><h1>{sectionTitle}</h1><p>{editorSections.find(item => item.id === section)?.summary}. As alterações aparecem na prévia e são salvas automaticamente.</p></div><button type="button" className="preview-collapse" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)}>{showPreview ? "Ocultar prévia" : "Mostrar prévia"}</button></div>
+
+          <div className="editor-section-content">
+            {section === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} onOpenSettings={() => setSection("settings")} />}
+            {section === "profile" && <LazyEditorSection><ProfileEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "photos" && <LazyEditorSection><PhotosEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /></LazyEditorSection>}
+            {section === "texts" && <LazyEditorSection><TextsEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "socials" && <LazyEditorSection><SocialsEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "buttons" && <LazyEditorSection><ButtonsEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "highlights" && <LazyEditorSection><HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /></LazyEditorSection>}
+            {section === "appearance" && <LazyEditorSection><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /></LazyEditorSection>}
+            {section === "layout" && <LazyEditorSection><LayoutEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "leads" && <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /><SeoEditor config={config} setConfig={setConfig} /></>}
+            {section === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /></LazyEditorSection>}
+          </div>
+          {imagesQuery.error && <p role="alert" className="form-error">Não foi possível carregar o acervo: {imagesQuery.error.message}</p>}
+          <div className="editor-footer-status"><span className={`editor-save-indicator ${saveState}`}><i />{stateMessage(saveState)}</span><span>Rascunho salvo em {dateText(page.updatedAt)}</span><button type="button" onClick={() => void returnToDashboard()}>Voltar ao painel</button></div>
+        </section>
+
+        {showPreview && <aside className="live-preview-pane" aria-label="Prévia ao vivo">
+          <div className="live-preview-heading"><div><span className="eyebrow">PRÉVIA AO VIVO</span><h2>{previewVersion === "draft" ? "Rascunho atual" : "Versão publicada"}</h2></div><button type="button" className="toolbar-icon" aria-label="Abrir prévia em nova aba" title="Abrir prévia em nova aba" onClick={openPreview}><ArrowUpRight size={15} /></button></div>
+          <div className="preview-version-tabs" role="tablist" aria-label="Versão a visualizar"><button type="button" role="tab" aria-selected={previewVersion === "draft"} className={previewVersion === "draft" ? "active" : ""} onClick={() => setPreviewVersion("draft")}>Rascunho</button><button type="button" role="tab" aria-selected={previewVersion === "published"} className={previewVersion === "published" ? "active" : ""} disabled={page.status !== "published" || !page.publishedConfig} onClick={() => setPreviewVersion("published")}>Publicada</button></div>
+          <PreviewFrame config={previewConfig} mode={previewMode} zoom={previewZoom} onMode={setPreviewMode} onZoom={setPreviewZoom} compact />
+          <div className="live-preview-foot"><span><i />Atualiza com cada edição</span>{page.status === "published" && <a href={`/p/${page.slug}`} target="_blank" rel="noopener noreferrer">Ver URL pública <ArrowUpRight size={12} /></a>}</div>
+        </aside>}
+      </div>
+    </main>
+  </div>;
+}
+
+export default function PresellEditor() {
+  const auth = useAuth();
+  const [, params] = useRoute("/editor/:pageId");
+  const pageId = params?.pageId ?? "";
+  const pageQuery = trpc.presell.pages.get.useQuery({ pageId }, { enabled: Boolean(pageId && auth.isAuthenticated), retry: false });
+  if (auth.loading) return <Loading message="Verificando sessão segura…" />;
+  if (!auth.isAuthenticated) return <LoginScreen />;
+  if (!pageId) return <main className="login-shell"><section className="login-card"><h1>Selecione uma presell</h1><a className="login-primary" href="/">Voltar ao painel</a></section></main>;
+  if (pageQuery.isLoading) return <Loading message="Carregando a presell da sua conta…" />;
+  if (pageQuery.error || !pageQuery.data) return <main className="login-shell"><section className="login-card"><p className="eyebrow">NÃO DISPONÍVEL</p><h1>Presell não encontrada</h1><p>{pageQuery.error?.message || "Esta página não existe ou você não tem acesso."}</p><a className="login-primary" href="/">Voltar às minhas páginas</a></section></main>;
+  return <PageEditorWorkspace key={pageQuery.data.id} page={pageQuery.data} />;
+}
+
+export function StandalonePreview() {
+  const auth = useAuth();
+  const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+  const pageId = params.get("pageId") ?? "";
+  const requestedVersion = params.get("version") === "published" ? "published" : "draft";
+  const [, setLocation] = useLocation();
+  const [mode, setMode] = useState<PreviewMode>("mobile");
+  const [zoom, setZoom] = useState(90);
+  const pageQuery = trpc.presell.pages.get.useQuery({ pageId }, { enabled: Boolean(pageId && auth.isAuthenticated), retry: false });
+  if (auth.loading) return <Loading message="Verificando sessão segura…" />;
+  if (!auth.isAuthenticated) return <LoginScreen />;
+  if (!pageId) return <main className="login-shell"><section className="login-card"><h1>Escolha uma presell para pré-visualizar</h1><p>A prévia administrativa mostra apenas conteúdo da sua conta.</p><button type="button" className="login-primary" onClick={() => setLocation("/")}>Voltar ao painel<ArrowLeft size={16} /></button></section></main>;
+  if (pageQuery.isLoading) return <Loading message="Carregando a prévia…" />;
+  if (pageQuery.error || !pageQuery.data) return <main className="login-shell"><section className="login-card"><h1>Prévia indisponível</h1><p>{pageQuery.error?.message || "Esta presell não existe ou você não tem acesso."}</p><a className="login-primary" href="/">Voltar ao painel</a></section></main>;
+  const page = pageQuery.data;
+  const published = requestedVersion === "published" && page.status === "published" ? page.publishedConfig : null;
+  const config = published ?? page.draftConfig;
+  const versionLabel = published ? "Versão publicada" : "Prévia privada do rascunho";
+  return <main className="standalone-studio-preview">
+    <header className="standalone-preview-bar"><button type="button" className="back-to-list" onClick={() => setLocation(`/editor/${page.id}`)}><ArrowLeft size={15} />Voltar ao editor</button><div><strong>{page.name}</strong><span>{versionLabel}</span></div>{page.status === "published" && <a href={`/p/${page.slug}`} target="_blank" rel="noopener noreferrer" className="toolbar-secondary">Abrir página pública<ArrowUpRight size={14} /></a>}</header>
+    <div className="standalone-preview-toolbar"><div className="device-switcher" role="group" aria-label="Tamanho da prévia"><button type="button" aria-pressed={mode === "mobile"} className={mode === "mobile" ? "active" : ""} onClick={() => setMode("mobile")}><Smartphone size={14} />Mobile</button><button type="button" aria-pressed={mode === "tablet"} className={mode === "tablet" ? "active" : ""} onClick={() => setMode("tablet")}><Tablet size={14} />Tablet</button><button type="button" aria-pressed={mode === "desktop"} className={mode === "desktop" ? "active" : ""} onClick={() => setMode("desktop")}><Monitor size={14} />Desktop</button></div><label className="preview-zoom-control"><span>Zoom</span><input type="range" min={50} max={100} step={5} value={zoom} onChange={event => setZoom(Number(event.target.value))} /><output>{zoom}%</output></label></div>
+    <div className="standalone-preview-stage"><PreviewFrame config={config} mode={mode} zoom={zoom} /></div>
+  </main>;
+}

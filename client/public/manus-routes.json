@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"Secret Ly | Editor visual de presells"},{"path":"/login","title":"Entrar na sua conta | Secret Ly"},{"path":"/editor/:pageId","title":"Editar presell | Secret Ly"},{"path":"/preview","title":"Prévia da página | Secret Ly"},{"path":"/p/:slug","title":"Página de apresentação | Secret Ly"}]}

@@ -1,0 +1,216 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Express, Request, Response } from "express";
+import { PresellPageView } from "../../client/src/components/presell/PresellPageView";
+import { renderPublicErrorDocument, renderSeoHead, SOCIAL_IMAGE_PATH, type PageSeo } from "../_core/seo";
+import { createDefaultPresellConfig, normalizeUtmSource, sourceFromReferrer, type UtmSource } from "../../shared/presell";
+import { getPublishedPageByCustomDomain, getPublishedPageBySlug, isValidSlug } from "./repository";
+import { resolvePreviewToken } from "./preview";
+import { registerAnalyticsTrackRoute } from "./analytics";
+import { registerLeadSubmitRoute } from "./leads";
+import { randomInt } from "node:crypto";
+
+const escapeAttr = (value: string) => value.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
+
+/**
+ * Telemetria agregada da página pública, sem dados pessoais e sem cloaking:
+ * o conteúdo servido é idêntico para humanos e crawlers; este script só
+ * observa o carregamento (1 view) e cliques nos links marcados com
+ * `data-analytics-event`. Usa `navigator.sendBeacon` (com fallback para
+ * fetch keepalive), que não atrasa nem bloqueia a navegação — inclusive
+ * quando o destino abre em nova aba. Sem o script (JS desligado, crawler),
+ * a página continua completa; só não há contagem.
+ */
+function analyticsScript(slug: string, variant?: "a" | "b", source?: UtmSource | null): string {
+  const safeSlug = JSON.stringify(slug);
+  const safeVariant = variant ? JSON.stringify(variant) : "null";
+  const safeSource = source ? JSON.stringify(source) : "null";
+  return `<script>(function(){try{var slug=${safeSlug};var variant=${safeVariant};var source=${safeSource};function send(t,id){var p={slug:slug,eventType:t};if(id)p.elementId=id;if(variant)p.variant=variant;if(source)p.source=source;if(document.referrer)p.referrer=document.referrer;var body=JSON.stringify(p);if(navigator.sendBeacon){navigator.sendBeacon("/api/analytics/track",new Blob([body],{type:"application/json"}));}else{fetch("/api/analytics/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}}send("view");document.addEventListener("click",function(e){var el=e.target&&e.target.closest?e.target.closest("[data-analytics-event]"):null;if(!el)return;send(el.getAttribute("data-analytics-event"),el.getAttribute("data-analytics-id"));},true);}catch(e){}})();</script>`;
+}
+
+function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false): string {
+  const banner = previewBanner
+    ? `<div style="background:#6366F1;color:#fff;text-align:center;font:600 13px/1.4 'DM Sans',sans-serif;padding:10px 16px">Prévia compartilhada — isto é um rascunho, não a página pública.</div>`
+    : "";
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#100e14" /><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}" /><!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body>${banner}${body}${analyticsSlug ? analyticsScript(analyticsSlug, analytics?.variant, analytics?.source) : ""}</body></html>`;
+}
+
+export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPublishedPageBySlug>>>): Partial<PageSeo> {
+  const config = page.publishedConfig;
+  const profile = config.profile;
+  const nameIsVisible = config.layout.sectionVisibility.name && profile.visibility.name && config.textStyles.name.visible;
+  const handleIsVisible = config.layout.sectionVisibility.handle && profile.visibility.handle && config.textStyles.handle.visible;
+  const subtitleIsVisible = config.layout.sectionVisibility.subtitle && profile.visibility.subtitle && config.textStyles.subtitle.visible;
+  const descriptionIsVisible = config.layout.sectionVisibility.description && profile.visibility.description && config.textStyles.description.visible;
+  const avatarIsVisible = config.layout.sectionVisibility.avatar && profile.visibility.avatar;
+  const highlightsAreVisible = config.layout.sectionVisibility.highlights && profile.visibility.highlights;
+  const publicName = nameIsVisible && profile.name.trim() ? profile.name.trim().slice(0, 24) : "";
+  // SEO por página: título/descrição/imagem editáveis na presell; vazios
+  // usam o SEO gerado a partir do perfil (comportamento anterior).
+  const pageSeo = config.seo ?? { title: "", description: "", imageUrl: "" };
+  const title = pageSeo.title.trim()
+    ? pageSeo.title.trim().slice(0, 160)
+    : publicName ? `${publicName} | Secret Ly · links e identidade` : "Página de links | Secret Ly · links e identidade";
+  const customDescription = [
+    subtitleIsVisible ? profile.subtitle.trim() : "",
+    descriptionIsVisible ? profile.description.trim() : "",
+  ].filter(Boolean).join(" ").trim();
+  const expandedDescription = customDescription
+    ? `${customDescription}${customDescription.length < 50 ? " Confira os principais links e projetos em destaque." : ""}`
+      : "Conheça esta página de links, seus principais destinos e projetos em destaque.";
+  const description = pageSeo.description.trim()
+    ? pageSeo.description.trim().slice(0, 300)
+    : expandedDescription.slice(0, 155);
+  const visibleHighlight = highlightsAreVisible ? config.highlights.find(item => item.enabled && item.visible && item.imageUrl) : undefined;
+  const imageUrl = pageSeo.imageUrl.trim()
+    ? pageSeo.imageUrl.trim()
+    : avatarIsVisible && profile.avatar.url ? profile.avatar.url : visibleHighlight?.imageUrl || SOCIAL_IMAGE_PATH;
+  const visibleNameTerms = nameIsVisible ? profile.name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean) : [];
+  const visibleHandleTerms = handleIsVisible ? profile.handle.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean) : [];
+  const keywordSet = new Set(["presell", "página de apresentação", "links na bio", ...visibleNameTerms, ...visibleHandleTerms]);
+  return {
+    title,
+    description,
+    keywords: [...keywordSet].slice(0, 8).join(", "),
+    imageAlt: avatarIsVisible && profile.avatar.url && nameIsVisible && profile.name.trim()
+      ? `Foto de ${profile.name.trim()}`
+      : visibleHighlight ? "Imagem de projeto em destaque" : "Secret Ly",
+    imageUrl,
+    robots: "index,follow",
+    canonicalPath: `/p/${page.slug}`,
+    status: 200,
+  };
+}
+
+function previewDemoPage() {
+  const config = createDefaultPresellConfig();
+  config.profile.name = "Marcos Freitas";
+  config.profile.handle = "@marcosfreitas";
+  config.profile.subtitle = "Design, estratégia e projetos com intenção";
+  config.profile.description = "Uma demonstração temporária de uma página pública Secret Ly, executada sem banco de dados.";
+  config.profile.status = "Disponível para novos projetos";
+  config.profile.badge = "✦";
+  config.socials = [
+    { id: "demo-instagram", network: "instagram", label: "Instagram", url: "https://instagram.com", enabled: true, color: "#e8d8f2", size: 28 },
+    { id: "demo-website", network: "website", label: "Website", url: "https://example.com", enabled: true, color: "#e8d8f2", size: 28 },
+  ];
+  config.buttons = [
+    {
+      id: "demo-contact", internalName: "Contato", title: "Vamos conversar", description: "Agende uma conversa sobre seu próximo projeto", url: "https://example.com/contato", icon: "arrow", iconPosition: "right", enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
+      style: { backgroundType: "gradient", backgroundColor: "#d49cff", gradientStart: "#d49cff", gradientEnd: "#ff7eb6", textColor: "#21132c", width: "full", height: 52, fontSize: 13, fontWeight: 700, borderRadius: 12, borderColor: "#59495f", borderWidth: 1, shadow: 16, glow: 12, animation: "none", marginTop: 0, marginBottom: 0 },
+    },
+  ];
+  config.highlights = [
+    { id: "demo-highlight-1", internalName: "Projeto editorial", title: "Identidade editorial", category: "Branding", description: "Direção visual para uma marca autoral.", imageUrl: "", destination: "https://example.com/projeto", label: "VER PROJETO", enabled: true, visible: true, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: false, width: 360, height: 240, aspectRatio: "3:2", shape: "card", borderColor: "#59495f", borderWidth: 1, borderRadius: 10, shadow: 16, overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom" },
+    { id: "demo-highlight-2", internalName: "Projeto digital", title: "Experiência digital", category: "Produto", description: "Interface clara para uma experiência simples.", imageUrl: "", destination: "", label: "", enabled: true, visible: true, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: false, width: 360, height: 240, aspectRatio: "3:2", shape: "card", borderColor: "#59495f", borderWidth: 1, borderRadius: 10, shadow: 16, overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom" },
+  ];
+  return { slug: "demo", publishedConfig: config };
+}
+
+export function registerPublicPresellRoute(app: Express, getStylesheetHref: () => string) {
+  registerAnalyticsTrackRoute(app);
+  registerLeadSubmitRoute(app);
+
+  /**
+   * Prévia compartilhável do rascunho: GET /preview/<token>, sem login,
+   * sem etapas. Abre o rascunho direto; token expirado/revogado = 404.
+   * Não expõe painel, outras páginas nem a página pública.
+   */
+  app.get("/preview/:token", async (req: Request, res: Response) => {
+    const stylesheetHref = getStylesheetHref();
+    try {
+      const preview = await resolvePreviewToken(String(req.params.token || ""));
+      if (!preview) {
+        const errorHtml = renderPublicErrorDocument("Prévia não encontrada | Secret Ly", "Este link de prévia expirou, foi revogado ou não existe.", stylesheetHref, 404);
+        res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
+        return;
+      }
+      const body = renderToStaticMarkup(createElement(PresellPageView, { config: preview.draftConfig, standalone: true, slug: preview.slug }));
+      const html = renderSeoHead(makeDocument(stylesheetHref, body, undefined, undefined, true), `/preview/${preview.slug}`, {
+        title: `Prévia: ${preview.name} | Secret Ly`,
+        description: "Prévia compartilhada de um rascunho Secret Ly.",
+        keywords: "Secret Ly, prévia",
+        imageAlt: "Secret Ly",
+        imageUrl: SOCIAL_IMAGE_PATH,
+        robots: "noindex,nofollow",
+        status: 200,
+      });
+      res.status(200).set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).type("html").send(html);
+    } catch (error) {
+      console.error("[Public preview] Rendering failed:", error instanceof Error ? error.message : error);
+      const errorHtml = renderPublicErrorDocument("Prévia indisponível | Secret Ly", "Não foi possível carregar esta prévia agora. Tente novamente em instantes.", stylesheetHref, 503);
+      res.status(503).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
+    }
+  });
+
+  /**
+   * Domínio próprio por presell: quando o host da requisição é um domínio
+   * configurado numa presell publicada, a raiz (/) serve essa página.
+   * Sem domínio configurado, ou host do próprio app/localhost, segue o
+   * fluxo normal. O domínio só responde com a presell publicada.
+   */
+  app.get("/", async (req: Request, res: Response, next) => {
+    const host = String(req.hostname || "").toLowerCase();
+    const appHost = (() => { try { return new URL(process.env.PUBLIC_SITE_ORIGIN ?? "").hostname.toLowerCase(); } catch { return ""; } })();
+    if (!host || host === "localhost" || host === "127.0.0.1" || host === appHost) { next(); return; }
+    try {
+      const page = await getPublishedPageByCustomDomain(host);
+      if (!page) { next(); return; }
+      const stylesheetHref = getStylesheetHref();
+      const body = renderToStaticMarkup(createElement(PresellPageView, { config: page.publishedConfig, standalone: true, slug: page.slug }));
+      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug), `/p/${page.slug}`, publicMetadata(page));
+      res.status(200).set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).type("html").send(html);
+    } catch (error) {
+      console.error("[Custom domain] Rendering failed:", error instanceof Error ? error.message : error);
+      next();
+    }
+  });
+  app.get("/p/:slug", async (req: Request, res: Response) => {
+    const slug = String(req.params.slug || "").toLowerCase();
+    const stylesheetHref = getStylesheetHref();
+    if (!isValidSlug(slug)) {
+      const errorHtml = renderPublicErrorDocument("Página não encontrada | Secret Ly", "Esta página não existe ou não está publicada. Confira o endereço ou volte à Secret Ly.", stylesheetHref, 404);
+      res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
+      return;
+    }
+
+    try {
+      const page = process.env.NODE_ENV === "development" && process.env.ENABLE_DEMO_PREVIEW === "true" && slug === "demo"
+        ? previewDemoPage()
+        : await getPublishedPageBySlug(slug);
+      if (!page) {
+        const errorHtml = renderPublicErrorDocument("Página não encontrada | Secret Ly", "Esta página não existe ou não está publicada. Confira o endereço ou volte à Secret Ly.", stylesheetHref, 404);
+        res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
+        return;
+      }
+      // Origem UTM: ?utm_source=... tem prioridade; sem ela, o referrer.
+      const utmSource = normalizeUtmSource(typeof req.query.utm_source === "string" ? req.query.utm_source : undefined)
+        ?? sourceFromReferrer(req.headers.referer);
+      // Teste A/B do botão principal: sorteio 50/50 por carregamento, sem
+      // login e sem identificar o visitante. Sem variante B configurada,
+      // todos veem a variante A.
+      const ab = page.publishedConfig.abTest;
+      const abVariant: "a" | "b" = ab.enabled && ab.variantBTitle.trim() ? (randomInt(2) === 0 ? "a" : "b") : "a";
+      const leadSubmitted = req.query.lead === "ok";
+      const leadError = req.query.lead === "erro";
+      const body = renderToStaticMarkup(createElement(PresellPageView, { config: page.publishedConfig, standalone: true, slug: page.slug, utmSource, abVariant, leadSubmitted, leadError }));
+      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }), `/p/${page.slug}`, publicMetadata(page));
+      res.status(200).set({
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      }).type("html").send(html);
+    } catch (error) {
+      // Keep the public response generic, but retain the real server-side
+      // diagnostic. A 503 here can come from the database, an invalid stored
+      // configuration, or SSR/SEO rendering; logging only error.name made
+      // those failures impossible to distinguish in production.
+      console.error("[Public presell] Rendering failed:", error instanceof Error ? {
+        name: error.name,
+        message: error.message,
+        stack: error.stack,
+      } : error);
+      const errorHtml = renderPublicErrorDocument("Página temporariamente indisponível | Secret Ly", "Não foi possível carregar esta página agora. Tente novamente em instantes.", stylesheetHref, 503);
+      res.status(503).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
+    }
+  });
+}

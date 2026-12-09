@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Clock3, Copy, Download, Eye, FileDown, History, Link2, Plus, RefreshCw, Save, Upload } from "lucide-react";
+import { toast } from "sonner";
+import type { PresellConfig } from "@shared/presell";
+import { migrateLegacyPresellConfig, normalizeCollectionIds, presellConfigSchema } from "@shared/presell";
+import { trpc } from "@/lib/trpc";
+import { Field, Group } from "./EditorControls";
+
+function slugify(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120).replace(/-+$/g, "");
+}
+
+function downloadJson(value: unknown, filename: string) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function containsInlineImage(value: unknown): boolean {
+  if (typeof value === "string") return /^data:image\//i.test(value);
+  if (Array.isArray(value)) return value.some(containsInlineImage);
+  if (value && typeof value === "object") return Object.values(value as Record<string, unknown>).some(containsInlineImage);
+  return false;
+}
+
+export function SettingsEditor({
+  pageId,
+  pageName,
+  pageSlug,
+  pageStatus,
+  customDomain,
+  onImported,
+  onReset,
+}: {
+  pageId: string;
+  pageName: string;
+  pageSlug: string;
+  pageStatus: "draft" | "published";
+  customDomain: string | null;
+  onImported: (draftConfig: PresellConfig) => void;
+  onReset: () => void;
+}) {
+  const [name, setName] = useState(pageName);
+  const [slug, setSlug] = useState(pageSlug);
+  const [domain, setDomain] = useState(customDomain ?? "");
+  const [previewHours, setPreviewHours] = useState(72);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const createPreview = trpc.presell.preview.create.useMutation();
+  const revokePreview = trpc.presell.preview.revoke.useMutation();
+  const previewTokensQuery = trpc.presell.preview.list.useQuery({ pageId }, { staleTime: 5_000 });
+  const [checking, setChecking] = useState(false);
+  const [slugState, setSlugState] = useState<"idle" | "available" | "unavailable" | "invalid">("idle");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const utils = trpc.useUtils();
+  const publicOrigin = trpc.system.publicSiteOrigin.useQuery(undefined, { staleTime: 60_000 });
+  const updateMetadata = trpc.presell.pages.updateMetadata.useMutation();
+  const importPage = trpc.presell.pages.import.useMutation();
+  const exportPage = trpc.presell.pages.export.useQuery({ pageId }, { enabled: false });
+  const historyQuery = trpc.presell.pages.history.useQuery({ pageId }, { staleTime: 5_000 });
+  const restore = trpc.presell.pages.restore.useMutation({
+    onSuccess: async page => {
+      onImported(page.draftConfig);
+      toast.success("Versão restaurada no rascunho. A página publicada continua inalterada.");
+      await Promise.all([utils.presell.pages.get.invalidate({ pageId }), utils.presell.pages.history.invalidate({ pageId }), utils.presell.pages.list.invalidate()]);
+    },
+  });
+  const generatedSlug = useMemo(() => slugify(name), [name]);
+  const changed = name.trim() !== pageName || slug.trim() !== pageSlug || domain.trim() !== (customDomain ?? "");
+  const localLegacy = useMemo(() => {
+    try {
+      const raw = window.localStorage.getItem("pressell-config");
+      return raw ? JSON.parse(raw) as unknown : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    setName(pageName);
+    setSlug(pageSlug);
+    setDomain(customDomain ?? "");
+    setSlugState("idle");
+  }, [pageId, pageName, pageSlug, customDomain]);
+
+  const checkSlug = async () => {
+    setChecking(true);
+    setSlugState("idle");
+    try {
+      const result = await utils.presell.pages.checkSlug.fetch({ slug, pageId });
+      // O servidor devolve a forma normalizada ("Meu Slug" → "meu-slug"):
+      // mostra ela no campo para o usuário ver o que será salvo.
+      if (result.slug && result.slug !== slug) setSlug(result.slug);
+      setSlugState(result.valid && result.available ? "available" : result.valid ? "unavailable" : "invalid");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível validar o endereço.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const saveNameAndSlug = async () => {
+    if (!name.trim() || !slug.trim()) return toast.error("Informe um nome e um slug.");
+    try {
+      if (slugState !== "available" && slug !== pageSlug) {
+        const result = await utils.presell.pages.checkSlug.fetch({ slug, pageId });
+        if (!result.valid || !result.available) {
+          setSlugState(result.valid ? "unavailable" : "invalid");
+          return toast.error(result.valid ? "Este endereço não está disponível." : "O endereço usa formato inválido ou reservado.");
+        }
+      }
+      await updateMetadata.mutateAsync({ pageId, name: name.trim(), slug: slug.trim(), customDomain: domain.trim() ? domain.trim() : null });
+      setSlugState("available");
+      await utils.presell.pages.list.invalidate();
+      await utils.presell.pages.get.invalidate({ pageId });
+      toast.success("Nome, endereço e domínio salvos.");
+    } catch (error) {
+      setSlugState("unavailable");
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar o endereço.");
+    }
+  };
+
+  const downloadBackup = async () => {
+    try {
+      const result = await exportPage.refetch();
+      if (!result.data) throw new Error("Backup vazio.");
+      downloadJson(result.data, `secret-ly-${pageSlug}-${new Date().toISOString().slice(0, 10)}.json`);
+      toast.success("Backup JSON baixado, incluindo histórico e publicação arquivada.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível exportar o backup.");
+    }
+  };
+
+  const importFile = async (file?: File) => {
+    if (!file) return;
+    try {
+      if (!window.confirm("Importar este backup como uma presell nova? Nenhum conteúdo existente será sobrescrito.")) return;
+      if (file.size > 25 * 1024 * 1024) throw new Error("O arquivo JSON deve ter até 25 MB.");
+      const value = JSON.parse(await file.text()) as { format?: string; version?: number; page?: { name?: string; draftConfig?: unknown; publishedConfig?: unknown }; history?: Array<{ changeType: string; configurationSnapshot: unknown; createdAt: string }> };
+      if (value.format !== "pressell-backup" || value.version !== 1 || !value.page || typeof value.page.name !== "string") throw new Error("Formato de backup Secret Ly desconhecido.");
+      const validatedDraft = normalizeCollectionIds(presellConfigSchema.parse(value.page.draftConfig));
+      const validatedPublished = value.page.publishedConfig == null ? null : normalizeCollectionIds(presellConfigSchema.parse(value.page.publishedConfig));
+      if (value.history && value.history.length > 100) throw new Error("O backup pode conter no máximo 100 snapshots.");
+      const allowedChanges = ["save", "publish", "unpublish", "restore"] as const;
+      const history = (value.history ?? []).map(item => {
+        if (!allowedChanges.includes(item.changeType as typeof allowedChanges[number])) throw new Error("Tipo de snapshot inválido.");
+        const createdAt = new Date(item.createdAt);
+        if (Number.isNaN(createdAt.getTime())) throw new Error("Data de snapshot inválida.");
+        return { changeType: item.changeType as typeof allowedChanges[number], configurationSnapshot: normalizeCollectionIds(presellConfigSchema.parse(item.configurationSnapshot)), createdAt };
+      });
+      await importPage.mutateAsync({ name: `${value.page.name} (restaurada)`.slice(0, 160), backup: { format: "pressell-backup", version: 1, page: { name: value.page.name, draftConfig: validatedDraft, publishedConfig: validatedPublished }, history } });
+      await utils.presell.pages.list.invalidate();
+      toast.success("Backup validado e importado como uma presell nova. Nenhum conteúdo existente foi sobrescrito.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Arquivo inválido.";
+      toast.error(`Não foi possível restaurar o backup: ${message}`);
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const importLegacy = async () => {
+    if (!localLegacy || typeof localLegacy !== "object") return;
+    if (!window.confirm("Migrar a configuração deste navegador como uma presell nova? Nada será apagado nem sobrescrito.")) return;
+    try {
+      const hasInlineImages = containsInlineImage(localLegacy);
+      const migrated = migrateLegacyPresellConfig(localLegacy);
+      const displayName = migrated.profile.name.trim() || "Presell importada deste navegador";
+      await importPage.mutateAsync({ name: `${displayName} (importada)`.slice(0, 160), backup: { format: "pressell-backup", version: 1, page: { name: displayName, draftConfig: migrated, publishedConfig: null } } });
+      await utils.presell.pages.list.invalidate();
+      toast.success("Configuração antiga importada para o banco como uma presell separada.");
+      if (hasInlineImages) toast.info("A configuração antiga continha imagens Base64 locais; envie esses arquivos novamente na seção Fotos.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível migrar a configuração local.");
+    }
+  };
+
+  const copyRelativeAddress = async () => {
+    const path = `/p/${pageSlug}`;
+    const address = publicOrigin.data ? new URL(path, publicOrigin.data).toString() : path;
+    try {
+      await navigator.clipboard.writeText(address);
+      if (publicOrigin.data) toast.success("URL pública completa copiada.");
+      else toast.info("Caminho copiado. Configure PUBLIC_SITE_ORIGIN e publique o site para obter um endereço absoluto compartilhável.");
+    } catch {
+      toast.info(publicOrigin.data ? `URL pública: ${address}` : `Caminho: ${path}. Configure o domínio público antes de compartilhar.`);
+    }
+  };
+
+  const changeLabel = (changeType: string) => ({ save: "Salvamento manual", publish: "Publicação", unpublish: "Despublicação", restore: "Restauração" }[changeType] || "Alteração");
+
+  return <>
+    <Group title="Nome e endereço da presell" description="Cada presell tem um slug único. O endereço público só responde quando há uma publicação da aplicação configurada.">
+      <div className="editor-fields-grid">
+        <Field label="Nome interno" value={name} maxLength={160} onChange={setName} />
+        <div className="field"><span>Slug do endereço</span><div className="slug-input"><span>/p/</span><input value={slug} maxLength={120} onChange={event => { setSlug(event.target.value); setSlugState("idle"); }} placeholder="minha-presell" /><button type="button" className="icon-button" aria-label="Gerar slug do nome" onClick={() => { setSlug(generatedSlug); setSlugState("idle"); }}><RefreshCw size={14} /></button></div><small className="field-help">Letras sem acento, números e hífens · 3–120 caracteres. Endereço atual: /p/{pageSlug}</small></div>
+      </div>
+      <div className="metadata-actions"><button type="button" className="subtle-action" disabled={checking || !slug.trim()} onClick={() => void checkSlug()}>{checking ? "Verificando…" : "Verificar disponibilidade"}</button>
+        {slugState === "available" && <span className="inline-state state-good"><Check size={14} /> Disponível</span>}
+        {slugState === "unavailable" && <span className="inline-state state-bad">Ocupado</span>}
+        {slugState === "invalid" && <span className="inline-state state-bad">Formato inválido ou reservado</span>}
+        <button type="button" className="save-btn" disabled={!changed || updateMetadata.isPending} onClick={() => void saveNameAndSlug()}><Save size={15} />Salvar endereço</button>
+      </div>
+      <div className="public-path-card"><div><Link2 size={16} /><span><strong>{pageStatus === "published" ? "Presell publicada" : "Rascunho privado"}</strong><small>{publicOrigin.data ? `${publicOrigin.data}/p/${pageSlug}` : `/p/${pageSlug}`} · somente a configuração publicada é visível publicamente</small></span></div><button type="button" className="subtle-action" disabled={pageStatus !== "published"} title={pageStatus !== "published" ? "Publique a presell antes de copiar o link" : publicOrigin.data ? "Copiar URL pública completa" : "Copiar o caminho; configure o domínio público para obter uma URL completa"} onClick={() => void copyRelativeAddress()}><Copy size={14} />{publicOrigin.data ? "Copiar URL" : "Copiar caminho"}</button></div>
+      <p className="field-help">O endereço de produção depende da publicação do aplicativo e de um domínio público real; nenhum host de Preview é usado nos metadados.</p>
+      {!publicOrigin.data && <p role="note" className="field-help">Sem PUBLIC_SITE_ORIGIN configurado, o botão acima copia só o caminho /p/{pageSlug} — não uma URL completa. Configure o domínio HTTPS real (veja o README) para compartilhar uma URL pública válida.</p>}
+    </Group>
+
+    <Group title="Domínio próprio" description="Um domínio seu (ex.: links.meudominio.com) pode servir esta presell publicada na raiz, sem /p/slug. Sem domínio, continua o endereço padrão. Aponte o DNS do domínio para o servidor do app — veja o README.">
+      <div className="editor-fields-grid">
+        <Field label="Domínio próprio (opcional)" value={domain} maxLength={255} placeholder="links.meudominio.com" onChange={setDomain} help="Só o hostname, sem https:// e sem caminho. Vazio = sem domínio próprio." />
+      </div>
+      {customDomain && <p className="field-help">Domínio atual: <strong>{customDomain}</strong> — responda na raiz quando a presell estiver publicada.</p>}
+    </Group>
+
+    <Group title="Prévia compartilhável" description="Link direto do rascunho para revisão — sem login para quem abre, sem etapas. Expira sozinho e pode ser revogado. Não expõe o painel nem a página pública.">
+      <div className="metadata-actions">
+        <label className="field"><span>Validade do link</span><select value={previewHours} onChange={event => setPreviewHours(Number(event.target.value))}>
+          <option value={24}>24 horas</option>
+          <option value={72}>72 horas (3 dias)</option>
+          <option value={168}>7 dias</option>
+        </select></label>
+        <button type="button" className="save-btn" disabled={createPreview.isPending} onClick={async () => {
+          try {
+            const result = await createPreview.mutateAsync({ pageId, expiresInHours: previewHours });
+            const url = `${window.location.origin}${result.url}`;
+            setPreviewUrl(url);
+            await utils.presell.preview.list.invalidate({ pageId });
+            toast.success("Link de prévia criado.");
+          } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível criar a prévia."); }
+        }}><Eye size={15} />{createPreview.isPending ? "Criando…" : "Criar link de prévia"}</button>
+      </div>
+      {previewUrl && <div className="public-path-card"><div><Link2 size={16} /><span><strong>Link de prévia ativo</strong><small>{previewUrl}</small></span></div><button type="button" className="subtle-action" onClick={async () => { try { await navigator.clipboard.writeText(previewUrl); toast.success("Link de prévia copiado."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={14} />Copiar link</button></div>}
+      {previewTokensQuery.isLoading ? <p className="muted-text">Carregando prévias…</p> : previewTokensQuery.error ? <p role="alert" className="form-error">{previewTokensQuery.error.message}</p> : (previewTokensQuery.data ?? []).length === 0 ? <p className="muted-text">Nenhum link de prévia criado ainda.</p> : <div className="history-list">{(previewTokensQuery.data ?? []).map(item => {
+        const expired = new Date(item.expiresAt).getTime() <= Date.now();
+        const revoked = Boolean(item.revokedAt);
+        return <div className="history-row" key={item.id}><div className="history-icon"><Eye size={16} /></div><div><strong>{revoked ? "Revogado" : expired ? "Expirado" : "Ativo"}</strong><small>Expira em {new Date(item.expiresAt).toLocaleString("pt-BR")}</small></div>{!revoked && !expired && <button type="button" className="subtle-action" disabled={revokePreview.isPending} onClick={async () => { if (!window.confirm("Revogar este link de prévia? Quem tiver o link deixará de abrir o rascunho.")) return; try { await revokePreview.mutateAsync({ pageId, tokenId: item.id }); await utils.presell.preview.list.invalidate({ pageId }); toast.success("Link de prévia revogado."); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível revogar."); } }}>Revogar</button>}</div>;
+      })}</div>}
+    </Group>
+
+    <Group title="Histórico e restauração" description="Os salvamentos manuais, publicação, despublicação e restauração são versionados. Restaurar afeta só o rascunho.">
+      {historyQuery.isLoading ? <p className="muted-text">Carregando versões…</p> : historyQuery.error ? <p role="alert" className="form-error">{historyQuery.error.message}</p> : !historyQuery.data?.length ? <div className="empty-state-inline"><History size={17} />As versões aparecem depois de um salvamento manual ou publicação.</div> : <div className="history-list">{historyQuery.data.map(item => <div className="history-row" key={item.id}><div className="history-icon"><Clock3 size={16} /></div><div><strong>{changeLabel(item.changeType)}</strong><small>{new Date(item.createdAt).toLocaleString("pt-BR")}</small></div><button type="button" className="subtle-action" disabled={restore.isPending} onClick={() => { if (window.confirm(`Restaurar esta versão para o rascunho? A versão pública atual não será alterada.`)) restore.mutate({ pageId, historyId: item.id }); }}><RefreshCw size={13} />Restaurar rascunho</button></div>)}</div>}
+    </Group>
+
+    <Group title="Exportar e restaurar cópias" description="JSON independente por presell; mídias referenciam o Storage estável, sem dados Base64.">
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => void importFile(event.target.files?.[0])} />
+      <div className="settings-actions">
+        <button type="button" className="setting-action" disabled={exportPage.isFetching} onClick={() => void downloadBackup()}><FileDown size={17} /><span><strong>Exportar backup completo</strong><small>Rascunho, última publicação e histórico</small></span><Download size={15} /></button>
+        <button type="button" className="setting-action" disabled={importPage.isPending} onClick={() => fileRef.current?.click()}><Upload size={17} /><span><strong>Restaurar backup como nova presell</strong><small>Valida o JSON e não substitui nenhum dado existente</small></span><Plus size={15} /></button>
+      </div>
+      <p className="field-help">Não é possível importar um arquivo inválido, inserir URLs JavaScript ou gravar fotos Base64 no banco.</p>
+    </Group>
+
+    {localLegacy && <Group title="Configuração antiga neste navegador" description="Uma versão anterior do Secret Ly foi encontrada. Ela está neste navegador; o banco não a substituirá automaticamente.">
+      <button type="button" className="save-btn" disabled={importPage.isPending} onClick={() => void importLegacy()}><Upload size={15} />Migrar como uma nova presell</button>
+    </Group>}
+
+    {/*
+      Exclusão removida daqui: o grupo anterior só tinha um texto e um link
+      de volta ao painel — a exclusão de fato já vive no gerenciador (Home),
+      com confirmação. Nada muda no comportamento.
+    */}
+    <Group title="Redefinir conteúdo do rascunho" description="Limpa os dados e escolhas desta edição, mas preserva a página publicada e o histórico anterior.">
+      <button type="button" className="danger-action" onClick={onReset}><RefreshCw size={14} />Redefinir rascunho para o padrão</button>
+    </Group>
+  </>;
+}
