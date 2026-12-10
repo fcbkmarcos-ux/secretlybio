@@ -7,7 +7,7 @@ import { presellImages } from "../../drizzle/schema";
 import { createDefaultPresellConfig, createTemplateConfig, presellConfigSchema, type PresellTemplateId } from "../../shared/presell";
 import { getDb } from "../db";
 import { configuredPublicOrigin } from "../_core/seo";
-import { storageIsConfigured, storagePut } from "../storage";
+import { storageIsConfigured, storageProvider, storagePut } from "../storage";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { analyticsEventTypes, getAnalyticsOverview, getAnalyticsSummary, recordAnalyticsEvent } from "./analytics";
 import { countLeadsByPage, exportLeadsCsv, listLeads, submitLead } from "./leads";
@@ -244,6 +244,6 @@ export const presellRouter = router({
     revoke: protectedProcedure.input(z.object({ pageId, tokenId: z.string().uuid() })).mutation(({ ctx, input }) => revokePreviewToken(input.tokenId, input.pageId, ctx.user.id)),
   }),
   storage: router({
-    status: protectedProcedure.query(() => ({ configured: storageIsConfigured(), provider: "Local" as const })),
+    status: protectedProcedure.query(() => ({ configured: storageIsConfigured(), provider: storageProvider() })),
   }),
 });

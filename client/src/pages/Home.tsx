@@ -196,7 +196,7 @@ export default function Home() {
           <article className="metric-card"><span>RASCUNHOS</span><strong>{pagesQuery.isLoading || pagesQuery.error ? "—" : draftCount}</strong><small>Privados até você publicar</small></article>
           <article className="metric-card"><span>ÚLTIMA ALTERAÇÃO</span><strong className="metric-date">{pagesQuery.isLoading || pagesQuery.error ? "—" : dateLabel(lastUpdated)}</strong><small>Dados salvos no banco</small></article>
           <article className="metric-card"><span>ÚLTIMA PUBLICAÇÃO</span><strong className="metric-date">{pagesQuery.isLoading || pagesQuery.error ? "—" : dateLabel(lastPublished)}</strong><small>Última versão colocada no ar</small></article>
-          <article className="metric-card"><span>ARMAZENAMENTO LOCAL</span><strong className="metric-date">{storageLabel}</strong><small>{storageQuery.data?.configured ? "Armazenamento local ativo." : storageQuery.error ? "Estado do serviço não verificado." : "Armazenamento local indisponível."}</small></article>
+          <article className="metric-card"><span>ARMAZENAMENTO {storageQuery.data?.provider === "Cloudinary" ? "CLOUDINARY" : "LOCAL"}</span><strong className="metric-date">{storageLabel}</strong><small>{storageQuery.data?.configured ? storageQuery.data?.provider === "Cloudinary" ? "Armazenamento Cloudinary ativo." : "Armazenamento local ativo." : storageQuery.error ? "Estado do serviço não verificado." : "Armazenamento local indisponível."}</small></article>
         </section>
 
         <AnalyticsOverview />

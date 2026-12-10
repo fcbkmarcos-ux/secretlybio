@@ -26,4 +26,11 @@ export const ENV = {
   // Deploy escolhido: Vercel, em https://secretly.vercel.app — configure
   // PUBLIC_SITE_ORIGIN com esse valor nas variáveis da Vercel (ver README).
   get publicSiteOrigin() { return process.env.PUBLIC_SITE_ORIGIN?.trim() ?? ""; },
+  // Cloudinary (plano gratuito) — armazenamento das imagens do editor.
+  // Opcional em dev (sem elas, o upload usa disco local); obrigatório na
+  // Vercel, onde o disco é efêmero/só de leitura e o upload local falha.
+  // Só leitura de process.env aqui — nenhum valor é inventado.
+  get cloudinaryCloudName() { return process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? ""; },
+  get cloudinaryApiKey() { return process.env.CLOUDINARY_API_KEY?.trim() ?? ""; },
+  get cloudinaryApiSecret() { return process.env.CLOUDINARY_API_SECRET?.trim() ?? ""; },
 };
