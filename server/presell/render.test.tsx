@@ -55,6 +55,21 @@ describe("Secret Ly page configuration", () => {
     expect(html).toContain("object-fit:contain");
   });
 
+  it("opens highlight images instantly: eager preload and lightbox button instead of a direct Instagram link", () => {
+    const config = migrateLegacyPresellConfig({ highlights: [{ id: "instant", title: "Conversa estranha" }] });
+    config.highlights[0] = { ...config.highlights[0]!, enabled: true, visible: true, imageUrl: "https://secretlybio.vercel.app/images/flagras00/reel-conversa.jpg", destination: "https://www.instagram.com/reel/ABC123/" };
+    const html = renderToStaticMarkup(createElement(PresellPageView, { config, standalone: true }));
+    // A capa é pré-carregada junto com a página, então o clique abre na hora.
+    expect(html).toContain('loading="eager"');
+    expect(html).toContain('fetchPriority="high"');
+    expect(html).toContain('<link rel="preload" as="image"');
+    // O destaque virou botão que abre a imagem em tela cheia; o link do
+    // reel só aparece dentro da tela cheia, depois do clique.
+    expect(html).toContain('data-analytics-event="highlight_click"');
+    expect(html).not.toContain("instagram.com/reel/ABC123");
+    expect(html).not.toContain('class="pv-lightbox"');
+  });
+
   it("rejects remote HTTP image URLs and invalid action protocols", () => {
     const config = JSON.parse(JSON.stringify(createDefaultPresellConfig())) as Record<string, any>;
     config.appearance.backgroundType = "image";

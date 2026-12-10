@@ -6,7 +6,7 @@ import type { IconType } from "react-icons";
 import React, { type CSSProperties, type ReactNode } from "react";
 import type { PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
 import { validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 type SocialBrand = PresellSocial["network"];
 const socialBrands: Partial<Record<SocialBrand, IconType>> = {
@@ -225,8 +225,45 @@ function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig
   </section>;
 }
 
+/**
+ * Tela cheia do destaque: abre na hora porque a imagem já foi
+ * pré-carregada na página (loading="eager" + fetchPriority="high").
+ * O clique no destaque não sai mais direto para o Instagram — a imagem
+ * abre instantaneamente aqui, e o botão "Ver reel" leva para o reel.
+ * Fecha com o X, clicando fora da imagem ou com a tecla Escape.
+ */
+function HighlightLightbox({ item, utmSource, onClose }: { item: PresellConfig["highlights"][number]; utmSource?: UtmSource | null; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
+  const reelHref = taggedHref(item.destination, utmSource);
+  return <div className="pv-lightbox" role="dialog" aria-modal="true" aria-label={[item.title, item.category].filter(Boolean).join(" — ") || "Imagem do destaque"} onClick={onClose}>
+    <button type="button" className="pv-lightbox-close" onClick={onClose} aria-label="Fechar">✕</button>
+    <div className="pv-lightbox-media" onClick={event => event.stopPropagation()}>
+      {item.imageUrl && <img src={item.imageUrl} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} />}
+      <div className="pv-lightbox-caption">
+        {item.category && <small>{item.category}</small>}
+        {item.title && <strong>{item.title}</strong>}
+        {item.description && <span>{item.description}</span>}
+        {reelHref && <a className="pv-lightbox-reel" href={reelHref} target="_blank" rel="noopener noreferrer">Ver reel no Instagram</a>}
+      </div>
+    </div>
+  </div>;
+}
+
 function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSource?: UtmSource | null }) {
   const items = config.highlights.filter(item => item.enabled && item.visible);
+  // Destaque aberto em tela cheia. Começa fechado; o clique abre na hora
+  // porque a capa já está em cache (pré-carregada junto com a página).
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openItem = openId ? items.find(item => item.id === openId) : undefined;
   if (!items.length) return null;
   const aspect = config.layout.highlightAspect.replace(":", " / ");
   return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
@@ -244,7 +281,7 @@ function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSou
           "--pv-text-block-align": item.textAlignment === "left" ? "flex-start" : item.textAlignment === "right" ? "flex-end" : "center",
         } as CSSProperties;
         const contents = <>
-          {item.imageUrl && <img src={item.imageUrl} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="lazy" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%` }} />}
+          {item.imageUrl && <img src={item.imageUrl} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%` }} />}
           <div className="highlight-overlay" style={{ textAlign: item.textAlignment }}>
             {item.category && <small style={textStyle(config.textStyles.highlightCategory)}>{item.category}</small>}
             {item.title && <strong style={textStyle(config.textStyles.highlightTitle)}>{item.title}</strong>}
@@ -252,11 +289,10 @@ function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSou
             {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)}>{item.label}</small>}
           </div>
         </>;
-        const href = taggedHref(item.destination, utmSource);
-        return href ? <a className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} href={href} target="_blank" rel="noopener noreferrer" style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ")}>{contents}</a>
-          : <div className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} style={style} role="group" aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Destaque"}>{contents}</div>;
+        return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => setOpenId(item.id)} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
       })}
     </div>
+    {openItem && <HighlightLightbox item={openItem} utmSource={utmSource} onClose={() => setOpenId(null)} />}
   </section>;
 }
 
