@@ -16,11 +16,12 @@ import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { getDb } from "../db";
 import { presellAnalyticsEvents, presellPages } from "../../drizzle/schema";
-import { createDefaultPresellConfig, type PresellConfig } from "../../shared/presell";
+import { createDefaultPresellConfig, createTemplateConfig, type PresellConfig } from "../../shared/presell";
 import { appRouter } from "../routers";
 import type { TrpcContext } from "../_core/context";
 import { createPage, publishPage } from "./repository";
 import {
+  classifyTrafficSource,
   getAnalyticsOverview,
   getAnalyticsSummary,
   recordAnalyticsEvent,
@@ -206,7 +207,7 @@ function configNamed(name: string): PresellConfig {
   return config;
 }
 
-function seedEvent(pageId: string, eventType: "view" | "button_click" | "social_click" | "highlight_click", createdAt: Date, elementId?: string) {
+function seedEvent(pageId: string, eventType: "view" | "button_click" | "social_click" | "highlight_click", createdAt: Date, elementId?: string, extra: Row = {}) {
   fakeDb.seed(presellAnalyticsEvents, {
     id: randomUUID(),
     pageId,
@@ -215,6 +216,7 @@ function seedEvent(pageId: string, eventType: "view" | "button_click" | "social_
     referrer: null,
     userAgent: "desktop",
     createdAt,
+    ...extra,
   });
 }
 
@@ -230,6 +232,25 @@ describe("resumo de privacidade (sem dados pessoais)", () => {
     expect(summarizeUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120")).toBe("desktop");
     expect(summarizeUserAgent("Googlebot/2.1 (+http://www.google.com/bot.html)")).toBe("bot");
     expect(summarizeUserAgent(undefined)).toBe("unknown");
+  });
+
+  it("separa tablet de mobile (iPad e Android sem 'mobile')", () => {
+    expect(summarizeUserAgent("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15")).toBe("tablet");
+    expect(summarizeUserAgent("Mozilla/5.0 (Linux; Android 13; SM-X710) AppleWebKit/537.36 Chrome/120 Safari/537.36")).toBe("tablet");
+    expect(summarizeUserAgent("Mozilla/5.0 (Linux; Android 13; SM-S918B Build/TP1A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36")).toBe("mobile");
+  });
+
+  it("classifica a origem do tráfego só com UTM e referrer, sem IP", () => {
+    expect(classifyTrafficSource({ source: "instagram" })).toBe("social");
+    expect(classifyTrafficSource({ source: "tiktok", referrer: "https://tiktok.com/@exemplo" })).toBe("social");
+    expect(classifyTrafficSource({ referrer: "https://www.youtube.com/watch?v=x" })).toBe("social");
+    expect(classifyTrafficSource({ source: "google" })).toBe("search");
+    expect(classifyTrafficSource({ referrer: "https://www.google.com/search?q=x" })).toBe("search");
+    expect(classifyTrafficSource({ referrer: "https://www.bing.com/search?q=x" })).toBe("search");
+    expect(classifyTrafficSource({})).toBe("direct");
+    expect(classifyTrafficSource({ source: null, referrer: null })).toBe("direct");
+    expect(classifyTrafficSource({ source: "other" })).toBe("other");
+    expect(classifyTrafficSource({ referrer: "https://example.com/pagina" })).toBe("other");
   });
 
   it("guarda só a origem do referrer, sem caminho ou query", () => {
@@ -339,6 +360,55 @@ describe("agregados autenticados (leitura exige login + ownership)", () => {
     const yesterday = summary.daily[summary.daily.length - 2]!;
     expect(yesterday).toMatchObject({ views: 2, clicks: 1 });
     expect(summary.daily.slice(0, 5).every(day => day.views === 0 && day.clicks === 0)).toBe(true);
+  });
+
+  it("agrega dispositivos e origens de tráfego com percentual sobre os eventos", async () => {
+    const page = await createPage(1, "Origens", configNamed("Origens"));
+    await publishPage(page.id, 1, 1);
+    const now = new Date();
+    seedEvent(page.id, "view", now, undefined, { source: "instagram", userAgent: "mobile" });
+    seedEvent(page.id, "view", now, undefined, { source: "google", userAgent: "desktop" });
+    seedEvent(page.id, "view", now, undefined, { referrer: "https://example.com/pagina", userAgent: "tablet" });
+    seedEvent(page.id, "view", now, undefined, { userAgent: "mobile" });
+    seedEvent(page.id, "view", now, undefined, { source: "other", userAgent: "desktop" });
+    const summary = await getAnalyticsSummary(page.id, 1, 7);
+    expect(summary.totalViews).toBe(5);
+    expect(summary.clickRate).toBe(0);
+    const byDevice = new Map(summary.devices.map(d => [d.key, d]));
+    expect(byDevice.get("mobile")).toMatchObject({ events: 2, percent: 0.4 });
+    expect(byDevice.get("desktop")).toMatchObject({ events: 2, percent: 0.4 });
+    expect(byDevice.get("tablet")).toMatchObject({ events: 1, percent: 0.2 });
+    expect(byDevice.get("bot")).toMatchObject({ events: 0, percent: 0 });
+    const bySource = new Map(summary.trafficSources.map(s => [s.key, s]));
+    expect(bySource.get("social")).toMatchObject({ events: 1, percent: 0.2 });
+    expect(bySource.get("search")).toMatchObject({ events: 1, percent: 0.2 });
+    expect(bySource.get("direct")).toMatchObject({ events: 1, percent: 0.2 });
+    expect(bySource.get("other")).toMatchObject({ events: 2, percent: 0.4 });
+  });
+
+  it("topLinks junta botões, redes e destaques com o nome da config", async () => {
+    const config = createTemplateConfig("profile");
+    config.highlights = createTemplateConfig("infoproduct").highlights;
+    const page = await createPage(1, "Com Links", config);
+    await publishPage(page.id, 1, 1);
+    const now = new Date();
+    seedEvent(page.id, "view", now);
+    seedEvent(page.id, "view", now);
+    seedEvent(page.id, "button_click", now, "template-cta");
+    seedEvent(page.id, "button_click", now, "template-cta");
+    seedEvent(page.id, "social_click", now, "template-instagram");
+    seedEvent(page.id, "highlight_click", now, "template-highlight-1");
+    const summary = await getAnalyticsSummary(page.id, 1, 7);
+    expect(summary.clickRate).toBeCloseTo(4 / 2, 3);
+    expect(summary.topLinks).toEqual([
+      { elementId: "template-cta", label: "Fale comigo no WhatsApp", type: "button", clicks: 2, clickRate: 1 },
+      { elementId: "template-instagram", label: "Instagram", type: "social", clicks: 1, clickRate: 0.5 },
+      { elementId: "template-highlight-1", label: "O que você vai aprender", type: "highlight", clicks: 1, clickRate: 0.5 },
+    ]);
+    // Elemento sem nome na config cai para o próprio id.
+    seedEvent(page.id, "button_click", now, "btn-desconhecido");
+    const again = await getAnalyticsSummary(page.id, 1, 7);
+    expect(again.topLinks.find(link => link.elementId === "btn-desconhecido")).toMatchObject({ label: "btn-desconhecido", type: "button", clicks: 1 });
   });
 
   it("visão geral soma todas as páginas do dono ordenadas por views", async () => {

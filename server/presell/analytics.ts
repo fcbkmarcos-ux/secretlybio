@@ -15,7 +15,12 @@ import { getOwnedPage, listOwnedPages, resolvePublishedPageId } from "./reposito
  * - `referrer` guarda só a origem (esquema + host, ex.: https://instagram.com),
  *   sem caminho, query ou fragmento — que poderiam conter dados pessoais.
  * - `userAgent` guarda só a categoria resumida ("mobile" | "desktop" |
- *   "bot" | "unknown"), nunca o valor bruto do header.
+ *   "tablet" | "bot" | "unknown"), nunca o valor bruto do header.
+ *   Eventos antigos, gravados antes do tablet existir como categoria,
+ *   continuam como "mobile" — não há como reclassificá-los depois, pois
+ *   o valor bruto foi descartado na gravação.
+ * - Localização/país NÃO é coletada: sem IP não há geolocalização. O
+ *   painel mostra "Top Origem" (UTM/referrer) e nunca "Top Location".
  * - Humanos e crawlers recebem exatamente o mesmo conteúdo (sem cloaking):
  *   o script de telemetria só observa cliques e o carregamento; ele não
  *   altera nada do que é exibido.
@@ -44,12 +49,36 @@ export type RecordAnalyticsHeaders = {
 };
 
 /** Classifica o user-agent bruto numa categoria; o valor bruto é descartado. */
-export function summarizeUserAgent(rawUserAgent?: string): "mobile" | "desktop" | "bot" | "unknown" {
+export function summarizeUserAgent(rawUserAgent?: string): "mobile" | "desktop" | "tablet" | "bot" | "unknown" {
   if (!rawUserAgent) return "unknown";
   const ua = rawUserAgent.toLowerCase();
   if (/(bot|crawler|spider|slurp|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegram)/.test(ua)) return "bot";
-  if (/(mobile|android|iphone|ipad|ipod)/.test(ua)) return "mobile";
+  // Tablet antes de mobile: iPad e tablets Android ("android" sem "mobile")
+  // caem aqui; iPhone/Android com "mobile" continuam "mobile".
+  if (/(ipad|tablet|kindle|silk|playbook)/.test(ua) || (/android/.test(ua) && !/mobile/.test(ua))) return "tablet";
+  if (/(mobile|android|iphone|ipod)/.test(ua)) return "mobile";
   return "desktop";
+}
+
+/** Origem de tráfego de um evento, derivada só de UTM (`source`) e da
+ * origem do referrer — nunca de IP. "direct" = sem UTM e sem referrer. */
+export type TrafficSourceKey = "social" | "direct" | "search" | "other";
+
+const SOCIAL_SOURCES = new Set(["instagram", "tiktok", "x", "facebook", "youtube", "whatsapp", "telegram"]);
+const SOCIAL_HOSTS = ["instagram.", "tiktok.", "twitter.", "x.com", "facebook.", "fb.com", "youtube.", "youtu.be", "whatsapp", "telegram", "linkedin."];
+const SEARCH_HOSTS = ["google.", "bing.", "duckduckgo.", "search.yahoo", "yahoo.", "ecosia.", "brave."];
+
+export function classifyTrafficSource(event: { source?: string | null; referrer?: string | null }): TrafficSourceKey {
+  const source = (event.source ?? "").trim().toLowerCase();
+  let host = "";
+  if (event.referrer) {
+    try { host = new URL(event.referrer).hostname.toLowerCase(); }
+    catch { host = event.referrer.toLowerCase(); }
+  }
+  if (source === "google" || SEARCH_HOSTS.some(h => host.includes(h))) return "search";
+  if (SOCIAL_SOURCES.has(source) || SOCIAL_HOSTS.some(h => host.includes(h))) return "social";
+  if (!source && !host) return "direct";
+  return "other";
 }
 
 /** Extrai só a origem de um referrer; devolve null quando inválido ou vazio. */
@@ -142,6 +171,13 @@ export async function recordAnalyticsEvent(
 
 export type AnalyticsDay = { date: string; views: number; clicks: number };
 export type AnalyticsTopItem = { elementId: string; clicks: number; clickRate: number };
+/** Top Links unificado: botões + redes + destaques, com o nome resolvido
+ * a partir da config da página (título/label), não só o elementId. */
+export type AnalyticsTopLink = { elementId: string; label: string; type: "button" | "social" | "highlight"; clicks: number; clickRate: number };
+/** Percentual (0..1) sobre o total de eventos do período — views + cliques. */
+export type AnalyticsTrafficSource = { key: TrafficSourceKey; events: number; percent: number };
+export type DeviceKey = "mobile" | "desktop" | "tablet" | "bot" | "unknown";
+export type AnalyticsDevice = { key: DeviceKey; events: number; percent: number };
 
 export type AnalyticsAbVariant = { views: number; clicks: number; clickRate: number };
 
@@ -152,10 +188,18 @@ export type AnalyticsSummary = {
   to: string;
   totalViews: number;
   totalClicks: number;
+  /** Taxa de clique geral (cliques / views, 0..1). */
+  clickRate: number;
   clicksByType: { button_click: number; social_click: number; highlight_click: number };
   topButtons: AnalyticsTopItem[];
   topSocials: AnalyticsTopItem[];
   topHighlights: AnalyticsTopItem[];
+  /** Top Links: botões + redes + destaques juntos, ordenados por cliques. */
+  topLinks: AnalyticsTopLink[];
+  /** Origem de tráfego por categoria (social/direct/search/other). */
+  trafficSources: AnalyticsTrafficSource[];
+  /** Dispositivos por categoria resumida (sem dados brutos de UA). */
+  devices: AnalyticsDevice[];
   daily: AnalyticsDay[];
   /** Origem dos eventos (UTM/referrer) — só contagens por origem. */
   sources: Array<{ source: string; events: number }>;
@@ -178,7 +222,7 @@ export async function getAnalyticsSummary(
   now = new Date(),
 ): Promise<AnalyticsSummary> {
   // Ownership primeiro: página inexistente ou de outro dono dá NOT_FOUND.
-  await getOwnedPage(pageId, ownerId);
+  const page = await getOwnedPage(pageId, ownerId);
   const db = await getDb();
   if (!db) throw new Error("O banco de dados está indisponível no momento.");
   const from = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
@@ -190,6 +234,8 @@ export async function getAnalyticsSummary(
 
   const totalViews = events.filter(event => event.eventType === "view").length;
   const clicks = events.filter(event => event.eventType !== "view");
+  const totalEvents = events.length;
+  const percentOfEvents = (count: number): number => totalEvents > 0 ? Math.round((count / totalEvents) * 1000) / 1000 : 0;
   const clicksByType = {
     button_click: clicks.filter(event => event.eventType === "button_click").length,
     social_click: clicks.filter(event => event.eventType === "social_click").length,
@@ -238,6 +284,44 @@ export async function getAnalyticsSummary(
   const sources = [...sourceCounts.entries()]
     .map(([source, count]) => ({ source, events: count }))
     .sort((a, b) => b.events - a.events);
+  // Dispositivos: contagem por categoria resumida (percent sobre eventos).
+  const deviceOrder: DeviceKey[] = ["mobile", "desktop", "tablet", "bot", "unknown"];
+  const deviceCounts = new Map<DeviceKey, number>();
+  for (const event of events) {
+    const key = (["mobile", "desktop", "tablet", "bot", "unknown"].includes(event.userAgent as string) ? event.userAgent : "unknown") as DeviceKey;
+    deviceCounts.set(key, (deviceCounts.get(key) ?? 0) + 1);
+  }
+  const devices: AnalyticsDevice[] = deviceOrder
+    .map(key => ({ key, events: deviceCounts.get(key) ?? 0, percent: percentOfEvents(deviceCounts.get(key) ?? 0) }))
+    .sort((a, b) => b.events - a.events);
+  // Origens de tráfego: categoria derivada de UTM/referrer (percent sobre eventos).
+  const trafficOrder: TrafficSourceKey[] = ["social", "direct", "search", "other"];
+  const trafficCounts = new Map<TrafficSourceKey, number>();
+  for (const event of events) {
+    const key = classifyTrafficSource(event);
+    trafficCounts.set(key, (trafficCounts.get(key) ?? 0) + 1);
+  }
+  const trafficSources: AnalyticsTrafficSource[] = trafficOrder
+    .map(key => ({ key, events: trafficCounts.get(key) ?? 0, percent: percentOfEvents(trafficCounts.get(key) ?? 0) }))
+    .sort((a, b) => b.events - a.events);
+  // Top Links: junta botões + redes + destaques e resolve o nome a partir
+  // da config publicada (ou do rascunho, se ainda não publicou); sem nome,
+  // mostra o elementId.
+  const config = page.publishedConfig ?? page.draftConfig;
+  const labelFor = (type: AnalyticsTopLink["type"], elementId: string): string => {
+    if (type === "button") return config.buttons.find(b => b.id === elementId)?.title?.trim() || elementId;
+    if (type === "social") return config.socials.find(s => s.id === elementId)?.label?.trim() || elementId;
+    return config.highlights.find(h => h.id === elementId)?.title?.trim() || elementId;
+  };
+  const topLinks: AnalyticsTopLink[] = (
+    [
+      ...topFor("button_click").map(item => ({ ...item, type: "button" as const })),
+      ...topFor("social_click").map(item => ({ ...item, type: "social" as const })),
+      ...topFor("highlight_click").map(item => ({ ...item, type: "highlight" as const })),
+    ] as Array<AnalyticsTopItem & { type: AnalyticsTopLink["type"] }>)
+    .map(item => ({ elementId: item.elementId, label: labelFor(item.type, item.elementId), type: item.type, clicks: item.clicks, clickRate: item.clickRate }))
+    .sort((a, b) => b.clicks - a.clicks || a.label.localeCompare(b.label))
+    .slice(0, 10);
   return {
     pageId,
     days,
@@ -245,10 +329,14 @@ export async function getAnalyticsSummary(
     to: now.toISOString(),
     totalViews,
     totalClicks: clicks.length,
+    clickRate: clickRate(clicks.length, totalViews),
     clicksByType,
     topButtons: topFor("button_click"),
     topSocials: topFor("social_click"),
     topHighlights: topFor("highlight_click"),
+    topLinks,
+    trafficSources,
+    devices,
     daily,
     sources,
     ab: { a: abA, b: abB },
@@ -269,7 +357,7 @@ export async function getAnalyticsOverview(
   ownerId: number,
   days: 7 | 30,
   now = new Date(),
-): Promise<{ days: number; totalViews: number; totalClicks: number; pages: AnalyticsOverviewPage[] }> {
+): Promise<{ days: number; totalViews: number; totalClicks: number; clickRate: number; topLinks: AnalyticsTopLink[]; pages: AnalyticsOverviewPage[] }> {
   const pages = await listOwnedPages(ownerId);
   const summaries = await Promise.all(
     pages.map(async page => {
@@ -282,14 +370,36 @@ export async function getAnalyticsOverview(
         views: summary.totalViews,
         clicks: summary.totalClicks,
         clickRate: clickRate(summary.totalClicks, summary.totalViews),
+        topLinks: summary.topLinks,
       };
     }),
   );
+  const totalViews = summaries.reduce((sum, page) => sum + page.views, 0);
+  const totalClicks = summaries.reduce((sum, page) => sum + page.clicks, 0);
+  // Top Links do dashboard: agrega por nome + tipo (o mesmo link pode
+  // existir em várias páginas); a taxa usa as views totais do período.
+  const merged = new Map<string, AnalyticsTopLink>();
+  for (const page of summaries) {
+    for (const link of page.topLinks) {
+      const key = `${link.type}:${link.label}`;
+      const existing = merged.get(key);
+      if (existing) existing.clicks += link.clicks;
+      else merged.set(key, { ...link });
+    }
+  }
+  const topLinks = [...merged.values()]
+    .map(link => ({ ...link, clickRate: clickRate(link.clicks, totalViews) }))
+    .sort((a, b) => b.clicks - a.clicks || a.label.localeCompare(b.label))
+    .slice(0, 10);
   return {
     days,
-    totalViews: summaries.reduce((sum, page) => sum + page.views, 0),
-    totalClicks: summaries.reduce((sum, page) => sum + page.clicks, 0),
-    pages: summaries.sort((a, b) => b.views - a.views || a.name.localeCompare(b.name)),
+    totalViews,
+    totalClicks,
+    clickRate: clickRate(totalClicks, totalViews),
+    topLinks,
+    pages: summaries
+      .map(({ topLinks: _ignored, ...page }) => page)
+      .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name)),
   };
 }
 
