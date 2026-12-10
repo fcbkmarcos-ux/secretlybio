@@ -3,8 +3,11 @@ import fs from "fs";
 import { type Server } from "http";
 import { nanoid } from "nanoid";
 import path from "path";
-import { createServer as createViteServer } from "vite";
-import viteConfig from "../../vite.config";
+// Vite (e o Rollup, com seu binário nativo @rollup/rollup-linux-x64-gnu)
+// só é carregado em desenvolvimento, via import dinâmico dentro de
+// setupVite(). Importar "vite" no topo quebrava a função serverless da
+// Vercel em produção: o binário nativo não estava lá e toda requisição
+// falhava com MODULE_NOT_FOUND antes mesmo de tocar no banco.
 import { registerPublicPresellRoute } from "../presell/publicRoute";
 import { getPageSeo, renderSeoHead } from "./seo";
 
@@ -27,6 +30,12 @@ function findBuiltStylesheetHref(distPath: string): string {
 }
 
 export async function setupVite(app: Express, server: Server) {
+  const { createServer: createViteServer } = await import("vite");
+  // Carrega vite.config.ts por URL em tempo de execução (não por import
+  // estático): assim o esbuild não embute o config — que importa "vite",
+  // @tailwindcss/vite e @vitejs/plugin-react — no bundle de produção.
+  const configUrl = new URL("../../vite.config.ts", import.meta.url).href;
+  const { default: viteConfig } = await import(configUrl);
   const serverOptions = {
     middlewareMode: true,
     hmr: { server },

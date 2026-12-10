@@ -33,9 +33,9 @@ import { createTemplateConfig, presellConfigSchema, type PresellConfig } from ".
 const OWNER_OPEN_ID = "local:dex";
 const SLUG = "flagras00";
 const PAGE_NAME = "flagras00";
-const PUBLIC_URL = `https://secretly.vercel.app/p/${SLUG}`;
+const PUBLIC_URL = `https://secretlybio.vercel.app/p/${SLUG}`;
 
-const AVATAR_URL = "https://secretly.vercel.app/images/flagras00/avatar.jpg";
+const AVATAR_URL = "https://secretlybio.vercel.app/images/flagras00/avatar.jpg";
 
 /** Reels em destaque do perfil, com as capas salvas no projeto. */
 const HIGHLIGHTS = [
@@ -45,7 +45,7 @@ const HIGHLIGHTS = [
     title: "Conversa estranha",
     category: "Reels",
     description: "Essa conversa estranha 😄",
-    imageUrl: "https://secretly.vercel.app/images/flagras00/reel-conversa.jpg",
+    imageUrl: "https://secretlybio.vercel.app/images/flagras00/reel-conversa.jpg",
     destination: "https://www.instagram.com/reel/Dd9vbubSjAi/",
   },
   {
@@ -54,7 +54,7 @@ const HIGHLIGHTS = [
     title: "Reel em destaque",
     category: "Reels",
     description: "Um dos reels mais curtidos do perfil.",
-    imageUrl: "https://secretly.vercel.app/images/flagras00/reel-destaque.jpg",
+    imageUrl: "https://secretlybio.vercel.app/images/flagras00/reel-destaque.jpg",
     destination: "https://www.instagram.com/reel/DesNKY_h2Dr/",
   },
   {
@@ -63,7 +63,7 @@ const HIGHLIGHTS = [
     title: "Bem baixo",
     category: "Reels",
     description: "Bem baixo 😉😋",
-    imageUrl: "https://secretly.vercel.app/images/flagras00/reel-baixo.jpg",
+    imageUrl: "https://secretlybio.vercel.app/images/flagras00/reel-baixo.jpg",
     destination: "https://www.instagram.com/reel/Dgvfl5Hu2ng/",
   },
 ];
