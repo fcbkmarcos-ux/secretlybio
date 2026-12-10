@@ -18,7 +18,7 @@ import { getDb } from "../db";
  * produção sem aplicar a migration.
  */
 
-const reservedSlugs = new Set(["api", "login", "preview", "404", "manus-storage", "favicon.ico", "sitemap.xml", "robots.txt"]);
+const reservedSlugs = new Set(["api", "login", "preview", "404", "manus-storage", "uploads", "favicon.ico", "sitemap.xml", "robots.txt"]);
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function normalizeSlug(value: string): string {
@@ -466,7 +466,7 @@ export async function removePageImage(pageId: string, ownerId: number, imageId: 
   await getOwnedPage(pageId, ownerId);
   const db = await requiredDb();
   await db.delete(presellImages).where(and(eq(presellImages.id, imageId), eq(presellImages.pageId, pageId)));
-  // Manus runtime storage has no delete API: only the page-owned index record is removed.
+  // O storage local não tem delete: só o registro indexado da página é removido.
   return { success: true } as const;
 }
 

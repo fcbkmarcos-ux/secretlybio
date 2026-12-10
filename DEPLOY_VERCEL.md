@@ -34,6 +34,9 @@ Em Settings → Environment Variables (marque Production):
 |---|---|
 | `DATABASE_URL` | A string do TiDB Cloud, ex.: `mysql://xxx.root:senha@gateway...:4000/test?sslaccept=strict` |
 | `PUBLIC_SITE_ORIGIN` | `https://secretly.vercel.app` |
+| `SESSION_SECRET` | Um segredo longo e aleatório (obrigatório — sem ele o login falha em produção) |
+| `ADMIN_EMAIL` | Email do admin (só para criar o primeiro usuário) |
+| `ADMIN_PASSWORD` | Senha do admin (mín. 8 caracteres; só para criar o primeiro usuário) |
 | `NODE_ENV` | `production` |
 
 > O `server/db.ts` já trata o SSL do TiDB: o `?sslaccept=strict` é removido
@@ -41,6 +44,19 @@ Em Settings → Environment Variables (marque Production):
 > falharia, porque o mysql2 ignora esse parâmetro.
 
 Depois de salvar as variáveis, faça **Redeploy**.
+
+## 3b. Criar o admin e rodar a migration 0004 (1x)
+
+As tabelas 0000–0003 já existem no guia original; a migration nova é a
+`0004_add_password_hash` (coluna `passwordHash` em `users`, para o login
+local). Rode as migrations e crie o admin:
+
+```bash
+DATABASE_URL='mysql://...:4000/test?sslaccept=strict' pnpm db:migrate
+ADMIN_EMAIL='voce@exemplo.com' ADMIN_PASSWORD='senha-forte' DATABASE_URL='mysql://...:4000/test?sslaccept=strict' pnpm create-admin
+```
+
+Depois disso, entre em `https://secretly.vercel.app/login` com esse email e senha.
 
 ## 4. Criar as tabelas (1x, antes de usar)
 
@@ -54,13 +70,14 @@ DATABASE_URL='mysql://...:4000/test?sslaccept=strict' pnpm tsx scripts/migrate.t
 causa do SSL — por isso existe o `scripts/migrate.ts`, que usa o mesmo
 `getDb()` do app.)
 
-## 4b. Publicar a página /p/flagras00 sem depender do login (atalho)
+## 4b. Publicar a página /p/flagras00 sem depender do editor (atalho)
 
-O login e o editor dependem das variáveis `MANUS_*` (ver seção 6). Mas a
-página pública não precisa de login: ela só lê a linha publicada no
+A página pública não precisa de login: ela só lê a linha publicada no
 banco. O script `scripts/seed-flagras00.ts` cria essa linha com o
 conteúdo inicial do @flagras00 (nome, bio, foto, botão do Instagram e 3
-reels em destaque) — dá pra rodar logo depois das migrations:
+reels em destaque) — dá pra rodar logo depois das migrations. Se
+`ADMIN_PASSWORD` estiver definida, o seed também define a senha do dono
+(hash scrypt), então dá pra entrar em `/login` com `ADMIN_EMAIL`:
 
 ```bash
 DATABASE_URL='mysql://usuario.root:senha@gateway...:4000/test?sslaccept=strict' pnpm seed:flagras00
@@ -79,15 +96,11 @@ pode ser resolvido depois, sem pressa.
 
 ## 6. O que ainda pode travar (sincero)
 
-- **Login Manus:** o login e o upload dependem das variáveis `MANUS_*`
-  (`MANUS_OAUTH_API_URL`, `MANUS_JWT_SECRET`, `MANUS_PROJECT_ID`,
-  `MANUS_API_URL`, `MANUS_API_KEY`). Elas não estavam no zip. Sem elas, o
-  servidor sobe e a página pública funciona, mas o login vai falhar com
-  `[OAuth] ERROR: MANUS_OAUTH_API_URL is not configured!`. Se você ainda tem
-  o projeto original no Manus, copie essas variáveis para a Vercel. Se não
-  tem, o próximo passo é trocar a autenticação — não é só deploy. **Mas
-  isso não trava a bio:** com o seed da seção 4b, a página pública já
-  funciona sem login; o que fica pendente é só o editor.
+- **Uploads na Vercel:** o storage agora é local em disco. Na Vercel o
+  disco é efêmero — imagens enviadas pelo editor podem sumir entre
+  invocações. Em servidor persistente (local/Docker/Railway) elas duram.
+  As fotos do seed não têm esse problema: elas já vão no build, em
+  `client/public/images/flagras00/`.
 - **Cold start:** no plano Hobby da Vercel a função dorme quando fica sem
   uso; a primeira visita pode demorar alguns segundos, e o TiDB também
   acorda devagar. É normal no grátis.

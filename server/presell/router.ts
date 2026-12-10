@@ -172,7 +172,7 @@ export const presellRouter = router({
       try {
         await db.insert(presellImages).values(record);
       } catch {
-        // A API de Storage do runtime não tem delete: se a indexação no banco
+        // A API de Storage local não tem delete: se a indexação no banco
         // falhar, o objeto já enviado vira órfão (sem registro que o referencie).
         // Ele é registrado no log com a chave, para limpeza manual futura, e
         // a URL não é exposta ao usuário.
@@ -244,6 +244,6 @@ export const presellRouter = router({
     revoke: protectedProcedure.input(z.object({ pageId, tokenId: z.string().uuid() })).mutation(({ ctx, input }) => revokePreviewToken(input.tokenId, input.pageId, ctx.user.id)),
   }),
   storage: router({
-    status: protectedProcedure.query(() => ({ configured: storageIsConfigured(), provider: "Manus Storage" as const })),
+    status: protectedProcedure.query(() => ({ configured: storageIsConfigured(), provider: "Local" as const })),
   }),
 });

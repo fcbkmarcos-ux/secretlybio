@@ -1,56 +1,44 @@
-import type { Express } from "express";
-import { ENV } from "./env";
+// Proxy de arquivos locais: serve /uploads/* (storage local) e os
+// /manus-storage/* legados que existam em disco. Sem MANUS_API_URL —
+// nenhuma chamada externa é feita; o que não existe em disco dá 404.
+import type { Express, Response } from "express";
+import { storageReadLocal } from "../storage";
+
+function isSafeKey(key: string): boolean {
+  if (!key || key.length > 512) return false;
+  if (key.includes("\\") || key.includes("//")) return false;
+  const segments = key.split("/");
+  return segments.every(segment => segment && segment !== "." && segment !== "..");
+}
 
 export function registerStorageProxy(app: Express) {
-  app.get("/manus-storage/*", async (req, res) => {
-    const rawKey = (req.params as Record<string, string>)[0];
-    const key = typeof rawKey === "string" ? rawKey.replace(/^\/+/, "") : "";
-    const segments = key.split("/");
-    const safeKey = Boolean(key)
-      && key.length <= 512
-      && !key.includes("\\")
-      && !key.includes("//")
-      && segments.every(segment => segment && segment !== "." && segment !== "..")
-      && /^(?:presells|async-images)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(key);
-    if (!safeKey) {
+  const serveLocal = async (key: string, res: Response) => {
+    if (!isSafeKey(key)) {
       res.status(400).send("Missing storage key");
       return;
     }
-
-    if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
-      res.status(500).send("Storage proxy not configured");
+    const file = await storageReadLocal(key);
+    if (!file) {
+      res.status(404).send("Arquivo não encontrado");
       return;
     }
+    res.set({ "Cache-Control": "public, max-age=31536000, immutable", "Content-Type": file.mimeType });
+    res.send(file.buffer);
+  };
 
-    try {
-      const forgeUrl = new URL(
-        "v1/storage/presign/get",
-        ENV.forgeApiUrl.replace(/\/+$/, "") + "/",
-      );
-      forgeUrl.searchParams.set("path", key);
+  app.get("/uploads/*", async (req, res) => {
+    const rawKey = (req.params as Record<string, string>)[0];
+    const key = typeof rawKey === "string" ? rawKey.replace(/^\/+/, "") : "";
+    await serveLocal(key, res);
+  });
 
-      const forgeResp = await fetch(forgeUrl, {
-        headers: { Authorization: `Bearer ${ENV.forgeApiKey}` },
-      });
-
-      if (!forgeResp.ok) {
-        const body = await forgeResp.text().catch(() => "");
-        console.error(`[StorageProxy] forge error: ${forgeResp.status} ${body}`);
-        res.status(502).send("Storage backend error");
-        return;
-      }
-
-      const { url } = (await forgeResp.json()) as { url: string };
-      if (!url) {
-        res.status(502).send("Empty signed URL from backend");
-        return;
-      }
-
-      res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
-      res.redirect(307, url);
-    } catch (err) {
-      console.error("[StorageProxy] failed:", err);
-      res.status(502).send("Storage proxy error");
+  app.get("/manus-storage/*", async (req, res) => {
+    const rawKey = (req.params as Record<string, string>)[0];
+    const key = typeof rawKey === "string" ? rawKey.replace(/^\/+/, "") : "";
+    if (!/^(?:presells|async-images)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(key)) {
+      res.status(400).send("Missing storage key");
+      return;
     }
+    await serveLocal(key, res);
   });
 }

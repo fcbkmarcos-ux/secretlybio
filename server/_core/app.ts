@@ -2,7 +2,7 @@ import "dotenv/config";
 import express, { type Express } from "express";
 import type { Server } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "./oauth";
+import { registerLocalAuthRoutes } from "./localAuth";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -28,7 +28,7 @@ export async function createApp(server?: Server): Promise<Express> {
   // Storage URLs are intentionally relative so the same records work in Preview and production.
   // Register this before tRPC/static serving so `/manus-storage/*` is never swallowed by a fallback.
   registerStorageProxy(app);
-  registerOAuthRoutes(app);
+  registerLocalAuthRoutes(app);
   // tRPC API
   app.use(
     "/api/trpc",

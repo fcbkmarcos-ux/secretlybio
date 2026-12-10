@@ -137,7 +137,7 @@ function MediaLibrary({ pageId, config, setConfig, images }: { pageId: string; c
     }
   };
   const usedBytes = images.reduce((sum, image) => sum + image.fileSize, 0);
-  return <Group title="Acervo desta presell" description={`${images.length} arquivo(s) indexado(s) · ${(usedBytes / (1024 * 1024)).toFixed(2)} MB · Storage Manus`}>
+  return <Group title="Acervo desta presell" description={`${images.length} arquivo(s) indexado(s) · ${(usedBytes / (1024 * 1024)).toFixed(2)} MB · Armazenamento local`}>
     <MediaPicker pageId={pageId} label="Enviar ao acervo" currentUrl={newImage} images={images} targetWidth={1400} targetHeight={1000} imagePositionX={libraryTransform.imagePositionX} imagePositionY={libraryTransform.imagePositionY} imageZoom={libraryTransform.imageZoom} imageRotation={libraryTransform.imageRotation} imageFlipX={libraryTransform.imageFlipX} imageFlipY={libraryTransform.imageFlipY} imageFitMode={libraryTransform.imageFitMode} onTransformChange={patch => setLibraryTransform(current => ({ ...current, ...patch }))} onSelect={addLibraryImage} onRemoveImage={image => unlinkImageReferences(setConfig, image.imageUrl)} />
     {images.length === 0 ? <div className="empty-state-inline"><ImagePlus size={18} /><span>As imagens que você enviar para esta presell aparecerão aqui.</span></div> : <div className="asset-list">{images.map(image => <div className="asset-row" key={image.id}>
       <img src={image.imageUrl} alt={image.fileName} loading="lazy" width={54} height={54} />

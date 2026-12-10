@@ -1,4 +1,4 @@
-export const SOCIAL_IMAGE_PATH = "/manus-storage/async-images/HnYIZpooMi8FJtpCLkgHEY/image-1.webp";
+export const SOCIAL_IMAGE_PATH = "/secretly-mark.svg";
 const SITE_NAME = "Secret Ly";
 
 export type RouteSeo = {

@@ -1,49 +1,60 @@
 import express from "express";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { get } from "node:http";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { registerStorageProxy } from "./storageProxy";
 
-const originalApiUrl = process.env.MANUS_API_URL;
-const originalApiKey = process.env.MANUS_API_KEY;
+let uploadsDir = "";
 
-afterEach(() => {
-  if (originalApiUrl === undefined) delete process.env.MANUS_API_URL;
-  else process.env.MANUS_API_URL = originalApiUrl;
-  if (originalApiKey === undefined) delete process.env.MANUS_API_KEY;
-  else process.env.MANUS_API_KEY = originalApiKey;
-  vi.restoreAllMocks();
+beforeEach(async () => {
+  uploadsDir = await mkdtemp(join(tmpdir(), "secretly-proxy-"));
+  process.env.UPLOADS_DIR = uploadsDir;
+  await mkdir(join(uploadsDir, "presells", "page"), { recursive: true });
+  await writeFile(join(uploadsDir, "presells", "page", "avatar.webp"), Buffer.from([82, 73, 70, 70]));
 });
 
-describe("Manus Storage proxy", () => {
-  it("redirects a stored image through a signed URL without exposing credentials", async () => {
-    process.env.MANUS_API_URL = "https://api.example.test/";
-    process.env.MANUS_API_KEY = "secret-test-key";
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ url: "https://storage.example.test/signed-image" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
+afterEach(async () => {
+  delete process.env.UPLOADS_DIR;
+  await rm(uploadsDir, { recursive: true, force: true });
+});
+
+async function fetchPath(port: number, path: string) {
+  return new Promise<{ status: number; body: Buffer; headers: Record<string, string | string[] | undefined> }>((resolve, reject) => {
+    get(`http://127.0.0.1:${port}${path}`, result => {
+      const chunks: Buffer[] = [];
+      result.on("data", chunk => chunks.push(Buffer.from(chunk)));
+      result.on("end", () => resolve({ status: result.statusCode ?? 0, body: Buffer.concat(chunks), headers: result.headers }));
+      result.on("error", reject);
+    }).on("error", reject);
+  });
+}
+
+describe("Storage local (proxy)", () => {
+  it("serve um arquivo local em /uploads/ e o mesmo em /manus-storage/ legado, sem chamar serviço externo", async () => {
+    const fetchSpy = (...args: any[]) => { throw new Error("não deve chamar fetch externo"); };
+    const originalFetch = globalThis.fetch;
+    (globalThis as any).fetch = fetchSpy;
     const app = express();
     registerStorageProxy(app);
     const server = app.listen(0);
-
     try {
       const address = server.address();
       if (!address || typeof address === "string") throw new Error("Não foi possível iniciar o servidor de teste.");
-      const response = await new Promise<{ status: number; headers: Record<string, string | string[] | undefined> }>((resolve, reject) => {
-        const request = get(`http://127.0.0.1:${address.port}/manus-storage/presells/page/avatar.webp`, result => {
-          resolve({ status: result.statusCode ?? 0, headers: result.headers });
-          result.resume();
-        });
-        request.on("error", reject);
-      });
-      expect(response.status).toBe(307);
-      expect(response.headers.location).toBe("https://storage.example.test/signed-image");
-      expect(response.headers["cache-control"]).toBe("no-store");
-      expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://api.example.test/v1/storage/presign/get?path=presells%2Fpage%2Favatar.webp");
-      expect(fetchMock.mock.calls[0]?.[1]).toEqual({ headers: { Authorization: "Bearer secret-test-key" } });
+      const port = address.port;
+      const uploads = await fetchPath(port, "/uploads/presells/page/avatar.webp");
+      expect(uploads.status).toBe(200);
+      expect(uploads.body.equals(Buffer.from([82, 73, 70, 70]))).toBe(true);
+      const legacy = await fetchPath(port, "/manus-storage/presells/page/avatar.webp");
+      expect(legacy.status).toBe(200);
+      expect(legacy.body.equals(Buffer.from([82, 73, 70, 70]))).toBe(true);
+      const missing = await fetchPath(port, "/uploads/presells/page/nao-existe.webp");
+      expect(missing.status).toBe(404);
+      const traversal = await fetchPath(port, "/uploads/..%2F..%2Fetc%2Fpasswd");
+      expect([400, 404]).toContain(traversal.status);
     } finally {
+      (globalThis as any).fetch = originalFetch;
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
   });

@@ -37,7 +37,7 @@ function safeHref(raw: string): string | undefined {
 }
 
 function cssUrl(raw: string): string {
-  if (raw.startsWith("/manus-storage/") && !raw.includes("..") && !raw.includes("\\")) return `url(${JSON.stringify(raw)})`;
+  if ((raw.startsWith("/manus-storage/") || raw.startsWith("/uploads/")) && !raw.includes("..") && !raw.includes("\\")) return `url(${JSON.stringify(raw)})`;
   const safe = safeHref(raw);
   if (!safe || !/^https?:/i.test(safe)) return "none";
   return `url(${JSON.stringify(new URL(safe).href)})`;

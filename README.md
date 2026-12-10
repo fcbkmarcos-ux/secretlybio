@@ -6,6 +6,28 @@ Editor visual de presells — crie uma página de links com a identidade da sua 
 - `pnpm build` / `pnpm start`: build e serve `dist/index.js` e `dist/public/`.
 - `pnpm db:migrate`: aplica as migrations versionadas. `pnpm db:push`: gera e aplica novas mudanças de schema.
 - `pnpm check` / `pnpm test`: tipos e testes da aplicação.
+- `pnpm create-admin`: cria o usuário admin local (precisa de `ADMIN_EMAIL` e `ADMIN_PASSWORD`).
+- `pnpm seed:flagras00`: publica a página `/p/flagras00` direto no banco, sem precisar de login.
+
+## Login e armazenamento — independentes do Manus
+
+O Secret Ly não precisa de conta Manus: o login é local (email + senha,
+hash scrypt, sessão JWT assinada com `SESSION_SECRET`) e os uploads vão
+para disco local (`/uploads/`). Variáveis que importam (ver `.env.example`):
+
+```bash
+DATABASE_URL=mysql://usuario:senha@host:3306/banco
+PUBLIC_SITE_ORIGIN=https://secretly.vercel.app
+SESSION_SECRET=segredo-longo-e-aleatorio   # obrigatório em produção
+ADMIN_EMAIL=voce@exemplo.com              # só para criar o primeiro admin
+ADMIN_PASSWORD=senha-forte                # só para criar o primeiro admin
+```
+
+Primeiro acesso: crie o admin com `ADMIN_EMAIL`/`ADMIN_PASSWORD` e
+`pnpm create-admin`, ou cadastre-se em `POST /api/auth/register` (só
+funciona enquanto não existir nenhum usuário). Depois, entre em `/login`
+com email e senha. Recursos de LLM/imagem/voz do template antigo seguem
+inertes sem as variáveis `MANUS_API_*` — o fluxo principal não usa nenhum deles.
 
 ## Domínio público (`PUBLIC_SITE_ORIGIN`)
 
@@ -43,8 +65,6 @@ Sem domínio configurado, nada muda: a página continua em `/p/:slug`. O domíni
 
 Marca pública **Secret Ly** — "Your links. Your space. Your identity." Identidade dark premium: fundo `#09090B`, painéis `#121216`, cards `#18181D`, bordas `#27272A`, destaque `#6366F1`. O preset "Midnight Blue" é o tema padrão apenas para páginas novas; páginas existentes mantêm a aparência que já tinham. Favicon e logo usam o asset local `client/public/secretly-mark.svg`.
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+Start with the Webdev skill's default-template guide. O projeto foi adaptado para ser independente da plataforma Manus: login local (email + senha) e storage local (`/uploads/`).
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
-
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+`server/_core/publicConfig.ts` expõe apenas valores públicos fixos (`projectId: "secretly"`). Segredos ficam no servidor.

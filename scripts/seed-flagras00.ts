@@ -1,11 +1,10 @@
 // Publica a presell /p/flagras00 direto no banco, sem depender do login.
 //
-// Por que existe: o login e o editor dependem das variáveis MANUS_*, que
-// não estavam no zip do projeto. Sem elas, o editor não abre — mas a
-// página pública não precisa de login: ela só lê a linha publicada em
-// `presell_pages`. Este script cria essa linha (e o usuário dono dela),
-// então o link da bio funciona hoje, e o editor pode ser resolvido depois
-// sem pressa. Rodar de novo só atualiza o conteúdo, não duplica.
+// Por que existe: a página pública não precisa de login — ela só lê a
+// linha publicada em `presell_pages`. Este script cria essa linha (e o
+// usuário dono dela), então o link da bio funciona mesmo antes de o
+// editor ser usado. Rodar de novo só atualiza o conteúdo, não duplica.
+// (O login agora é local, email + senha — ver INDEPENDENT_AUTH.md.)
 //
 // Uso:
 //   DATABASE_URL='mysql://...:4000/test?sslaccept=strict' pnpm seed:flagras00
@@ -27,6 +26,7 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { eq } from "drizzle-orm";
 import { getDb, getUserByOpenId, upsertUser } from "../server/db";
+import { hashPassword } from "../server/_core/password";
 import { presellHistory, presellPages } from "../drizzle/schema";
 import { createTemplateConfig, presellConfigSchema, type PresellConfig } from "../shared/presell";
 
@@ -164,6 +164,21 @@ async function main() {
   }
 
   await upsertUser({ openId: OWNER_OPEN_ID, name: "dex", loginMethod: "local-seed" });
+  // Se ADMIN_PASSWORD estiver definida, o dono do seed também ganha senha
+  // (hash scrypt) e pode entrar em /login com ADMIN_EMAIL. Sem ela, o seed
+  // continua publicando a página sem depender de login — a senha nunca é
+  // gravada em texto no banco.
+  const adminPassword = process.env.ADMIN_PASSWORD ?? "";
+  const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+  if (adminPassword.length >= 8) {
+    await upsertUser({
+      openId: OWNER_OPEN_ID,
+      email: adminEmail || "dex@secretly.local",
+      passwordHash: await hashPassword(adminPassword),
+      loginMethod: "local-seed",
+    });
+    console.log("Senha do dono definida a partir de ADMIN_PASSWORD (hash scrypt).");
+  }
   const owner = await getUserByOpenId(OWNER_OPEN_ID);
   if (!owner) {
     console.error("Não foi possível criar ou localizar o usuário dono da página.");

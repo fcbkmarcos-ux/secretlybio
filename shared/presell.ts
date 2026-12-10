@@ -16,14 +16,14 @@ const safeUrl = (value: string) => {
 const destinationSchema = z.string().max(2048).refine(safeUrl, "Use um destino HTTP, HTTPS, email ou telefone válido.");
 const imageUrlSchema = z.string().max(2048).refine(value => {
   if (!value) return true;
-  if (value.startsWith("/manus-storage/")) return !value.includes("..") && !value.includes("\\") && !value.startsWith("//");
+  if (value.startsWith("/manus-storage/") || value.startsWith("/uploads/")) return !value.includes("..") && !value.includes("\\") && !value.startsWith("//");
   try {
     const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password;
   } catch {
     return false;
   }
-}, "A imagem deve usar uma URL HTTPS válida ou um endereço Manus Storage.");
+}, "A imagem deve usar uma URL HTTPS válida ou um endereço local (/uploads/).");
 
 /** Validação de link público compartilhada entre client e server. Retorna a mensagem de erro ou null quando válido/vazio. */
 /** Origens UTM reconhecidas. Qualquer outro valor vira "other". */

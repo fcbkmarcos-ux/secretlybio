@@ -30,7 +30,7 @@ export function configuredPublicOrigin(): string | undefined {
 
 function absoluteImageUrl(rawImage: string | undefined, origin: string | undefined): string | undefined {
   if (!rawImage) return undefined;
-  if (rawImage.startsWith("/manus-storage/")) return origin ? new URL(rawImage, origin).toString() : undefined;
+  if (rawImage.startsWith("/manus-storage/") || rawImage.startsWith("/uploads/")) return origin ? new URL(rawImage, origin).toString() : undefined;
   try {
     const url = new URL(rawImage);
     return url.protocol === "https:" && !url.username && !url.password ? url.toString() : undefined;

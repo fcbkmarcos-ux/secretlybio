@@ -1,12 +1,22 @@
-// Platform values are read at use time. See the Webdev service/authentication skills.
+// Valores de ambiente do Secret Ly — agora independente do Manus.
+// Login local (email + senha) e storage local; não é preciso conta Manus.
 export const ENV = {
-  get appId() { return process.env.MANUS_PROJECT_ID ?? ""; },
-  get cookieSecret() { return process.env.MANUS_JWT_SECRET ?? ""; },
+  // Identificador fixo da aplicação (antes era MANUS_PROJECT_ID).
+  get appId() { return "secretly"; },
+  // Segredo HS256 das sessões JWT. Em produção é obrigatório: sem ele o
+  // login falha com mensagem clara e nunca usa um segredo padrão fraco.
+  get sessionSecret() { return process.env.SESSION_SECRET ?? ""; },
+  // Compat: código legado lia MANUS_JWT_SECRET; agora SESSION_SECRET manda.
+  get cookieSecret() { return process.env.SESSION_SECRET ?? process.env.MANUS_JWT_SECRET ?? ""; },
   get databaseUrl() { return process.env.DATABASE_URL ?? ""; },
-  get oAuthServerUrl() { return process.env.MANUS_OAUTH_API_URL ?? ""; },
-  // Preserve the legacy hint when supplied; otherwise roles remain application data.
   get ownerOpenId() { return process.env.OWNER_OPEN_ID ?? ""; },
   get isProduction() { return process.env.NODE_ENV === "production"; },
+  // Admin inicial (só para criar o primeiro usuário; ver scripts/create-admin.ts).
+  get adminEmail() { return process.env.ADMIN_EMAIL ?? ""; },
+  get adminPassword() { return process.env.ADMIN_PASSWORD ?? ""; },
+  // Mantidos apenas para os recursos inertes (LLM/imagem/voz/notificação),
+  // que já falham com mensagem clara sem essas vars. O fluxo principal
+  // (login, editor, upload, páginas públicas) não usa nenhum deles.
   get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },
   get forgeApiKey() { return process.env.MANUS_API_KEY ?? ""; },
   // Sem PUBLIC_SITE_ORIGIN configurado não há origem pública: nenhum

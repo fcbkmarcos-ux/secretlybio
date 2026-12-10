@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowDownRight, ArrowUpRight, Copy, ExternalLink, FilePlus2, LayoutDashboard,
   LogOut, Pencil, Plus, Search, ShieldCheck, Sparkles, Trash2,
@@ -6,7 +6,6 @@ import {
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { PRESELL_TEMPLATES, type PresellTemplateId } from "@shared/presell";
 import { AnalyticsOverview } from "@/components/presell/AnalyticsPanel";
@@ -19,14 +18,31 @@ function Brand() {
 
 export function LoginScreen() {
   const auth = useAuth();
-  const [starting, setStarting] = useState(false);
-  const begin = () => {
-    if (starting) return;
-    setStarting(true);
-    try { startLogin(); }
-    catch (error) {
-      setStarting(false);
-      toast.error(error instanceof Error ? error.message : "Não foi possível iniciar o login Manus.");
+  const [, setLocation] = useLocation();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (submitting) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Email ou senha inválidos.");
+      setLocation("/");
+      window.location.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível entrar.");
+    } finally {
+      setSubmitting(false);
     }
   };
   return <main className="login-shell">
@@ -34,13 +50,17 @@ export function LoginScreen() {
       <Brand />
       <span className="login-kicker"><ShieldCheck size={14} /> SECRET LY</span>
       <h1 id="login-heading">Your links. Your space. Your identity.</h1>
-      <p>Entre para criar sua página de links, salvar rascunhos e publicar seu espaço quando estiver pronto.</p>
-      <button type="button" className="login-primary" onClick={begin} disabled={starting || auth.loading}>
-        {starting ? "Conectando…" : auth.loading ? "Verificando sessão…" : "Entrar com Manus"}
-        <ArrowUpRight size={17} />
-      </button>
-      {auth.error && <p role="alert" className="login-error">Não foi possível verificar sua sessão. Tente novamente.</p>}
-      <small>Seu conteúdo fica protegido e só é acessado pela conta proprietária.</small>
+      <p>Entre com seu email e senha para criar sua página de links, salvar rascunhos e publicar seu espaço quando estiver pronto.</p>
+      <form onSubmit={submit} className="login-form">
+        <label className="field"><span>Email</span><input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="voce@exemplo.com" /></label>
+        <label className="field"><span>Senha</span><input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Sua senha" /></label>
+        <button type="submit" className="login-primary" disabled={submitting || auth.loading}>
+          {submitting ? "Entrando…" : auth.loading ? "Verificando sessão…" : "Entrar"}
+          <ArrowUpRight size={17} />
+        </button>
+      </form>
+      {(error || auth.error) && <p role="alert" className="login-error">{error || "Não foi possível verificar sua sessão. Tente novamente."}</p>}
+      <small>Seu conteúdo fica protegido e só é acessado pela sua conta. Sem conta? Crie a primeira em /api/auth/register ou com o script create-admin.</small>
     </section>
   </main>;
 }
@@ -115,7 +135,7 @@ export default function Home() {
   const deletePage = trpc.presell.pages.delete.useMutation({
     onSuccess: async () => {
       await utils.presell.pages.list.invalidate();
-      toast.success("Presell e histórico excluídos. Arquivos físicos ficam no Storage gerenciado.");
+      toast.success("Presell e histórico excluídos. Arquivos físicos ficam no armazenamento local.");
     },
     onError: error => toast.error(error.message),
   });
@@ -153,7 +173,7 @@ export default function Home() {
     <aside className="studio-sidebar">
       <Brand />
       <div className="studio-space-label">WORKSPACE</div>
-      <div className="studio-account"><div className="account-avatar">{initials(auth.user?.name)}</div><span><strong>{auth.user?.name || "Conta Manus"}</strong><small>{auth.user?.email || "Workspace pessoal"}</small></span></div>
+      <div className="studio-account"><div className="account-avatar">{initials(auth.user?.name)}</div><span><strong>{auth.user?.name || "Sua conta"}</strong><small>{auth.user?.email || "Workspace pessoal"}</small></span></div>
       <nav className="studio-nav" aria-label="Navegação do workspace">
         <a className="active" href="/" aria-current="page"><LayoutDashboard size={17} />Visão geral</a>
         <a href="#my-pages"><FilePlus2 size={17} />Minhas presells <span>{pagesQuery.data === undefined ? "—" : pages.length}</span></a>
@@ -168,7 +188,7 @@ export default function Home() {
       </header>
 
       <div className="dashboard-content">
-        <div className="dashboard-title-row"><div><p className="eyebrow">SEU STUDIO DE CRIAÇÃO</p><h1>Minhas presells</h1><p className="dashboard-subtitle">Crie, organize e publique páginas independentes da sua conta.</p></div><div className="dashboard-user-mark"><span>{initials(auth.user?.name)}</span><strong>{auth.user?.name || "Conta Manus"}</strong></div></div>
+        <div className="dashboard-title-row"><div><p className="eyebrow">SEU STUDIO DE CRIAÇÃO</p><h1>Minhas presells</h1><p className="dashboard-subtitle">Crie, organize e publique páginas independentes da sua conta.</p></div><div className="dashboard-user-mark"><span>{initials(auth.user?.name)}</span><strong>{auth.user?.name || "Sua conta"}</strong></div></div>
 
         <section className="metric-grid" aria-label="Resumo das presells">
           <article className="metric-card"><span>TOTAL DE PÁGINAS</span><strong>{pagesQuery.isLoading || pagesQuery.error ? "—" : pages.length}</strong><small>Presells independentes</small></article>
@@ -176,7 +196,7 @@ export default function Home() {
           <article className="metric-card"><span>RASCUNHOS</span><strong>{pagesQuery.isLoading || pagesQuery.error ? "—" : draftCount}</strong><small>Privados até você publicar</small></article>
           <article className="metric-card"><span>ÚLTIMA ALTERAÇÃO</span><strong className="metric-date">{pagesQuery.isLoading || pagesQuery.error ? "—" : dateLabel(lastUpdated)}</strong><small>Dados salvos no banco</small></article>
           <article className="metric-card"><span>ÚLTIMA PUBLICAÇÃO</span><strong className="metric-date">{pagesQuery.isLoading || pagesQuery.error ? "—" : dateLabel(lastPublished)}</strong><small>Última versão colocada no ar</small></article>
-          <article className="metric-card"><span>MANUS STORAGE</span><strong className="metric-date">{storageLabel}</strong><small>{storageQuery.data?.configured ? "Credenciais configuradas; o envio confirma a conexão." : storageQuery.error ? "Estado do serviço não verificado." : "Credenciais necessárias para enviar imagens."}</small></article>
+          <article className="metric-card"><span>ARMAZENAMENTO LOCAL</span><strong className="metric-date">{storageLabel}</strong><small>{storageQuery.data?.configured ? "Armazenamento local ativo." : storageQuery.error ? "Estado do serviço não verificado." : "Armazenamento local indisponível."}</small></article>
         </section>
 
         <AnalyticsOverview />
@@ -188,7 +208,7 @@ export default function Home() {
             {filteredPages.map(page => <article className="managed-page-row" key={page.id}>
               <div className="managed-page-mark"><span>✦</span></div>
               <div className="managed-page-main"><div className="managed-page-name"><h3>{page.name}</h3><Status status={page.status} /></div><p><span>/p/{page.slug}</span><i />Atualizada {dateLabel(page.updatedAt)}</p>{page.publishedAt && <small>Última publicação: {dateLabel(page.publishedAt)}</small>}</div>
-              <div className="managed-page-actions"><button type="button" className="row-action-primary" onClick={() => setLocation(`/editor/${page.id}`)}><Pencil size={15} />Editar</button><button type="button" className="row-icon-action" title="Copiar URL pública" aria-label={`Copiar a URL pública de ${page.name}`} disabled={page.status !== "published"} onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/p/${page.slug}`); toast.success("URL pública copiada."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={15} /></button><button type="button" className="row-icon-action" title="Abrir página pública" aria-label={`Abrir a presell pública ${page.name}`} disabled={page.status !== "published"} onClick={() => window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer")}><ExternalLink size={15} /></button><button type="button" className="row-icon-action" title="Criar cópia independente" aria-label={`Duplicar ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => setDuplicateTarget({ id: page.id, name: page.name })}><Copy size={15} /></button><button type="button" className="row-icon-action danger" title="Excluir presell" aria-label={`Excluir ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => { if (window.confirm(`Excluir “${page.name}” e todo o histórico desta presell?\n\nA versão pública deixará de responder. Objetos de imagem permanecem no Storage gerenciado.`)) deletePage.mutate({ pageId: page.id }); }}><Trash2 size={15} /></button></div>
+              <div className="managed-page-actions"><button type="button" className="row-action-primary" onClick={() => setLocation(`/editor/${page.id}`)}><Pencil size={15} />Editar</button><button type="button" className="row-icon-action" title="Copiar URL pública" aria-label={`Copiar a URL pública de ${page.name}`} disabled={page.status !== "published"} onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/p/${page.slug}`); toast.success("URL pública copiada."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={15} /></button><button type="button" className="row-icon-action" title="Abrir página pública" aria-label={`Abrir a presell pública ${page.name}`} disabled={page.status !== "published"} onClick={() => window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer")}><ExternalLink size={15} /></button><button type="button" className="row-icon-action" title="Criar cópia independente" aria-label={`Duplicar ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => setDuplicateTarget({ id: page.id, name: page.name })}><Copy size={15} /></button><button type="button" className="row-icon-action danger" title="Excluir presell" aria-label={`Excluir ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => { if (window.confirm(`Excluir “${page.name}” e todo o histórico desta presell?\n\nA versão pública deixará de responder. Objetos de imagem permanecem no armazenamento local.`)) deletePage.mutate({ pageId: page.id }); }}><Trash2 size={15} /></button></div>
             </article>)}
           </div>}
         </section>
