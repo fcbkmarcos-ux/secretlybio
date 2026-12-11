@@ -136,7 +136,7 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
     <div className={`preview-frame-scroll ${compact ? "compact" : ""}`}>
       <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, minHeight: `${Math.max(440, width * 1.38 * zoom / 100)}px` }}>
         <div className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${zoom / 100})`, transformOrigin: "top left" }}>
-          <PresellPageView config={config} standalone displayWidth={width} />
+          <PresellPageView config={config} standalone displayWidth={width} preview />
         </div>
       </div>
     </div>

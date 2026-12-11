@@ -116,6 +116,11 @@ export function PhotosEditor({ pageId, config, setConfig, images }: { pageId: st
   </>;
 }
 
+/** Rótulo do provedor de armazenamento exibido no acervo — igual ao do dashboard. */
+export function storageProviderLabel(provider?: string | null): string {
+  return provider === "Cloudinary" ? "Armazenamento Cloudinary" : "Armazenamento local";
+}
+
 function MediaLibrary({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
   const [newImage, setNewImage] = useState("");
   // O acervo não tem enquadramento próprio persistido: o recorte é aplicado
@@ -125,6 +130,7 @@ function MediaLibrary({ pageId, config, setConfig, images }: { pageId: string; c
   const [libraryTransform, setLibraryTransform] = useState<{ imagePositionX: number; imagePositionY: number; imageZoom: number; imageRotation: number; imageFlipX: boolean; imageFlipY: boolean; imageFitMode: "fill" | "fit" | "free" }>({ imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill" });
   const utils = trpc.useUtils();
   const confirm = useConfirm();
+  const storageQuery = trpc.presell.storage.status.useQuery(undefined, { refetchOnWindowFocus: false });
   const remove = trpc.presell.images.delete.useMutation();
   const addLibraryImage = (url: string) => setNewImage(url);
   const removeImage = async (image: ImageRecord) => {
@@ -139,7 +145,7 @@ function MediaLibrary({ pageId, config, setConfig, images }: { pageId: string; c
     }
   };
   const usedBytes = images.reduce((sum, image) => sum + image.fileSize, 0);
-  return <Group title="Acervo desta presell" description={`${images.length} arquivo(s) indexado(s) · ${(usedBytes / (1024 * 1024)).toFixed(2)} MB · Armazenamento local`}>
+  return <Group title="Acervo desta presell" description={`${images.length} arquivo(s) indexado(s) · ${(usedBytes / (1024 * 1024)).toFixed(2)} MB · ${storageProviderLabel(storageQuery.data?.provider)}`}>
     <MediaPicker pageId={pageId} label="Enviar ao acervo" currentUrl={newImage} images={images} targetWidth={1400} targetHeight={1000} imagePositionX={libraryTransform.imagePositionX} imagePositionY={libraryTransform.imagePositionY} imageZoom={libraryTransform.imageZoom} imageRotation={libraryTransform.imageRotation} imageFlipX={libraryTransform.imageFlipX} imageFlipY={libraryTransform.imageFlipY} imageFitMode={libraryTransform.imageFitMode} onTransformChange={patch => setLibraryTransform(current => ({ ...current, ...patch }))} onSelect={addLibraryImage} onRemoveImage={image => unlinkImageReferences(setConfig, image.imageUrl)} />
     {images.length === 0 ? <div className="empty-state-inline"><ImagePlus size={18} /><span>As imagens que você enviar para esta presell aparecerão aqui.</span></div> : <div className="asset-list">{images.map(image => <div className="asset-row" key={image.id}>
       <img src={image.imageUrl} alt={image.fileName} loading="lazy" width={54} height={54} />

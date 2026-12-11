@@ -7,6 +7,7 @@ import React, { type CSSProperties, type ReactNode } from "react";
 import type { PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
 import { validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
 import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
 type SocialBrand = PresellSocial["network"];
 const socialBrands: Partial<Record<SocialBrand, IconType>> = {
@@ -304,12 +305,13 @@ function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSou
  * sem JS, o formulário faz POST normal e o servidor redireciona de
  * volta para a página com ?lead=ok, onde a confirmação é exibida.
  */
-function LeadForm({ config, slug, leadSubmitted, leadError }: { config: PresellConfig; slug?: string; leadSubmitted?: boolean; leadError?: boolean }) {
+function LeadForm({ config, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
   const capture = config.leadCapture;
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [sent, setSent] = useState(leadSubmitted ?? false);
   const [error, setError] = useState<string | null>(leadError ? "Não foi possível registrar agora. Tente novamente." : null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   if (!capture.enabled) return null;
   if (sent) return <section className="pv-lead-form" aria-live="polite"><p className="pv-lead-success">{capture.successMessage}</p></section>;
@@ -318,6 +320,15 @@ function LeadForm({ config, slug, leadSubmitted, leadError }: { config: PresellC
     const whatsappError = validateWhatsApp(whatsapp);
     if (!name.trim()) { setError("Informe seu nome."); return; }
     if (whatsappError) { setError(whatsappError); return; }
+    // Na prévia do editor o formulário aparece igual ao publicado, mas o
+    // envio é interceptado: nenhum lead é criado e nada vai para o servidor.
+    if (preview) {
+      const message = "Isto é só uma prévia — o envio só funciona na página publicada.";
+      setError(null);
+      setNotice(message);
+      toast.info(message);
+      return;
+    }
     if (!slug) { setError("Não foi possível registrar agora."); return; }
     setSending(true);
     setError(null);
@@ -338,11 +349,12 @@ function LeadForm({ config, slug, leadSubmitted, leadError }: { config: PresellC
   return <section className="pv-lead-form" aria-label={capture.title}>
     <h2>{capture.title}</h2>
     {capture.subtitle && <p>{capture.subtitle}</p>}
-    <form action="/api/leads/submit" method="post" onSubmit={(event) => void submit(event)}>
-      <input type="hidden" name="slug" value={slug ?? ""} />
-      <input type="hidden" name="backTo" value={slug ? `/p/${slug}` : ""} />
+    <form {...(preview ? {} : { action: "/api/leads/submit", method: "post" })} onSubmit={(event) => void submit(event)}>
+      {!preview && <><input type="hidden" name="slug" value={slug ?? ""} />
+      <input type="hidden" name="backTo" value={slug ? `/p/${slug}` : ""} /></>}
       <label><span>Nome</span><input name="name" value={name} onChange={event => setName(event.target.value)} maxLength={160} autoComplete="name" placeholder="Seu nome" /></label>
       <label><span>WhatsApp</span><input name="whatsapp" value={whatsapp} onChange={event => setWhatsapp(event.target.value)} maxLength={32} autoComplete="tel" inputMode="tel" placeholder="(11) 99999-9999" /></label>
+      {notice && <p role="status" className="pv-lead-notice">{notice}</p>}
       {error && <p role="alert" className="pv-lead-error">{error}</p>}
       <button type="submit" disabled={sending}>{sending ? "Enviando…" : capture.buttonLabel}</button>
     </form>
@@ -382,7 +394,7 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
   }
 }
 
-export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean }) {
+export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
   const orderedSections = config.layout.sectionOrder.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError }));
   const style: CSSProperties = {
     ...pageBackground(config),
@@ -398,7 +410,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
       <div className="pv-ambient pv-ambient-two" aria-hidden="true" />
       <div className="pv-content" style={{ width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center", gap: `${config.layout.spacingVertical}px` }}>
         {orderedSections}
-        {standalone && slug && <LeadForm config={config} slug={slug} leadSubmitted={leadSubmitted} leadError={leadError} />}
+        {standalone && (slug || preview) && <LeadForm config={config} slug={slug} leadSubmitted={leadSubmitted} leadError={leadError} preview={preview} />}
       </div>
     </main>
   </div>;

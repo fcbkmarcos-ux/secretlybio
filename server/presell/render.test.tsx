@@ -72,6 +72,17 @@ describe("Secret Ly page configuration", () => {
     expect(html).not.toContain('class="pv-lightbox"');
   });
 
+  it("mostra o formulário de lead na prévia do editor sem apontar o envio para o servidor", () => {
+    const config = createDefaultPresellConfig();
+    config.leadCapture.enabled = true;
+    const previewHtml = renderToStaticMarkup(createElement(PresellPageView, { config, standalone: true, preview: true }));
+    expect(previewHtml).toContain("Quero receber");
+    expect(previewHtml).not.toContain('action="/api/leads/submit"');
+    // Sem prévia e sem slug, o formulário continua fora da página.
+    const noLeadHtml = renderToStaticMarkup(createElement(PresellPageView, { config, standalone: true }));
+    expect(noLeadHtml).not.toContain("Quero receber");
+  });
+
   it("rejects remote HTTP image URLs and invalid action protocols", () => {
     const config = JSON.parse(JSON.stringify(createDefaultPresellConfig())) as Record<string, any>;
     config.appearance.backgroundType = "image";

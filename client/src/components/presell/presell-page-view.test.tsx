@@ -1,0 +1,56 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createDefaultPresellConfig, type PresellConfig } from "@shared/presell";
+import { PresellPageView } from "./PresellPageView";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function configWithLeads(): PresellConfig {
+  const config = createDefaultPresellConfig();
+  return { ...config, leadCapture: { ...config.leadCapture, enabled: true } };
+}
+
+function fillLeadForm() {
+  fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Teste" } });
+  fireEvent.change(screen.getByLabelText("WhatsApp"), { target: { value: "(11) 99999-9999" } });
+  fireEvent.click(screen.getByRole("button", { name: "Quero receber" }));
+}
+
+const previewNotice = "Isto é só uma prévia — o envio só funciona na página publicada.";
+
+describe("formulário de lead na prévia do editor", () => {
+  it("mostra o formulário na prévia com a captura ligada e não envia nada ao servidor", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    render(<PresellPageView config={configWithLeads()} standalone preview />);
+    expect(screen.getByLabelText("Nome")).toBeTruthy();
+    expect(screen.getByLabelText("WhatsApp")).toBeTruthy();
+    fillLeadForm();
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain(previewNotice);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("não mostra o formulário sem slug e sem prévia", () => {
+    render(<PresellPageView config={configWithLeads()} standalone />);
+    expect(screen.queryByLabelText("Nome")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Quero receber" })).toBeNull();
+  });
+
+  it("envia o lead de verdade na página pública com slug", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({ json: async () => ({ ok: true }) });
+    vi.stubGlobal("fetch", fetchSpy);
+    render(<PresellPageView config={configWithLeads()} standalone slug="flagras00" />);
+    fillLeadForm();
+    await screen.findByText("Obrigado! Seu contato foi registrado.");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/leads/submit");
+    expect(JSON.parse(String(init.body))).toMatchObject({ slug: "flagras00", name: "Teste", whatsapp: "(11) 99999-9999" });
+  });
+});
