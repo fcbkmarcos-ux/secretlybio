@@ -396,7 +396,11 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   };
 
   const openPreview = () => {
-    const previewWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+    // Sem "noopener": com ele o Chrome devolve null e o código acha que o
+    // pop-up foi bloqueado, deixando só uma aba about:blank vazia. A prévia
+    // é same-origin (/preview), então manter a referência é seguro — é o
+    // nosso próprio site.
+    const previewWindow = window.open("about:blank", "_blank");
     if (!previewWindow) {
       toast.error("O navegador bloqueou a prévia. Permita pop-ups para esta página e tente novamente.");
       return;
