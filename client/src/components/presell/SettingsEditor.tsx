@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { PresellConfig } from "@shared/presell";
 import { migrateLegacyPresellConfig, normalizeCollectionIds, presellConfigSchema } from "@shared/presell";
 import { trpc } from "@/lib/trpc";
+import { useConfirm } from "../ui/confirm-dialog";
 import { Field, Group } from "./EditorControls";
 
 function slugify(value: string): string {
@@ -57,6 +58,7 @@ export function SettingsEditor({
   const [checking, setChecking] = useState(false);
   const [slugState, setSlugState] = useState<"idle" | "available" | "unavailable" | "invalid">("idle");
   const fileRef = useRef<HTMLInputElement>(null);
+  const confirm = useConfirm();
   const utils = trpc.useUtils();
   const publicOrigin = trpc.system.publicSiteOrigin.useQuery(undefined, { staleTime: 60_000 });
   const updateMetadata = trpc.presell.pages.updateMetadata.useMutation();
@@ -139,7 +141,7 @@ export function SettingsEditor({
   const importFile = async (file?: File) => {
     if (!file) return;
     try {
-      if (!window.confirm("Importar este backup como uma presell nova? Nenhum conteúdo existente será sobrescrito.")) return;
+      if (!await confirm("Importar este backup como uma presell nova? Nenhum conteúdo existente será sobrescrito.")) return;
       if (file.size > 25 * 1024 * 1024) throw new Error("O arquivo JSON deve ter até 25 MB.");
       const value = JSON.parse(await file.text()) as { format?: string; version?: number; page?: { name?: string; draftConfig?: unknown; publishedConfig?: unknown }; history?: Array<{ changeType: string; configurationSnapshot: unknown; createdAt: string }> };
       if (value.format !== "pressell-backup" || value.version !== 1 || !value.page || typeof value.page.name !== "string") throw new Error("Formato de backup Secret Ly desconhecido.");
@@ -166,7 +168,7 @@ export function SettingsEditor({
 
   const importLegacy = async () => {
     if (!localLegacy || typeof localLegacy !== "object") return;
-    if (!window.confirm("Migrar a configuração deste navegador como uma presell nova? Nada será apagado nem sobrescrito.")) return;
+    if (!await confirm("Migrar a configuração deste navegador como uma presell nova? Nada será apagado nem sobrescrito.")) return;
     try {
       const hasInlineImages = containsInlineImage(localLegacy);
       const migrated = migrateLegacyPresellConfig(localLegacy);
@@ -239,12 +241,12 @@ export function SettingsEditor({
       {previewTokensQuery.isLoading ? <p className="muted-text">Carregando prévias…</p> : previewTokensQuery.error ? <p role="alert" className="form-error">{previewTokensQuery.error.message}</p> : (previewTokensQuery.data ?? []).length === 0 ? <p className="muted-text">Nenhum link de prévia criado ainda.</p> : <div className="history-list">{(previewTokensQuery.data ?? []).map(item => {
         const expired = new Date(item.expiresAt).getTime() <= Date.now();
         const revoked = Boolean(item.revokedAt);
-        return <div className="history-row" key={item.id}><div className="history-icon"><Eye size={16} /></div><div><strong>{revoked ? "Revogado" : expired ? "Expirado" : "Ativo"}</strong><small>Expira em {new Date(item.expiresAt).toLocaleString("pt-BR")}</small></div>{!revoked && !expired && <button type="button" className="subtle-action" disabled={revokePreview.isPending} onClick={async () => { if (!window.confirm("Revogar este link de prévia? Quem tiver o link deixará de abrir o rascunho.")) return; try { await revokePreview.mutateAsync({ pageId, tokenId: item.id }); await utils.presell.preview.list.invalidate({ pageId }); toast.success("Link de prévia revogado."); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível revogar."); } }}>Revogar</button>}</div>;
+        return <div className="history-row" key={item.id}><div className="history-icon"><Eye size={16} /></div><div><strong>{revoked ? "Revogado" : expired ? "Expirado" : "Ativo"}</strong><small>Expira em {new Date(item.expiresAt).toLocaleString("pt-BR")}</small></div>{!revoked && !expired && <button type="button" className="subtle-action" disabled={revokePreview.isPending} onClick={async () => { if (!await confirm("Revogar este link de prévia? Quem tiver o link deixará de abrir o rascunho.", { danger: true })) return; try { await revokePreview.mutateAsync({ pageId, tokenId: item.id }); await utils.presell.preview.list.invalidate({ pageId }); toast.success("Link de prévia revogado."); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível revogar."); } }}>Revogar</button>}</div>;
       })}</div>}
     </Group>
 
     <Group title="Histórico e restauração" description="Os salvamentos manuais, publicação, despublicação e restauração são versionados. Restaurar afeta só o rascunho.">
-      {historyQuery.isLoading ? <p className="muted-text">Carregando versões…</p> : historyQuery.error ? <p role="alert" className="form-error">{historyQuery.error.message}</p> : !historyQuery.data?.length ? <div className="empty-state-inline"><History size={17} />As versões aparecem depois de um salvamento manual ou publicação.</div> : <div className="history-list">{historyQuery.data.map(item => <div className="history-row" key={item.id}><div className="history-icon"><Clock3 size={16} /></div><div><strong>{changeLabel(item.changeType)}</strong><small>{new Date(item.createdAt).toLocaleString("pt-BR")}</small></div><button type="button" className="subtle-action" disabled={restore.isPending} onClick={() => { if (window.confirm(`Restaurar esta versão para o rascunho? A versão pública atual não será alterada.`)) restore.mutate({ pageId, historyId: item.id }); }}><RefreshCw size={13} />Restaurar rascunho</button></div>)}</div>}
+      {historyQuery.isLoading ? <p className="muted-text">Carregando versões…</p> : historyQuery.error ? <p role="alert" className="form-error">{historyQuery.error.message}</p> : !historyQuery.data?.length ? <div className="empty-state-inline"><History size={17} />As versões aparecem depois de um salvamento manual ou publicação.</div> : <div className="history-list">{historyQuery.data.map(item => <div className="history-row" key={item.id}><div className="history-icon"><Clock3 size={16} /></div><div><strong>{changeLabel(item.changeType)}</strong><small>{new Date(item.createdAt).toLocaleString("pt-BR")}</small></div><button type="button" className="subtle-action" disabled={restore.isPending} onClick={async () => { if (await confirm(`Restaurar esta versão para o rascunho? A versão pública atual não será alterada.`)) restore.mutate({ pageId, historyId: item.id }); }}><RefreshCw size={13} />Restaurar rascunho</button></div>)}</div>}
     </Group>
 
     <Group title="Exportar e restaurar cópias" description="JSON independente por presell; mídias referenciam o Storage estável, sem dados Base64.">

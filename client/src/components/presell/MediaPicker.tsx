@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ImagePlus, LoaderCircle, Minus, Plus, RotateCcw, Scan, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { useConfirm } from "../ui/confirm-dialog";
 
 type ExistingImage = { id: string; imageUrl: string; fileName: string; fileSize: number };
 type UploadMime = "image/jpeg" | "image/png" | "image/webp";
@@ -24,6 +25,7 @@ export function MediaPicker({ pageId, label, currentUrl, images, targetWidth, ta
   imageFitMode?: "fill" | "fit" | "free"; onSelect: (url: string) => void; onRemoveImage?: (image: ExistingImage) => void; onSelectExisting?: (url: string) => void; onTransformChange?: (patch: TransformPatch) => void;
 }) {
   const upload = trpc.presell.images.upload.useMutation(); const removeImage = trpc.presell.images.delete.useMutation(); const utils = trpc.useUtils();
+  const confirm = useConfirm();
   const [file, setFile] = useState<File | null>(null); const [previewUrl, setPreviewUrl] = useState(""); const [error, setError] = useState("");
   const pointers = useRef(new Map<number, { x: number; y: number }>()); const pinchStart = useRef<{ distance: number; zoom: number } | null>(null); const dragStart = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const activeUrl = previewUrl || currentUrl;
@@ -43,7 +45,7 @@ export function MediaPicker({ pageId, label, currentUrl, images, targetWidth, ta
   // é JSON — mudar para multipart exigiria trocar o contrato do tRPC.
   const send = async () => { if (!file) return; setError(""); try { const mimeType = file.type as UploadMime; const baseName = file.name.replace(/\.[^.]+$/, "") || "imagem"; const result = await upload.mutateAsync({ pageId, fileName: `${baseName}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: bytesToBase64(await file.arrayBuffer()) }); onSelect(result.imageUrl); await utils.presell.images.list.invalidate({ pageId }); setFile(null); toast.success("Imagem original enviada; enquadramento salvo separadamente."); } catch (caught) { const message = caught instanceof Error ? caught.message : "Não foi possível enviar a imagem."; setError(message); toast.error(message); } };
   const reset = () => patch({ imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill" });
-  const removeFromLibrary = async (image: ExistingImage) => { if (!window.confirm(`Retirar “${image.fileName}” do acervo desta presell?`)) return; try { await removeImage.mutateAsync({ pageId, imageId: image.id }); onRemoveImage?.(image); if (!onRemoveImage && currentUrl === image.imageUrl) onSelect(""); await utils.presell.images.list.invalidate({ pageId }); toast.success("Referência removida do acervo."); } catch (caught) { const message = caught instanceof Error ? caught.message : "Não foi possível remover a referência."; setError(message); toast.error(message); } };
+  const removeFromLibrary = async (image: ExistingImage) => { if (!await confirm(`Retirar “${image.fileName}” do acervo desta presell?`, { danger: true })) return; try { await removeImage.mutateAsync({ pageId, imageId: image.id }); onRemoveImage?.(image); if (!onRemoveImage && currentUrl === image.imageUrl) onSelect(""); await utils.presell.images.list.invalidate({ pageId }); toast.success("Referência removida do acervo."); } catch (caught) { const message = caught instanceof Error ? caught.message : "Não foi possível remover a referência."; setError(message); toast.error(message); } };
   return <div className="media-picker">
     <div className="media-picker-heading"><div><strong>{label}</strong><small>Imagem original preservada · enquadramento editável · até 5 MB</small></div><label className="small-add media-file-label"><Upload size={14} />Escolher<input aria-label={`Escolher ${label.toLowerCase()}`} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={event => { onFileChange(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div>
     {activeUrl && <div className="media-editor-stage" style={{ aspectRatio: `${targetWidth} / ${targetHeight}` }} onWheel={event => { event.preventDefault(); updateZoom(imageZoom + (event.deltaY < 0 ? 0.05 : -0.05)); }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}><img src={activeUrl} alt={`Prévia: ${label}`} draggable={false} style={style} /><div className="media-guides media-guides-grid" aria-hidden="true"><i /><i /><i /><i /></div><div className="media-guides media-guides-center" aria-hidden="true" /><span className="media-preview-tag">Arraste · roda/pinça para zoom</span></div>}

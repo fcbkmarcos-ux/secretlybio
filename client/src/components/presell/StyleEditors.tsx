@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { PresellConfig } from "@shared/presell";
 import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
+import { useConfirm } from "../ui/confirm-dialog";
 import { moveItem, sectionTitles, type ConfigSetter } from "./editor-utils";
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
@@ -21,10 +22,11 @@ function DragHandle({ index }: { index: number }) {
 }
 
 export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
+  const confirm = useConfirm();
   const appearance = config.appearance;
   const update = <K extends keyof PresellConfig["appearance"]>(key: K, value: PresellConfig["appearance"][K]) => setConfig(current => ({ ...current, appearance: { ...current.appearance, [key]: value } }));
-  const applyPreset = (preset: typeof presets[number]) => {
-    if (!window.confirm(`Aplicar o tema “${preset.name}”? Isso altera cores, fundo, painel e fonte global; preserva o conteúdo e qualquer estilo de texto definido localmente.`)) return;
+  const applyPreset = async (preset: typeof presets[number]) => {
+    if (!await confirm(`Aplicar o tema “${preset.name}”? Isso altera cores, fundo, painel e fonte global; preserva o conteúdo e qualquer estilo de texto definido localmente.`)) return;
     setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings } }));
     toast.success(`Tema ${preset.name} aplicado.`);
   };
@@ -119,11 +121,12 @@ export function LayoutEditor({ config, setConfig }: { config: PresellConfig; set
     { name: "Editorial", hint: "Mais espaço e ritmo vertical", values: { sectionOrder: ["avatar", "name", "subtitle", "status", "description", "socials", "highlights", "buttons", "helper", "handle", "footer"], maxWidth: 760, margin: 22, padding: 40, spacingVertical: 28, spacingHorizontal: 22, alignment: "center", buttonPosition: "center", highlightColumns: 2, highlightAspect: "4:3" } },
   ];
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const confirm = useConfirm();
   const layout = config.layout;
   const update = <K extends keyof PresellConfig["layout"]>(key: K, value: PresellConfig["layout"][K]) => setConfig(current => ({ ...current, layout: { ...current.layout, [key]: value } }));
   const reorder = (from: number, to: number) => setConfig(current => ({ ...current, layout: { ...current.layout, sectionOrder: moveItem(current.layout.sectionOrder, from, to) } }));
-  const applyPreset = (preset: typeof layoutPresets[number]) => {
-    if (!window.confirm(`Aplicar o layout “${preset.name}”? Conteúdo, imagens e escolhas de visibilidade serão preservados.`)) return;
+  const applyPreset = async (preset: typeof layoutPresets[number]) => {
+    if (!await confirm(`Aplicar o layout “${preset.name}”? Conteúdo, imagens e escolhas de visibilidade serão preservados.`)) return;
     setConfig(current => ({ ...current, layout: { ...current.layout, ...preset.values } }));
     toast.success(`Layout ${preset.name} aplicado.`);
   };

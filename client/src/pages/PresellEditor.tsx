@@ -9,6 +9,7 @@ import { useLocation, useRoute } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { createDefaultPresellConfig, normalizeCollectionIds, type PresellConfig } from "@shared/presell";
 import type { AppRouter } from "../../../server/routers";
 import type { ConfigSetter } from "@/components/presell/editor-utils";
@@ -160,6 +161,7 @@ function EditorOverview({ page, saveState, activeItems, onOpenSettings }: {
 function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [, setLocation] = useLocation();
   const auth = useAuth();
+  const confirm = useConfirm();
   const utils = trpc.useUtils();
   const [section, setSection] = useState<SectionId>("overview");
   const [config, setConfigState] = useState<PresellConfig>(page.draftConfig);
@@ -346,7 +348,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   };
 
   const publish = async () => {
-    if (!window.confirm(`Publicar “${page.name}” em /p/${page.slug}?\n\nVisitantes sem login poderão ver a configuração pública atual. Você ainda poderá editar o rascunho sem mudar a publicação até publicar novamente.`)) return;
+    if (!await confirm(`Publicar “${page.name}” em /p/${page.slug}?\n\nVisitantes sem login poderão ver a configuração pública atual. Você ainda poderá editar o rascunho sem mudar a publicação até publicar novamente.`)) return;
     setPublishing(true);
     try {
       await persist(configRef.current, true);
@@ -360,7 +362,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     finally { setPublishing(false); }
   };
   const unpublish = async () => {
-    if (!window.confirm(`Despublicar “${page.name}”? A URL /p/${page.slug} passará a responder como não encontrada; o rascunho continuará salvo.`)) return;
+    if (!await confirm(`Despublicar “${page.name}”? A URL /p/${page.slug} passará a responder como não encontrada; o rascunho continuará salvo.`, { danger: true })) return;
     setPublishing(true);
     try {
       await unpublishPage.mutateAsync({ pageId: page.id });
@@ -375,7 +377,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const saveBeforeLeaving = async () => {
     const current = configRef.current;
     if (JSON.stringify(current) === lastSavedRef.current) return true;
-    if (!window.confirm("Há alterações ainda não confirmadas pelo servidor. Salvar agora antes de sair?")) return false;
+    if (!await confirm("Há alterações ainda não confirmadas pelo servidor. Salvar agora antes de sair?")) return false;
     try {
       await persist(current, false);
       return true;
@@ -387,8 +389,8 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     if (await saveBeforeLeaving()) setLocation("/");
   };
 
-  const resetConfig = () => {
-    if (!window.confirm("Redefinir todos os textos, estilos e conteúdos do rascunho para o padrão? A publicação atual e as versões do histórico serão preservadas.")) return;
+  const resetConfig = async () => {
+    if (!await confirm("Redefinir todos os textos, estilos e conteúdos do rascunho para o padrão? A publicação atual e as versões do histórico serão preservadas.", { danger: true })) return;
     setConfig(createDefaultPresellConfig());
     setSection("overview");
   };

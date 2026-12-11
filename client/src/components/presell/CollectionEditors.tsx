@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import type { PresellConfig, PresellButton, PresellHighlight, PresellSocial } from "@shared/presell";
 import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
+import { useConfirm } from "../ui/confirm-dialog";
 import { duplicateId, moveItem, socialNetworkOptions, validatePublicLink, type ConfigSetter } from "./editor-utils";
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
@@ -41,6 +42,7 @@ function DragHandle({ index }: { index: number }) {
 }
 
 export function SocialsEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+  const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const add = () => {
     if (config.socials.length >= 30) return toast.error("Limite de 30 redes por presell.");
@@ -53,8 +55,8 @@ export function SocialsEditor({ config, setConfig }: { config: PresellConfig; se
     if (config.socials.length >= 30) return toast.error("Limite de 30 redes por presell.");
     setConfig(current => ({ ...current, socials: [...current.socials, { ...social, id: duplicateId(), label: `${social.label} (cópia)`, enabled: false }] }));
   };
-  const remove = (social: PresellSocial) => {
-    if (!window.confirm(`Excluir o link “${social.label || networkLabel(social.network)}” desta presell?`)) return;
+  const remove = async (social: PresellSocial) => {
+    if (!await confirm(`Excluir o link “${social.label || networkLabel(social.network)}” desta presell?`, { danger: true })) return;
     setConfig(current => ({ ...current, socials: current.socials.filter(item => item.id !== social.id) }));
   };
   return <Group title="Redes sociais" description={`${config.socials.length}/30 · ícones de marca oficiais e links independentes`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Adicionar rede</button>}>
@@ -124,6 +126,7 @@ const buttonIconOptions = [
 const buttonIcons = { arrow: ArrowUpRight, link: Link2, message: MessageCircle, phone: Phone, mail: Mail, calendar: CalendarDays, download: Download, sparkles: Sparkles };
 
 export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+  const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const add = () => {
     if (config.buttons.length >= 50) return toast.error("Limite de 50 botões por presell.");
@@ -136,8 +139,8 @@ export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; se
     if (config.buttons.length >= 50) return toast.error("Limite de 50 botões por presell.");
     setConfig(current => ({ ...current, buttons: [...current.buttons, { ...structuredClone(item), id: duplicateId(), internalName: `${item.internalName} (cópia)`, enabled: false }] }));
   };
-  const remove = (item: PresellButton) => {
-    if (!window.confirm(`Excluir o botão “${item.internalName || item.title || "sem nome"}” desta presell?`)) return;
+  const remove = async (item: PresellButton) => {
+    if (!await confirm(`Excluir o botão “${item.internalName || item.title || "sem nome"}” desta presell?`, { danger: true })) return;
     setConfig(current => ({ ...current, buttons: current.buttons.filter(button => button.id !== item.id) }));
   };
   return <Group title="Botões de ação" description={`${config.buttons.length}/50 · cada botão tem destino e estilo próprios`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo botão</button>}>
@@ -201,6 +204,7 @@ export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; se
 const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | "custom">, [number, number]> = { "1:1": [1000, 1000], "4:5": [1000, 1250], "3:4": [900, 1200], "9:16": [900, 1600], "2:3": [800, 1200], "4:3": [1200, 900], "3:2": [1200, 800], "16:9": [1600, 900] };
 
 export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
+  const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
   useEffect(() => {
@@ -222,8 +226,8 @@ export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId
     if (config.highlights.length >= 40) return toast.error("Limite de 40 destaques por presell.");
     setConfig(current => ({ ...current, highlights: [...current.highlights, { ...structuredClone(item), id: duplicateId(), internalName: `${item.internalName} (cópia)`, enabled: false }] }));
   };
-  const remove = (item: PresellHighlight) => {
-    if (!window.confirm(`Excluir o destaque “${item.internalName || item.title || "sem nome"}”?`)) return;
+  const remove = async (item: PresellHighlight) => {
+    if (!await confirm(`Excluir o destaque “${item.internalName || item.title || "sem nome"}”?`, { danger: true })) return;
     setConfig(current => ({ ...current, highlights: current.highlights.filter(highlight => highlight.id !== item.id) }));
     if (selectedId === item.id) setSelectedId(current => current === item.id ? config.highlights.find(highlight => highlight.id !== item.id)?.id ?? null : current);
   };

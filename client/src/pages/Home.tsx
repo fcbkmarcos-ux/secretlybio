@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { PRESELL_TEMPLATES, type PresellTemplateId } from "@shared/presell";
 import { AnalyticsOverview } from "@/components/presell/AnalyticsPanel";
 
@@ -90,6 +91,7 @@ function Status({ status }: { status: PageStatus }) {
 
 export default function Home() {
   const auth = useAuth();
+  const confirm = useConfirm();
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -208,7 +210,7 @@ export default function Home() {
             {filteredPages.map(page => <article className="managed-page-row" key={page.id}>
               <div className="managed-page-mark"><span>✦</span></div>
               <div className="managed-page-main"><div className="managed-page-name"><h3>{page.name}</h3><Status status={page.status} /></div><p><span>/p/{page.slug}</span><i />Atualizada {dateLabel(page.updatedAt)}</p>{page.publishedAt && <small>Última publicação: {dateLabel(page.publishedAt)}</small>}</div>
-              <div className="managed-page-actions"><button type="button" className="row-action-primary" onClick={() => setLocation(`/editor/${page.id}`)}><Pencil size={15} />Editar</button><button type="button" className="row-icon-action" title="Copiar URL pública" aria-label={`Copiar a URL pública de ${page.name}`} disabled={page.status !== "published"} onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/p/${page.slug}`); toast.success("URL pública copiada."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={15} /></button><button type="button" className="row-icon-action" title="Abrir página pública" aria-label={`Abrir a presell pública ${page.name}`} disabled={page.status !== "published"} onClick={() => window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer")}><ExternalLink size={15} /></button><button type="button" className="row-icon-action" title="Criar cópia independente" aria-label={`Duplicar ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => setDuplicateTarget({ id: page.id, name: page.name })}><Copy size={15} /></button><button type="button" className="row-icon-action danger" title="Excluir presell" aria-label={`Excluir ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => { if (window.confirm(`Excluir “${page.name}” e todo o histórico desta presell?\n\nA versão pública deixará de responder. Objetos de imagem permanecem no armazenamento local.`)) deletePage.mutate({ pageId: page.id }); }}><Trash2 size={15} /></button></div>
+              <div className="managed-page-actions"><button type="button" className="row-action-primary" onClick={() => setLocation(`/editor/${page.id}`)}><Pencil size={15} />Editar</button><button type="button" className="row-icon-action" title="Copiar URL pública" aria-label={`Copiar a URL pública de ${page.name}`} disabled={page.status !== "published"} onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/p/${page.slug}`); toast.success("URL pública copiada."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={15} /></button><button type="button" className="row-icon-action" title="Abrir página pública" aria-label={`Abrir a presell pública ${page.name}`} disabled={page.status !== "published"} onClick={() => window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer")}><ExternalLink size={15} /></button><button type="button" className="row-icon-action" title="Criar cópia independente" aria-label={`Duplicar ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => setDuplicateTarget({ id: page.id, name: page.name })}><Copy size={15} /></button><button type="button" className="row-icon-action danger" title="Excluir presell" aria-label={`Excluir ${page.name}`} disabled={isRowBusy(page.id)} onClick={async () => { if (await confirm(`Excluir “${page.name}” e todo o histórico desta presell?\n\nA versão pública deixará de responder. Objetos de imagem permanecem no armazenamento local.`, { danger: true })) deletePage.mutate({ pageId: page.id }); }}><Trash2 size={15} /></button></div>
             </article>)}
           </div>}
         </section>

@@ -5,6 +5,7 @@ import type { PresellConfig, TextStyle } from "@shared/presell";
 import { trpc } from "@/lib/trpc";
 import { ColorField, Field, Group, RangeField, SelectField, TextStyleEditor, Toggle } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
+import { useConfirm } from "../ui/confirm-dialog";
 import type { ConfigSetter } from "./editor-utils";
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; mimeType: string; fileSize: number };
@@ -123,10 +124,11 @@ function MediaLibrary({ pageId, config, setConfig, images }: { pageId: string; c
   // eles movem a prévia da imagem selecionada.
   const [libraryTransform, setLibraryTransform] = useState<{ imagePositionX: number; imagePositionY: number; imageZoom: number; imageRotation: number; imageFlipX: boolean; imageFlipY: boolean; imageFitMode: "fill" | "fit" | "free" }>({ imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill" });
   const utils = trpc.useUtils();
+  const confirm = useConfirm();
   const remove = trpc.presell.images.delete.useMutation();
   const addLibraryImage = (url: string) => setNewImage(url);
   const removeImage = async (image: ImageRecord) => {
-    if (!window.confirm(`Remover “${image.fileName}” do acervo desta presell? O arquivo físico permanecerá no Storage gerenciado.`)) return;
+    if (!await confirm(`Remover “${image.fileName}” do acervo desta presell? O arquivo físico permanecerá no Storage gerenciado.`, { danger: true })) return;
     try {
       await remove.mutateAsync({ pageId, imageId: image.id });
       unlinkImageReferences(setConfig, image.imageUrl);

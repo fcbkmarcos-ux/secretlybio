@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { RouteSeo } from "./components/RouteSeo";
+import { ConfirmProvider } from "./components/ui/confirm-dialog";
 import { ThemeProvider } from "./contexts/ThemeContext";
 
 const Home = lazy(() => import("./pages/Home").then(module => ({ default: module.default })));
@@ -30,9 +31,11 @@ function App() {
   return <ErrorBoundary>
     <ThemeProvider defaultTheme="dark">
       <TooltipProvider>
-        <Toaster />
-        <RouteSeo pathname={pathname} />
-        <Router />
+        <ConfirmProvider>
+          <Toaster />
+          <RouteSeo pathname={pathname} />
+          <Router />
+        </ConfirmProvider>
       </TooltipProvider>
     </ThemeProvider>
   </ErrorBoundary>;
