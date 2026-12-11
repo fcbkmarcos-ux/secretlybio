@@ -289,7 +289,7 @@ function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSou
             {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)}>{item.label}</small>}
           </div>
         </>;
-        return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => setOpenId(item.id)} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
+        return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => setOpenId(item.id)} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
       })}
     </div>
     {openItem && <HighlightLightbox item={openItem} utmSource={utmSource} onClose={() => setOpenId(null)} />}

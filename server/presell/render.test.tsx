@@ -63,10 +63,12 @@ describe("Secret Ly page configuration", () => {
     expect(html).toContain('loading="eager"');
     expect(html).toContain('fetchPriority="high"');
     expect(html).toContain('<link rel="preload" as="image"');
-    // O destaque virou botão que abre a imagem em tela cheia; o link do
-    // reel só aparece dentro da tela cheia, depois do clique.
+    // O destaque virou botão que abre a imagem em tela cheia; o destino do
+    // reel vai num atributo de dados (não como link clicável) para o script
+    // da tela cheia da página estática montar o botão "Ver reel no Instagram".
     expect(html).toContain('data-analytics-event="highlight_click"');
-    expect(html).not.toContain("instagram.com/reel/ABC123");
+    expect(html).toContain('data-destination="https://www.instagram.com/reel/ABC123/"');
+    expect(html).not.toContain('href="https://www.instagram.com/reel/ABC123/"');
     expect(html).not.toContain('class="pv-lightbox"');
   });
 

@@ -477,6 +477,31 @@ describe("rotas públicas: lead, prévia e domínio (sem login)", () => {
     expect(fakeDb.rowsOf(presellLeads)).toHaveLength(1);
   });
 
+  it("página pública traz o lightbox do destaque em JS puro (sem hidratação)", async () => {
+    const config = configNamed("Pública Lightbox");
+    config.highlights = [{
+      id: "hl-1", internalName: "Destaque 1", title: "Conversa estranha", category: "Reels",
+      description: "Veja a conversa.", imageUrl: "https://secretlybio.vercel.app/images/flagras00/reel-conversa.jpg",
+      destination: "https://www.instagram.com/reel/abc123/", label: "VER REEL", enabled: true, visible: true,
+      imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false,
+      imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: false, width: 360, height: 240,
+      aspectRatio: "3:2", shape: "card", borderColor: "#59495f", borderWidth: 1, borderRadius: 10, shadow: 16,
+      overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom",
+    }];
+    const page = await createPage(1, "Pública Lightbox", config);
+    await publishPage(page.id, 1, 1);
+    const res = await fetch(`${baseUrl}/p/${page.slug}`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    // O botão do destaque carrega o destino para o script da tela cheia.
+    expect(html).toContain("pv-highlight");
+    expect(html).toContain("data-destination=\"https://www.instagram.com/reel/abc123/\"");
+    // O script da tela cheia está no HTML estático (a página não hidrata React).
+    expect(html).toContain("pv-lightbox");
+    expect(html).toContain("Ver reel no Instagram");
+    expect(html).toContain("pv-lightbox-close");
+  });
+
   it("prévia por token abre o rascunho sem login; token inválido dá 404", async () => {
     const page = await createPage(1, "Rascunho Prévia", configNamed("Rascunho Prévia"));
     const { token } = await createPreviewToken(page.id, 1, 72);
