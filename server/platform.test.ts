@@ -51,7 +51,7 @@ describe("current platform integration", () => {
   });
   it("uses a distinct secure app cookie behind the HTTPS Preview proxy", () => {
     expect(COOKIE_NAME).not.toBe("app_session_id");
-    expect(getSessionCookieOptions({ protocol: "http", headers: {} } as never)).toMatchObject({ secure: true, httpOnly: true, sameSite: "none" });
+    expect(getSessionCookieOptions({ protocol: "http", headers: {} } as never)).toMatchObject({ secure: true, httpOnly: true, sameSite: "lax" });
   });
   it("binds signed app sessions to this project and accepts an empty display name", async () => {
     vi.stubEnv("SESSION_SECRET", "unit-test-signing-key-never-deployed");

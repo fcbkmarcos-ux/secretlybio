@@ -103,7 +103,10 @@ class SDKServer {
     const user = await db.getUserByOpenId(session.openId);
     if (!user) throw ForbiddenError("User not found");
 
-    await db.upsertUser({ openId: user.openId, lastSignedIn: new Date() });
+    const last = user.lastSignedIn instanceof Date ? user.lastSignedIn.getTime() : 0;
+    if (Date.now() - last > 60 * 60_000) {
+      await db.upsertUser({ openId: user.openId, lastSignedIn: new Date() });
+    }
     return user;
   }
 

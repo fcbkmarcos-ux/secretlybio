@@ -76,7 +76,7 @@ export function renderSeoHead(html: string, rawPath: string, overrides?: Partial
 
   const marker = /<!-- SEO_METADATA_START -->[\s\S]*?<!-- SEO_METADATA_END -->/;
   if (!marker.test(html)) throw new Error("SEO metadata markers are missing from client/index.html");
-  return html.replace(marker, `<!-- SEO_METADATA_START -->\n    ${tags.join("\n    ")}\n    <!-- SEO_METADATA_END -->`);
+  return html.replace(marker, () => `<!-- SEO_METADATA_START -->\n    ${tags.join("\n    ")}\n    <!-- SEO_METADATA_END -->`);
 }
 
 export function renderPublicErrorDocument(title: string, description: string, stylesheetHref: string, status: 404 | 503 = 404): string {

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -115,8 +115,8 @@ export async function getUserByEmail(email: string) {
 export async function countUsers(): Promise<number> {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  const result = await db.select().from(users);
-  return result.length;
+  const [row] = await db.select({ value: count() }).from(users);
+  return row?.value ?? 0;
 }
 
 export async function getUserByOpenId(openId: string) {

@@ -22,7 +22,14 @@ export function registerStorageProxy(app: Express) {
       res.status(404).send("Arquivo não encontrado");
       return;
     }
-    res.set({ "Cache-Control": "public, max-age=31536000, immutable", "Content-Type": file.mimeType });
+    res.set({
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Content-Type": file.mimeType,
+      "X-Content-Type-Options": "nosniff",
+      // Upload nunca executa como página da origem (SVG com script incluso).
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": "inline",
+    });
     res.send(file.buffer);
   };
 

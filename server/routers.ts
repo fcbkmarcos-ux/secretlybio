@@ -7,7 +7,12 @@ import { presellRouter } from "./presell/router";
 export const appRouter = router({
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    // Nunca devolver a linha inteira do usuário: passwordHash/openId não
+    // podem chegar ao navegador (nem ao localStorage via useAuth).
+    me: publicProcedure.query(opts => {
+      const u = opts.ctx.user;
+      return u ? { id: u.id, name: u.name, email: u.email, role: u.role, loginMethod: u.loginMethod } : null;
+    }),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });

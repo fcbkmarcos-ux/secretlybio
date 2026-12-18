@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import type { Express, Request, Response } from "express";
 import { TRPCError } from "@trpc/server";
 import { presellLeads } from "../../drizzle/schema";
@@ -31,8 +31,10 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 20;
 const rateLimitHits = new Map<string, number[]>();
 
+const recentLeads = new Map<string, number>();
 export function resetLeadRateLimit(): void {
   rateLimitHits.clear();
+  recentLeads.clear();
 }
 
 function isRateLimited(pageId: string, now: number): boolean {
@@ -47,8 +49,10 @@ function isRateLimited(pageId: string, now: number): boolean {
 }
 
 function cleanLead(input: SubmitLeadInput): { name: string; whatsapp: string } {
-  const name = input.name.trim().slice(0, 160);
+  // Sem caracteres de controle (quebra CSV/log/HTML) e espaços colapsados.
+  const name = input.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
   const whatsapp = input.whatsapp.trim().slice(0, 32);
+  if (!/^[+()\d][\d\s()\-]*$/.test(whatsapp)) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe um WhatsApp válido, com DDD." });
   if (!name) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe seu nome." });
   const whatsappError = validateWhatsApp(whatsapp);
   if (whatsappError) throw new TRPCError({ code: "BAD_REQUEST", message: whatsappError });
@@ -64,9 +68,16 @@ export async function submitLead(input: SubmitLeadInput, now = new Date()): Prom
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível registrar agora. Tente novamente em instantes." });
   const pageId = await resolvePublishedPageId(slug);
   if (!pageId) throw new TRPCError({ code: "NOT_FOUND", message: "Página não encontrada." });
+  // Anti-spam/repetido: mesmo WhatsApp na mesma página em 10min não duplica
+  // (responde ok sem gravar; nada além do hash transitório em memória).
+  const dedupeKey = `${pageId}:${createHash("sha256").update(clean.whatsapp.replace(/\D/g, "")).digest("hex").slice(0, 24)}`;
+  const lastSeen = recentLeads.get(dedupeKey);
+  if (lastSeen && now.getTime() - lastSeen < 10 * 60_000) return { ok: true };
   if (isRateLimited(pageId, now.getTime())) {
     throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitos envios em pouco tempo. Aguarde um minuto e tente novamente." });
   }
+  recentLeads.set(dedupeKey, now.getTime());
+  if (recentLeads.size > 10_000) recentLeads.delete(recentLeads.keys().next().value as string);
   await db.insert(presellLeads).values({
     id: randomUUID(),
     pageId,
@@ -97,7 +108,10 @@ export async function countLeadsByPage(ownerId: number): Promise<Array<{ pageId:
   // Ownership: só páginas do dono entram na contagem.
   const { listOwnedPages } = await import("./repository");
   const pages = await listOwnedPages(ownerId);
-  const rows = await db.select().from(presellLeads);
+  if (!pages.length) return [];
+  // Só leads das páginas do dono (antes lia a tabela inteira, de todos).
+  const rows = await db.select({ pageId: presellLeads.pageId }).from(presellLeads)
+    .where(inArray(presellLeads.pageId, pages.map(p => p.id)));
   return pages.map(page => ({
     pageId: page.id,
     count: rows.filter(row => row.pageId === page.id).length,
@@ -105,7 +119,9 @@ export async function countLeadsByPage(ownerId: number): Promise<Array<{ pageId:
 }
 
 function csvCell(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
+  // Anti CSV/formula injection: célula começando com = + - @ vira texto.
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 /** Exporta os leads de uma página como CSV (nome, WhatsApp, data). */
@@ -130,7 +146,7 @@ export function registerLeadSubmitRoute(app: Express): void {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const slug = typeof body.slug === "string" ? body.slug : "";
     const isForm = typeof req.headers["content-type"] === "string" && req.headers["content-type"].includes("application/x-www-form-urlencoded");
-    const backTo = typeof body.backTo === "string" && body.backTo.startsWith("/p/") ? body.backTo : slug ? `/p/${encodeURIComponent(slug)}` : "/";
+    const backTo = typeof body.backTo === "string" && /^\/p\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.backTo) ? body.backTo : /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? `/p/${slug}` : "/";
     try {
       await submitLead({
         slug,

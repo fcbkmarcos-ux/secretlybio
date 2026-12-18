@@ -13,6 +13,12 @@ build/
 .env.development.local
 .env.test.local
 .env.production.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*.json
 
 # IDE and editor files
 .vscode/

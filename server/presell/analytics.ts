@@ -132,7 +132,8 @@ export async function recordAnalyticsEvent(
 ): Promise<{ recorded: boolean }> {
   const slug = input.slug.trim().toLowerCase();
   if (!slug || slug.length > 120 || !analyticsEventTypes.includes(input.eventType)) return { recorded: false };
-  const elementId = input.elementId?.trim().slice(0, 80) || null;
+  const rawElementId = input.elementId?.trim().slice(0, 80) || null;
+  const elementId = rawElementId && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(rawElementId) ? rawElementId : null;
   // Cliques exigem o identificador do elemento; views não têm elemento.
   if (input.eventType !== "view" && !elementId) return { recorded: false };
 

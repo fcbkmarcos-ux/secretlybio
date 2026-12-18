@@ -22,7 +22,7 @@ const escapeAttr = (value: string) => value.replace(/[&<>"']/g, character => ({ 
  * a página continua completa; só não há contagem.
  */
 function analyticsScript(slug: string, variant?: "a" | "b", source?: UtmSource | null): string {
-  const safeSlug = JSON.stringify(slug);
+  const safeSlug = JSON.stringify(slug).replaceAll("<", "\\u003c");
   const safeVariant = variant ? JSON.stringify(variant) : "null";
   const safeSource = source ? JSON.stringify(source) : "null";
   return `<script>(function(){try{var slug=${safeSlug};var variant=${safeVariant};var source=${safeSource};function send(t,id){var p={slug:slug,eventType:t};if(id)p.elementId=id;if(variant)p.variant=variant;if(source)p.source=source;if(document.referrer)p.referrer=document.referrer;var body=JSON.stringify(p);if(navigator.sendBeacon){navigator.sendBeacon("/api/analytics/track",new Blob([body],{type:"application/json"}));}else{fetch("/api/analytics/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}}send("view");document.addEventListener("click",function(e){var el=e.target&&e.target.closest?e.target.closest("[data-analytics-event]"):null;if(!el)return;send(el.getAttribute("data-analytics-event"),el.getAttribute("data-analytics-id"));},true);}catch(e){}})();</script>`;

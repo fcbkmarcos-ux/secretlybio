@@ -1,6 +1,7 @@
 import type { CookieOptions, Request } from "express";
 
 export function getSessionCookieOptions(_req: Request): CookieOptions {
-  // Preview is public HTTPS in a cross-site frame even when the upstream request is HTTP.
-  return { httpOnly: true, path: "/", sameSite: "none", secure: true };
+  // Painel é same-site: Lax bloqueia o cookie em POST cross-site (CSRF) sem
+  // quebrar navegação normal. "none" era herança do frame de Preview do Manus.
+  return { httpOnly: true, path: "/", sameSite: "lax", secure: true };
 }

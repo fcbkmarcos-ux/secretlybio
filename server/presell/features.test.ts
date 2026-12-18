@@ -318,7 +318,7 @@ describe("captura de lead (sem login)", () => {
   it("aplica rate-limit por página e exporta CSV", async () => {
     const page = await publishedPage("Rate Limit");
     const results = [];
-    for (let i = 0; i < 22; i += 1) results.push(await submitLead({ slug: page.slug, name: `Lead ${i}`, whatsapp: "(11) 99999-8888" }).then(() => true).catch(() => false));
+    for (let i = 0; i < 22; i += 1) results.push(await submitLead({ slug: page.slug, name: `Lead ${i}`, whatsapp: `(11) 99999-${String(1000 + i)}` }).then(() => true).catch(() => false));
     expect(results.filter(Boolean)).toHaveLength(20);
     const csv = await exportLeadsCsv(page.id, 1);
     expect(csv.split("\n")[0]).toBe("nome,whatsapp,data");

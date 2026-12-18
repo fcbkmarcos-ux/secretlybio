@@ -47,17 +47,11 @@ export function useAuth(options?: UseAuthOptions) {
     }
   }, [logoutMutation, utils]);
 
-  // Efeito colateral fora da renderização: gravar no localStorage dentro
-  // de useMemo é proibido pelo React e, com meQuery.data undefined,
-  // JSON.stringify(undefined) gravava literalmente a string "undefined".
+  // Não persistir dados do usuário no navegador (XSS leria tudo): só limpa
+  // o resíduo de versões antigas que gravavam o objeto inteiro.
   useEffect(() => {
-    if (meQuery.data === undefined) return;
-    try {
-      localStorage.setItem("secretly-runtime-user-info", JSON.stringify(meQuery.data));
-    } catch {
-      // Armazenamento indisponível/bloqueado: a sessão continua valendo em memória.
-    }
-  }, [meQuery.data]);
+    try { localStorage.removeItem("secretly-runtime-user-info"); } catch {}
+  }, []);
 
   const state = useMemo(() => {
     return {
