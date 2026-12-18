@@ -54,3 +54,43 @@ describe("formulário de lead na prévia do editor", () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ slug: "flagras00", name: "Teste", whatsapp: "(11) 99999-9999" });
   });
 });
+
+describe("LinkMach: toques da página pública", () => {
+  it("1º destaque vira card principal, resto vira cards, selo MachBox aparece", async () => {
+    const { migrateLegacyPresellConfig } = await import("@shared/presell");
+    const config = migrateLegacyPresellConfig({
+      name: "flagras00",
+      highlights: [
+        { id: "h1", title: "Principal", image: "https://example.com/a.jpg" },
+        { id: "h2", title: "Segundo", image: "https://example.com/b.jpg" },
+        { id: "h3", title: "Terceiro", image: "https://example.com/c.jpg" },
+      ],
+    });
+    config.highlights = config.highlights.map(h => ({ ...h, enabled: true, visible: true }));
+    const { container } = render(<PresellPageView config={config} standalone slug="teste" />);
+    expect(container.querySelector(".pv-hero")).toBeTruthy();
+    expect(screen.getByText("DESTAQUE")).toBeTruthy();
+    expect(screen.getByText("Ver agora →")).toBeTruthy();
+    expect(container.querySelectorAll(".pv-highlight").length).toBe(2);
+    expect(screen.getByText(/feito com/)).toBeTruthy();
+    expect(screen.getByText("LinkMach")).toBeTruthy();
+  });
+
+  it("WhatsApp configurado vira botão fixo; sem WhatsApp, sem barra", () => {
+    const base = createDefaultPresellConfig();
+    const withWa: PresellConfig = { ...base, socials: [{ id: "s1", network: "whatsapp", label: "WhatsApp", url: "https://wa.me/5511999999999", enabled: true, color: "#22c55e", size: 24 }] };
+    const { container, unmount } = render(<PresellPageView config={withWa} standalone slug="teste" />);
+    const fixed = container.querySelector(".pv-whatsapp-fixed");
+    expect(fixed?.getAttribute("href")).toContain("wa.me/5511999999999");
+    unmount();
+    const without = render(<PresellPageView config={base} standalone slug="teste" />);
+    expect(without.container.querySelector(".pv-whatsapp-fixed")).toBeNull();
+  });
+
+  it("botão desativado continua fora da pública", () => {
+    const base = createDefaultPresellConfig();
+    const config: PresellConfig = { ...base, buttons: [{ id: "b1", internalName: "Teste", title: "Teste", description: "", url: "https://example.com", icon: "none", iconPosition: "left", enabled: false, visible: true, openInNewTab: true, inheritGlobalBackground: false, style: { backgroundType: "solid", backgroundColor: "#ffffff", gradientStart: "#ffffff", gradientEnd: "#ffffff", textColor: "#111111", width: "full", height: 56, fontSize: 15, fontWeight: 700, borderRadius: 14, borderColor: "#ffffff", borderWidth: 0, shadow: 0, glow: 0, animation: "none", marginTop: 0, marginBottom: 0 } }] };
+    render(<PresellPageView config={config} standalone slug="teste" />);
+    expect(screen.queryByRole("link", { name: /Teste/ })).toBeNull();
+  });
+});

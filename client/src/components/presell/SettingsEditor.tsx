@@ -131,7 +131,7 @@ export function SettingsEditor({
     try {
       const result = await exportPage.refetch();
       if (!result.data) throw new Error("Backup vazio.");
-      downloadJson(result.data, `secret-ly-${pageSlug}-${new Date().toISOString().slice(0, 10)}.json`);
+      downloadJson(result.data, `linkmach-${pageSlug}-${new Date().toISOString().slice(0, 10)}.json`);
       toast.success("Backup JSON baixado, incluindo histórico e publicação arquivada.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível exportar o backup.");
@@ -144,7 +144,7 @@ export function SettingsEditor({
       if (!await confirm("Importar este backup como uma presell nova? Nenhum conteúdo existente será sobrescrito.")) return;
       if (file.size > 25 * 1024 * 1024) throw new Error("O arquivo JSON deve ter até 25 MB.");
       const value = JSON.parse(await file.text()) as { format?: string; version?: number; page?: { name?: string; draftConfig?: unknown; publishedConfig?: unknown }; history?: Array<{ changeType: string; configurationSnapshot: unknown; createdAt: string }> };
-      if (value.format !== "pressell-backup" || value.version !== 1 || !value.page || typeof value.page.name !== "string") throw new Error("Formato de backup Secret Ly desconhecido.");
+      if (value.format !== "pressell-backup" || value.version !== 1 || !value.page || typeof value.page.name !== "string") throw new Error("Formato de backup desconhecido.");
       const validatedDraft = normalizeCollectionIds(presellConfigSchema.parse(value.page.draftConfig));
       const validatedPublished = value.page.publishedConfig == null ? null : normalizeCollectionIds(presellConfigSchema.parse(value.page.publishedConfig));
       if (value.history && value.history.length > 100) throw new Error("O backup pode conter no máximo 100 snapshots.");
@@ -258,7 +258,7 @@ export function SettingsEditor({
       <p className="field-help">Não é possível importar um arquivo inválido, inserir URLs JavaScript ou gravar fotos Base64 no banco.</p>
     </Group>
 
-    {localLegacy && <Group title="Configuração antiga neste navegador" description="Uma versão anterior do Secret Ly foi encontrada. Ela está neste navegador; o banco não a substituirá automaticamente.">
+    {localLegacy && <Group title="Configuração antiga neste navegador" description="Uma versão anterior foi encontrada. Ela está neste navegador; o banco não a substituirá automaticamente.">
       <button type="button" className="save-btn" disabled={importPage.isPending} onClick={() => void importLegacy()}><Upload size={15} />Migrar como uma nova presell</button>
     </Group>}
 

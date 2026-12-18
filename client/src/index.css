@@ -132,3 +132,51 @@ button.highlight{padding:0;background:transparent;font:inherit;text-align:inheri
 .pv-lightbox-reel{margin-top:8px;display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;background:#c98afa;color:#20122c;font-weight:700;font-size:13px;text-decoration:none}
 .pv-lightbox-reel:hover{background:#d9a5f5}
 .pv-lightbox-close{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font-size:15px;display:grid;place-items:center}
+
+/* ===== LinkMach · MachBox (2026-12-18) =====
+   Painel grafite profissional + verde-esmeralda (cor da ferramenta, sigla Li).
+   Só apresentação: nenhuma função muda. */
+:root{--lm:#00b884;--lm-strong:#00c389;--lm-ink:#04241a;--graphite:#141716;--graphite-2:#1b1f1e;--graphite-line:#2a2f2d}
+body{background:#0b100e}
+.brand-mark--li{background:#1d2422;color:var(--lm-strong);font:800 15px Manrope,sans-serif;letter-spacing:-.5px;border:1px solid #2c3532;box-shadow:none}
+.studio-brand em{color:var(--lm-strong);font-style:normal}
+.login-shell{background:radial-gradient(ellipse at 50% -10%,#00b88422,transparent 55%),#0b100e}
+.login-primary,.studio-primary{background:var(--lm-strong)!important;color:var(--lm-ink)!important;border-color:transparent!important;font-weight:700}
+.login-primary:hover,.studio-primary:hover{background:#00d69a!important}
+.login-kicker{color:var(--lm-strong)}
+.app-shell,.editor-shell{background:#101312}
+.sidebar,.editor-sidebar{background:var(--graphite);border-right-color:var(--graphite-line)}
+.sidebar nav button.active,.editor-nav button.active{background:#1e2a26;color:#d9fff2}
+.sidebar nav button.active svg,.editor-nav button.active svg{color:var(--lm-strong)}
+.eyebrow{color:#8fa39b}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:var(--lm-strong)}
+.toggle.on{background:var(--lm-strong)!important}
+.row-action-primary{color:var(--lm-strong)!important}
+.managed-page-card,.edited-page-card,.create-dialog{border-color:var(--graphite-line)}
+.live-preview-heading .eyebrow{color:var(--lm-strong)}
+
+/* Página pública: botões grandes e óbvios (Linktree) */
+.public-page .pv-button{min-height:64px!important;border-radius:16px!important;padding:14px 18px!important}
+.public-page .pv-button .pv-button-copy strong{font-size:16px}
+.public-page .pv-button .pv-button-copy small{opacity:.75}
+/* Card principal de destaque (Stan) */
+.pv-hero{display:block;width:100%;text-align:left;padding:0;overflow:hidden;border-radius:20px;border:1px solid #ffffff22;background:#12100f;color:inherit;cursor:pointer}
+.pv-hero-media{position:relative;display:block;aspect-ratio:16/8;background:linear-gradient(120deg,#0a5c44,#00b884 55%,#0a7a5c)}
+.pv-hero-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pv-hero-badge{position:absolute;top:14px;left:14px;padding:5px 12px;border-radius:99px;background:#04150ecc;color:#2ee6ae;font:700 11px Manrope,sans-serif;letter-spacing:1.6px}
+.pv-hero-play{position:absolute;right:16px;bottom:16px;width:46px;height:46px;border-radius:50%;background:#04150eb3;color:#fff;display:grid;place-items:center;font-size:15px;padding-left:3px}
+.pv-hero-copy{display:flex;flex-direction:column;gap:6px;padding:18px}
+.pv-hero-copy strong{font:800 21px Manrope,sans-serif;line-height:1.2}
+.pv-hero-copy>span{opacity:.78;font-size:14px;line-height:1.45}
+.pv-hero-cta{display:block;margin-top:10px;padding:15px;border-radius:14px;background:var(--lm-strong);color:var(--lm-ink);font:800 16px Manrope,sans-serif;text-align:center;opacity:1!important}
+/* Destaques em cards (Beacons) */
+.public-page .pv-highlight{border-radius:16px!important}
+/* WhatsApp fixo (Taplink) */
+.pv-has-whatsapp{padding-bottom:104px!important}
+.pv-whatsapp-fixed{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(560px,calc(100vw - 28px));z-index:40;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px 18px;border-radius:16px;background:#22c55e;color:#04150e;text-decoration:none;box-shadow:0 14px 34px #000a}
+.pv-whatsapp-fixed span{display:flex;flex-direction:column;line-height:1.15;text-align:center}
+.pv-whatsapp-fixed strong{font:800 17px Manrope,sans-serif}
+.pv-whatsapp-fixed small{font-size:12px;opacity:.8}
+/* Selo discreto MachBox */
+.pv-machbox-seal{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 0 2px;opacity:.55;font-size:12px}
+.pv-machbox-seal strong{font-weight:700}

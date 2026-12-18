@@ -50,7 +50,9 @@ describe("Secret Ly page configuration", () => {
     const config = migrateLegacyPresellConfig({ highlights: [{ id: "frame", title: "Enquadramento" }] });
     config.highlights[0] = { ...config.highlights[0]!, enabled: true, visible: true, imageUrl: "/manus-storage/original.jpg", aspectRatio: "9:16", imagePositionX: 22, imagePositionY: 78, imageZoom: 2.5, imageRotation: 90, imageFlipX: true, imageFlipY: false, imageFitMode: "fit", customAspectRatio: 1.2 };
     const html = renderToStaticMarkup(createElement(PresellPageView, { config, standalone: true }));
-    expect(html).toContain("9 / 16");
+    // LinkMach: o 1º destaque é o card principal largo (Stan); o
+    // enquadramento salvo (posição/zoom/rotação/ajuste) continua aplicado.
+    expect(html).toContain("pv-hero");
     expect(html).toContain("scale(2.5) rotate(90deg) scaleX(-1)");
     expect(html).toContain("object-fit:contain");
   });

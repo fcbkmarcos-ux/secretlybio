@@ -51,7 +51,7 @@ export function renderSeoHead(html: string, rawPath: string, overrides?: Partial
     `<meta name="keywords" content="${escapeAttribute(page.keywords)}" />`,
     `<meta name="robots" content="${page.robots}" />`,
     `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="Secret Ly" />`,
+    `<meta property="og:site_name" content="LinkMach" />`,
     `<meta property="og:title" content="${escapeAttribute(page.title)}" />`,
     `<meta property="og:description" content="${escapeAttribute(page.description)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
@@ -81,12 +81,12 @@ export function renderSeoHead(html: string, rawPath: string, overrides?: Partial
 
 export function renderPublicErrorDocument(title: string, description: string, stylesheetHref: string, status: 404 | 503 = 404): string {
   const notFound = status === 404;
-  const document = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="stylesheet" href="${escapeAttribute(stylesheetHref)}" /><!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body><main class="public-error"><h1>${escapeAttribute(title)}</h1><p>${escapeAttribute(description)}</p>${notFound ? "<a href=\"/\">Voltar ao Secret Ly</a>" : ""}</main></body></html>`;
+  const document = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="stylesheet" href="${escapeAttribute(stylesheetHref)}" /><!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body><main class="public-error"><h1>${escapeAttribute(title)}</h1><p>${escapeAttribute(description)}</p>${notFound ? "<a href=\"/\">Voltar ao LinkMach</a>" : ""}</main></body></html>`;
   return renderSeoHead(document, notFound ? "/404" : "/maintenance", {
     title,
     description,
-    keywords: "Secret Ly, página não disponível",
-    imageAlt: "Secret Ly",
+    keywords: "LinkMach, página não disponível",
+    imageAlt: "LinkMach",
     imageUrl: SOCIAL_IMAGE_PATH,
     robots: "noindex,nofollow",
     status: notFound ? 404 : 200,

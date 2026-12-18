@@ -40,11 +40,11 @@ const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutD
   { id: "photos", title: "Fotos", Icon: FileImage, summary: "Imagens e acervo independente" },
   { id: "texts", title: "Textos", Icon: Pencil, summary: "Conteúdo e estilo por texto" },
   { id: "socials", title: "Redes sociais", Icon: UploadCloud, summary: "Logos e links próprios" },
-  { id: "buttons", title: "Botões", Icon: ArrowUpRight, summary: "Ações e estilos independentes" },
+  { id: "buttons", title: "Links", Icon: ArrowUpRight, summary: "Ações e estilos independentes" },
   { id: "highlights", title: "Destaques", Icon: Eye, summary: "Projetos e destinos" },
   { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Cores, fundo, efeitos e temas" },
   { id: "layout", title: "Layout", Icon: ChevronDown, summary: "Ordem, medidas e seções" },
-  { id: "leads", title: "Leads e conversão", Icon: Users, summary: "Clientes, captura, teste A/B e SEO" },
+  { id: "leads", title: "Leads", Icon: Users, summary: "Clientes, captura, teste A/B e SEO" },
   { id: "settings", title: "Configurações", Icon: ShieldCheck, summary: "Slug, domínio, histórico e backups" },
 ];
 
@@ -87,7 +87,7 @@ function PublishSuccessDialog({ publicUrl, onClose }: { publicUrl: string; onClo
   const shareLink = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Minha Secret Ly", url: publicUrl });
+        await navigator.share({ title: "Minha página LinkMach", url: publicUrl });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -100,7 +100,7 @@ function PublishSuccessDialog({ publicUrl, onClose }: { publicUrl: string; onClo
       <button type="button" className="dialog-close" aria-label="Fechar confirmação" onClick={onClose}>×</button>
       <div className="dialog-icon"><Check size={22} /></div>
       <p className="eyebrow">PUBLICAÇÃO CONCLUÍDA</p>
-      <h2 id="publish-success-title">Sua Secret Ly foi publicada com sucesso!</h2>
+      <h2 id="publish-success-title">Sua página LinkMach foi publicada com sucesso!</h2>
       <p>Compartilhe este endereço no Instagram, WhatsApp ou onde quiser. Ele continuará igual nas próximas atualizações.</p>
       {isRelativePath && <p role="note" className="form-error">Domínio público (PUBLIC_SITE_ORIGIN) não configurado: isto é só o caminho da página, não uma URL completa. Configure o domínio HTTPS real (veja o README) antes de compartilhar.</p>}
       <div className="publish-link-box"><code>{publicUrl}</code><button type="button" aria-label="Copiar link público" title="Copiar link" onClick={() => void copyLink()}><Copy size={16} /></button></div>
@@ -405,7 +405,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       toast.error("O navegador bloqueou a prévia. Permita pop-ups para esta página e tente novamente.");
       return;
     }
-    previewWindow.document.title = "Secret Ly · salvando prévia";
+    previewWindow.document.title = "LinkMach · salvando prévia";
     void persist(configRef.current, false).then(() => {
       previewWindow.location.href = `/preview?pageId=${encodeURIComponent(page.id)}&version=${previewVersion}`;
     }).catch(() => {
@@ -421,7 +421,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   return <div className="studio-layout editor-studio-layout">
     {publishedUrl && <PublishSuccessDialog publicUrl={publishedUrl} onClose={() => setPublishedUrl(null)} />}
     <aside className="studio-sidebar editor-sidebar">
-      <a className="studio-brand-link" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><div className="brand-mark">✦</div><div><strong>secret ly</strong><small>LINK SPACE</small></div></a>
+      <a className="studio-brand-link" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><div className="brand-mark brand-mark--li">Li</div><div><strong>LinkMach</strong><small>MACHBOX · MACH 1</small></div></a>
       <button type="button" className="back-to-list" onClick={() => void returnToDashboard()}><ArrowLeft size={15} />Minhas presells</button>
       <div className="edited-page-card"><span className="page-orb">✦</span><span><small>EDITANDO</small><strong>{page.name}</strong><small className="edited-slug">/p/{page.slug}</small></span></div>
       <nav className="studio-nav editor-nav" aria-label="Seções do editor">{editorSections.map(item => <button type="button" key={item.id} className={section === item.id ? "active" : ""} aria-current={section === item.id ? "page" : undefined} title={item.summary} onClick={() => setSection(item.id)}><item.Icon size={16} /><span>{item.title}</span>{section === item.id && <i />}</button>)}</nav>
@@ -444,7 +444,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
 
       <div className={`editor-workspace ${showPreview ? "with-preview" : "preview-hidden"}`}>
         <section className="editor-pane" aria-label={`Editor: ${sectionTitle}`}>
-          <div className="editor-page-heading"><div><p className="eyebrow">SECRET LY <span>•</span> {activeItems} ELEMENTOS ATIVOS</p><h1>{sectionTitle}</h1><p>{editorSections.find(item => item.id === section)?.summary}. As alterações aparecem na prévia e são salvas automaticamente.</p></div><button type="button" className="preview-collapse" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)}>{showPreview ? "Ocultar prévia" : "Mostrar prévia"}</button></div>
+          <div className="editor-page-heading"><div><p className="eyebrow">LINKMACH <span>•</span> {activeItems} ELEMENTOS ATIVOS</p><h1>{sectionTitle}</h1><p>{editorSections.find(item => item.id === section)?.summary}. As alterações aparecem na prévia e são salvas automaticamente.</p></div><button type="button" className="preview-collapse" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)}>{showPreview ? "Ocultar prévia" : "Mostrar prévia"}</button></div>
 
           <div className="editor-section-content">
             {section === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} onOpenSettings={() => setSection("settings")} />}

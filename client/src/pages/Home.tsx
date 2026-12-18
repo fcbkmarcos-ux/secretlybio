@@ -14,7 +14,7 @@ import { AnalyticsOverview } from "@/components/presell/AnalyticsPanel";
 type PageStatus = "draft" | "published";
 
 function Brand() {
-  return <div className="studio-brand"><div className="brand-mark">S<span>L</span></div><div><strong>Secret <em>Ly</em></strong><small>YOUR SPACE</small></div></div>;
+  return <div className="studio-brand"><div className="brand-mark brand-mark--li">Li</div><div><strong>Link<em>Mach</em></strong><small>MACHBOX · MACH 1</small></div></div>;
 }
 
 export function LoginScreen() {
@@ -49,8 +49,8 @@ export function LoginScreen() {
   return <main className="login-shell">
     <section className="login-card" aria-labelledby="login-heading">
       <Brand />
-      <span className="login-kicker"><ShieldCheck size={14} /> SECRET LY</span>
-      <h1 id="login-heading">Your links. Your space. Your identity.</h1>
+      <span className="login-kicker"><ShieldCheck size={14} /> LINKMACH · MACHBOX</span>
+      <h1 id="login-heading">Seus links. Sua página. Sua caixa.</h1>
       <p>Entre com seu email e senha para criar sua página de links, salvar rascunhos e publicar seu espaço quando estiver pronto.</p>
       <form onSubmit={submit} className="login-form">
         <label className="field"><span>Email</span><input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="voce@exemplo.com" /></label>
@@ -190,7 +190,7 @@ export default function Home() {
       </header>
 
       <div className="dashboard-content">
-        <div className="dashboard-title-row"><div><p className="eyebrow">SEU STUDIO DE CRIAÇÃO</p><h1>Minhas presells</h1><p className="dashboard-subtitle">Crie, organize e publique páginas independentes da sua conta.</p></div><div className="dashboard-user-mark"><span>{initials(auth.user?.name)}</span><strong>{auth.user?.name || "Sua conta"}</strong></div></div>
+        <div className="dashboard-title-row"><div><p className="eyebrow">LINKMACH · MACHBOX</p><h1>Minhas presells</h1><p className="dashboard-subtitle">Crie, organize e publique páginas independentes da sua conta.</p></div><div className="dashboard-user-mark"><span>{initials(auth.user?.name)}</span><strong>{auth.user?.name || "Sua conta"}</strong></div></div>
 
         <section className="metric-grid" aria-label="Resumo das presells">
           <article className="metric-card"><span>TOTAL DE PÁGINAS</span><strong>{pagesQuery.isLoading || pagesQuery.error ? "—" : pages.length}</strong><small>Presells independentes</small></article>

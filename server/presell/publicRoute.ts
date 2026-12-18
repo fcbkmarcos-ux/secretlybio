@@ -65,7 +65,7 @@ export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPu
   const pageSeo = config.seo ?? { title: "", description: "", imageUrl: "" };
   const title = pageSeo.title.trim()
     ? pageSeo.title.trim().slice(0, 160)
-    : publicName ? `${publicName} | Secret Ly · links e identidade` : "Página de links | Secret Ly · links e identidade";
+    : publicName ? `${publicName} | LinkMach · links e identidade` : "Página de links | LinkMach · links e identidade";
   const customDescription = [
     subtitleIsVisible ? profile.subtitle.trim() : "",
     descriptionIsVisible ? profile.description.trim() : "",
@@ -89,7 +89,7 @@ export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPu
     keywords: [...keywordSet].slice(0, 8).join(", "),
     imageAlt: avatarIsVisible && profile.avatar.url && nameIsVisible && profile.name.trim()
       ? `Foto de ${profile.name.trim()}`
-      : visibleHighlight ? "Imagem de projeto em destaque" : "Secret Ly",
+      : visibleHighlight ? "Imagem de projeto em destaque" : "LinkMach",
     imageUrl,
     robots: "index,follow",
     canonicalPath: `/p/${page.slug}`,
@@ -102,7 +102,7 @@ function previewDemoPage() {
   config.profile.name = "Marcos Freitas";
   config.profile.handle = "@marcosfreitas";
   config.profile.subtitle = "Design, estratégia e projetos com intenção";
-  config.profile.description = "Uma demonstração temporária de uma página pública Secret Ly, executada sem banco de dados.";
+  config.profile.description = "Uma demonstração temporária de uma página pública LinkMach, executada sem banco de dados.";
   config.profile.status = "Disponível para novos projetos";
   config.profile.badge = "✦";
   config.socials = [
@@ -136,16 +136,16 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
     try {
       const preview = await resolvePreviewToken(String(req.params.token || ""));
       if (!preview) {
-        const errorHtml = renderPublicErrorDocument("Prévia não encontrada | Secret Ly", "Este link de prévia expirou, foi revogado ou não existe.", stylesheetHref, 404);
+        const errorHtml = renderPublicErrorDocument("Prévia não encontrada | LinkMach", "Este link de prévia expirou, foi revogado ou não existe.", stylesheetHref, 404);
         res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
         return;
       }
       const body = renderToStaticMarkup(createElement(PresellPageView, { config: preview.draftConfig, standalone: true, slug: preview.slug }));
       const html = renderSeoHead(makeDocument(stylesheetHref, body, undefined, undefined, true), `/preview/${preview.slug}`, {
-        title: `Prévia: ${preview.name} | Secret Ly`,
-        description: "Prévia compartilhada de um rascunho Secret Ly.",
-        keywords: "Secret Ly, prévia",
-        imageAlt: "Secret Ly",
+        title: `Prévia: ${preview.name} | LinkMach`,
+        description: "Prévia compartilhada de um rascunho LinkMach.",
+        keywords: "LinkMach, prévia",
+        imageAlt: "LinkMach",
         imageUrl: SOCIAL_IMAGE_PATH,
         robots: "noindex,nofollow",
         status: 200,
@@ -153,7 +153,7 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       res.status(200).set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).type("html").send(html);
     } catch (error) {
       console.error("[Public preview] Rendering failed:", error instanceof Error ? error.message : error);
-      const errorHtml = renderPublicErrorDocument("Prévia indisponível | Secret Ly", "Não foi possível carregar esta prévia agora. Tente novamente em instantes.", stylesheetHref, 503);
+      const errorHtml = renderPublicErrorDocument("Prévia indisponível | LinkMach", "Não foi possível carregar esta prévia agora. Tente novamente em instantes.", stylesheetHref, 503);
       res.status(503).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
     }
   });
@@ -184,7 +184,7 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
     const slug = String(req.params.slug || "").toLowerCase();
     const stylesheetHref = getStylesheetHref();
     if (!isValidSlug(slug)) {
-      const errorHtml = renderPublicErrorDocument("Página não encontrada | Secret Ly", "Esta página não existe ou não está publicada. Confira o endereço ou volte à Secret Ly.", stylesheetHref, 404);
+      const errorHtml = renderPublicErrorDocument("Página não encontrada | LinkMach", "Esta página não existe ou não está publicada. Confira o endereço ou volte ao LinkMach.", stylesheetHref, 404);
       res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
       return;
     }
@@ -194,7 +194,7 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
         ? previewDemoPage()
         : await getPublishedPageBySlug(slug);
       if (!page) {
-        const errorHtml = renderPublicErrorDocument("Página não encontrada | Secret Ly", "Esta página não existe ou não está publicada. Confira o endereço ou volte à Secret Ly.", stylesheetHref, 404);
+        const errorHtml = renderPublicErrorDocument("Página não encontrada | LinkMach", "Esta página não existe ou não está publicada. Confira o endereço ou volte ao LinkMach.", stylesheetHref, 404);
         res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
         return;
       }
@@ -224,7 +224,7 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
         message: error.message,
         stack: error.stack,
       } : error);
-      const errorHtml = renderPublicErrorDocument("Página temporariamente indisponível | Secret Ly", "Não foi possível carregar esta página agora. Tente novamente em instantes.", stylesheetHref, 503);
+      const errorHtml = renderPublicErrorDocument("Página temporariamente indisponível | LinkMach", "Não foi possível carregar esta página agora. Tente novamente em instantes.", stylesheetHref, 503);
       res.status(503).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
     }
   });

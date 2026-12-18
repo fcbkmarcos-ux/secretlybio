@@ -267,10 +267,28 @@ function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSou
   const openItem = openId ? items.find(item => item.id === openId) : undefined;
   if (!items.length) return null;
   const aspect = config.layout.highlightAspect.replace(":", " / ");
+  // Card principal (toque Stan): o 1º destaque vira o card grande do topo,
+  // com selo DESTAQUE e "Ver agora". Sem campo novo e sem duplicar: ele sai
+  // da grade e os demais destaques seguem em cards (toque Beacons).
+  const [hero, ...rest] = items;
+  const heroContents = <>
+    <span className="pv-hero-media">
+      {hero.imageUrl && <img src={hero.imageUrl} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%` }} />}
+      <span className="pv-hero-badge">DESTAQUE</span>
+      <span className="pv-hero-play" aria-hidden="true">▶</span>
+    </span>
+    <span className="pv-hero-copy">
+      {hero.title && <strong>{hero.title}</strong>}
+      {(hero.description || hero.category) && <span>{hero.description || hero.category}</span>}
+      <span className="pv-hero-cta">Ver agora →</span>
+    </span>
+  </>;
   return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
+    <button type="button" className="pv-hero" key={hero.id} onClick={() => setOpenId(hero.id)} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={[hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal"}>{heroContents}</button>
+    {rest.length > 0 && <>
     {config.textStyles.sectionTitle.visible && <h2 className="section-heading" style={textStyle(config.textStyles.sectionTitle)}><span>{config.sectionTitles.highlights || "EM DESTAQUE"}</span><i /></h2>}
     <div className={`highlight-grid pv-highlight-grid pv-highlight-cols-${config.layout.highlightColumns}`} style={{ gridTemplateColumns: `repeat(${config.layout.highlightColumns}, minmax(0, 1fr))`, gap: `${config.layout.spacingHorizontal}px` }}>
-      {items.map(item => {
+      {rest.map(item => {
         const style: CSSProperties = {
           aspectRatio: item.shape === "square" ? "1 / 1" : item.aspectRatio === "auto" ? aspect : item.aspectRatio === "custom" ? String(item.customAspectRatio) : item.aspectRatio.replace(":", " / "),
           width: "100%", maxWidth: `${item.width}px`, minHeight: item.shape === "square" ? undefined : `${item.height}px`,
@@ -292,7 +310,7 @@ function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSou
         </>;
         return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => setOpenId(item.id)} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
       })}
-    </div>
+    </div></>}
     {openItem && <HighlightLightbox item={openItem} utmSource={utmSource} onClose={() => setOpenId(null)} />}
   </section>;
 }
@@ -394,8 +412,25 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
   }
 }
 
+/** WhatsApp configurado na presell (rede social ou botão wa.me), se houver. */
+function whatsappTarget(config: PresellConfig): { href: string; id: string; event: string } | null {
+  const social = config.socials.find(item => item.enabled && item.network === "whatsapp" && safeHref(item.url));
+  if (social) return { href: social.url, id: social.id, event: "social_click" };
+  const button = config.buttons.find(item => item.enabled && item.visible && /wa\.me|api\.whatsapp\.com|whatsapp\.com\/send/i.test(item.url) && safeHref(item.url));
+  if (button) return { href: button.url, id: button.id, event: "button_click" };
+  return null;
+}
+
+function MachBoxSeal() {
+  return <footer className="pv-machbox-seal" aria-label="Feito com MachBox">
+    <svg width="14" height="14" viewBox="0 0 100 100" aria-hidden="true"><defs><mask id="lm-cut"><rect width="100" height="100" fill="#fff" /><polygon points="41,102 55,-2 61,-2 47,102" fill="#000" /><polygon points="63,102 77,-2 83,-2 69,102" fill="#000" /></mask></defs><polygon mask="url(#lm-cut)" fill="currentColor" points="12,88 12,12 30,12 50,42 70,12 88,12 88,88 69,88 69,40 50,66 31,40 31,88" /></svg>
+    <span>feito com <strong>LinkMach</strong> · MachBox</span>
+  </footer>;
+}
+
 export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
   const orderedSections = config.layout.sectionOrder.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError }));
+  const whatsapp = whatsappTarget(config);
   const style: CSSProperties = {
     ...pageBackground(config),
     maxWidth: standalone ? `${displayWidth ?? config.layout.maxWidth}px` : undefined,
@@ -405,13 +440,18 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
     gap: `${config.layout.spacingVertical}px`,
   };
   return <div className={standalone ? "public-page-host" : undefined}>
-    <main className={`public-page pv-card-${config.appearance.cardStyle} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
+    <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
       <div className="pv-ambient pv-ambient-one" aria-hidden="true" />
       <div className="pv-ambient pv-ambient-two" aria-hidden="true" />
       <div className="pv-content" style={{ width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center", gap: `${config.layout.spacingVertical}px` }}>
         {orderedSections}
         {standalone && (slug || preview) && <LeadForm config={config} slug={slug} leadSubmitted={leadSubmitted} leadError={leadError} preview={preview} />}
+        {standalone && <MachBoxSeal />}
       </div>
+      {standalone && whatsapp && <a className="pv-whatsapp-fixed" href={taggedHref(whatsapp.href, utmSource)} target="_blank" rel="noopener noreferrer" data-analytics-event={whatsapp.event} data-analytics-id={whatsapp.id} aria-label="Chamar no WhatsApp">
+        <SiWhatsapp size={20} aria-hidden="true" />
+        <span><strong>Chamar no WhatsApp</strong><small>resposta rápida · toca aqui</small></span>
+      </a>}
     </main>
   </div>;
 }
