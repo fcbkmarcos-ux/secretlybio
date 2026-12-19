@@ -64,7 +64,7 @@ export function SocialsEditor({ config, setConfig }: { config: PresellConfig; se
       const Icon = socialIconMap[social.network];
       const linkError = validatePublicLink(social.url);
       return <article key={social.id} className={`collection-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
-        <header className="collection-card-heading"><DragHandle index={index} /><div className="social-logo-chip" style={{ color: social.color }}><Icon size={20} /></div><strong>{social.label || networkLabel(social.network)}</strong><span className="collection-count">{index + 1}</span>
+        <header className="collection-card-heading"><DragHandle index={index} /><div className="social-logo-chip"><Icon size={20} /></div><strong>{social.label || networkLabel(social.network)}</strong><span className="collection-count">{index + 1}</span>
           <ReorderButtons canMoveUp={index > 0} canMoveDown={index < config.socials.length - 1} onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)} />
           <button type="button" className="delete-btn" aria-label="Excluir rede social" onClick={() => remove(social)}><Trash2 size={15} /></button>
         </header>

@@ -86,25 +86,26 @@ function LineChart({ daily }: { daily: Array<{ date: string; views: number; clic
   return <div>
     <svg className="analytics-line-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de views e cliques por dia. Máximo de ${max} por dia.`}>
       {[0, 0.5, 1].map(fraction => <g key={fraction}>
-        <line x1={padX} x2={width - 12} y1={yAt(max * fraction)} y2={yAt(max * fraction)} stroke="#25222b" strokeWidth="1" />
-        <text x={padX - 6} y={yAt(max * fraction) + 4} textAnchor="end" fontSize="10" fill="#827c8c">{Math.round(max * fraction)}</text>
+        <line x1={padX} x2={width - 12} y1={yAt(max * fraction)} y2={yAt(max * fraction)} stroke="#262626" strokeWidth="1" />
+        <text x={padX - 6} y={yAt(max * fraction) + 4} textAnchor="end" fontSize="10" fill="#a1a1aa">{Math.round(max * fraction)}</text>
       </g>)}
-      <polyline points={points("views")} fill="none" stroke="#60a5fa" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      <polyline points={points("clicks")} fill="none" stroke="#c084fc" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={points("views")} fill="none" stroke="#00c389" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={points("clicks")} fill="none" stroke="#d4d4d8" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {daily.map((day, index) => <g key={day.date}>
-        <circle cx={xAt(index)} cy={yAt(day.views)} r="3.5" fill="#60a5fa" />
-        <circle cx={xAt(index)} cy={yAt(day.clicks)} r="3.5" fill="#c084fc" />
-        {index % labelEvery === 0 && <text x={xAt(index)} y={height - 8} textAnchor="middle" fontSize="10" fill="#827c8c">{formatDay(day.date)}</text>}
+        <circle cx={xAt(index)} cy={yAt(day.views)} r="3.5" fill="#00c389" />
+        <circle cx={xAt(index)} cy={yAt(day.clicks)} r="3.5" fill="#d4d4d8" />
+        {index % labelEvery === 0 && <text x={xAt(index)} y={height - 8} textAnchor="middle" fontSize="10" fill="#a1a1aa">{formatDay(day.date)}</text>}
       </g>)}
     </svg>
     <div className="analytics-legend">
-      <span><i style={{ background: "#60a5fa" }} />Views</span>
-      <span><i style={{ background: "#c084fc" }} />Cliques</span>
+      <span><i style={{ background: "#00c389" }} />Views</span>
+      <span><i style={{ background: "#d4d4d8" }} />Cliques</span>
     </div>
   </div>;
 }
 
-const TRAFFIC_COLORS: Record<string, string> = { social: "#6366F1", direct: "#a855f7", search: "#22c55e", other: "#f59e0b" };
+// Paleta sólida LinkMach: esmeralda + escala de grafite (sem cor por categoria).
+const TRAFFIC_COLORS: Record<string, string> = { social: "#00c389", direct: "#d4d4d8", search: "#737373", other: "#404040" };
 const TRAFFIC_LABELS: Record<string, string> = { social: "Redes sociais", direct: "Direto", search: "Busca", other: "Outros" };
 const DEVICE_LABELS: Record<string, string> = { mobile: "Mobile", desktop: "Desktop", tablet: "Tablet", bot: "Robôs", unknown: "Desconhecido" };
 
@@ -116,19 +117,19 @@ function DonutChart({ items }: { items: Array<{ key: string; events: number; per
   let offset = 0;
   return <div className="analytics-donut-wrap">
     <svg className="analytics-donut" viewBox="0 0 160 160" role="img" aria-label={`Origens de tráfego. Total de ${total} eventos.`}>
-      <circle cx="80" cy="80" r={radius} fill="none" stroke="#25222b" strokeWidth="22" />
+      <circle cx="80" cy="80" r={radius} fill="none" stroke="#262626" strokeWidth="22" />
       {items.filter(item => item.events > 0).map(item => {
         const length = item.percent * circumference;
-        const el = <circle key={item.key} cx="80" cy="80" r={radius} fill="none" stroke={TRAFFIC_COLORS[item.key] ?? "#827c8c"} strokeWidth="22" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset} transform="rotate(-90 80 80)" />;
+        const el = <circle key={item.key} cx="80" cy="80" r={radius} fill="none" stroke={TRAFFIC_COLORS[item.key] ?? "#a1a1aa"} strokeWidth="22" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset} transform="rotate(-90 80 80)" />;
         offset += length;
         return el;
       })}
-      <text x="80" y="76" textAnchor="middle" fontSize="20" fontWeight="700" fill="#f0edf5">{total}</text>
-      <text x="80" y="94" textAnchor="middle" fontSize="10" fill="#827c8c">eventos</text>
+      <text x="80" y="76" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fafafa">{total}</text>
+      <text x="80" y="94" textAnchor="middle" fontSize="10" fill="#a1a1aa">eventos</text>
     </svg>
     <ul className="analytics-donut-legend">
       {items.map(item => <li key={item.key}>
-        <span><i style={{ background: TRAFFIC_COLORS[item.key] ?? "#827c8c" }} />{TRAFFIC_LABELS[item.key] ?? item.key}</span>
+        <span><i style={{ background: TRAFFIC_COLORS[item.key] ?? "#a1a1aa" }} />{TRAFFIC_LABELS[item.key] ?? item.key}</span>
         <strong>{item.events} · {percent(item.percent)}</strong>
       </li>)}
     </ul>
