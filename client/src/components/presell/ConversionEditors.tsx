@@ -12,7 +12,7 @@ export function LeadCaptureEditor({ config, setConfig }: { config: PresellConfig
   const capture = config.leadCapture;
   const update = <K extends keyof typeof capture>(key: K, value: (typeof capture)[K]) =>
     setConfig(prev => ({ ...prev, leadCapture: { ...prev.leadCapture, [key]: value } }));
-  return <Group title="Captura de lead" description="Formulário de nome + WhatsApp na página pública. Sem login para o visitante, sem etapas extras: ele digita e envia direto. Os contatos aparecem na seção Leads.">
+  return <Group title="Captura de lead" description="Nome + WhatsApp na página pública. Os contatos aparecem em Leads.">
     <Toggle label="Ativar captura de lead" checked={capture.enabled} onChange={enabled => update("enabled", enabled)} help="Desligado, a página pública não mostra o formulário." />
     <div className="editor-fields-grid">
       <Field label="Título do formulário" value={capture.title} maxLength={240} onChange={value => update("title", value)} />
@@ -28,7 +28,7 @@ export function AbTestEditor({ config, setConfig }: { config: PresellConfig; set
   const update = <K extends keyof typeof ab>(key: K, value: (typeof ab)[K]) =>
     setConfig(prev => ({ ...prev, abTest: { ...prev.abTest, [key]: value } }));
   const mainButton = config.buttons.find(item => item.enabled && item.visible);
-  return <Group title="Teste A/B do botão principal" description="Duas versões do botão principal, distribuídas 50/50 entre os visitantes — sem login para eles. O painel mostra qual variante converte mais.">
+  return <Group title="Teste A/B do botão principal" description="Duas versões do botão principal, 50/50. O painel mostra qual converte mais.">
     <Toggle label="Ativar teste A/B" checked={ab.enabled} onChange={enabled => update("enabled", enabled)} help="Desligado, todos os visitantes veem a variante A (o botão como está)." />
     <p className="field-help">Variante A (atual): {mainButton ? `“${mainButton.title}”` : "nenhum botão ativo — ative um botão para testar."}</p>
     <div className="editor-fields-grid">
@@ -43,7 +43,7 @@ export function SeoEditor({ config, setConfig }: { config: PresellConfig; setCon
   const seo = config.seo;
   const update = <K extends keyof typeof seo>(key: K, value: (typeof seo)[K]) =>
     setConfig(prev => ({ ...prev, seo: { ...prev.seo, [key]: value } }));
-  return <Group title="SEO desta página" description="Título, descrição e imagem de compartilhamento desta presell. Vazios, usam o SEO gerado a partir do perfil. Vale só para a versão publicada.">
+  return <Group title="SEO desta página" description="Título e imagem ao compartilhar o link. Vazio, usa o perfil.">
     <div className="editor-fields-grid">
       <Field label="Título da página" value={seo.title} maxLength={160} placeholder="Ex.: Maria Silva | Links e projetos" onChange={value => update("title", value)} help="Aparece na aba do navegador e no compartilhamento." />
       <Field label="Descrição" value={seo.description} maxLength={300} multiline placeholder="Ex.: Conheça meus projetos e fale comigo no WhatsApp." onChange={value => update("description", value)} help="Texto do cartão de compartilhamento (WhatsApp, Instagram, Google)." />

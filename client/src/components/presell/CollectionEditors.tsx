@@ -59,7 +59,7 @@ export function SocialsEditor({ config, setConfig }: { config: PresellConfig; se
     if (!await confirm(`Excluir o link “${social.label || networkLabel(social.network)}” desta presell?`, { danger: true })) return;
     setConfig(current => ({ ...current, socials: current.socials.filter(item => item.id !== social.id) }));
   };
-  return <Group title="Redes sociais" description={`${config.socials.length}/30 · ícones de marca oficiais e links independentes`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Adicionar rede</button>}>
+  return <Group title="Redes sociais" description={`${config.socials.length}/30 redes`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Adicionar rede</button>}>
     {config.socials.length === 0 ? <div className="empty-state-inline">Adicione suas redes; destinos nunca são preenchidos automaticamente.</div> : <div className="collection-stack">{config.socials.map((social, index) => {
       const Icon = socialIconMap[social.network];
       const linkError = validatePublicLink(social.url);
@@ -143,7 +143,7 @@ export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; se
     if (!await confirm(`Excluir o botão “${item.internalName || item.title || "sem nome"}” desta presell?`, { danger: true })) return;
     setConfig(current => ({ ...current, buttons: current.buttons.filter(button => button.id !== item.id) }));
   };
-  return <Group title="Botões de ação" description={`${config.buttons.length}/50 · cada botão tem destino e estilo próprios`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo botão</button>}>
+  return <Group title="Botões de ação" description={`${config.buttons.length}/50 botões`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo botão</button>}>
     {config.buttons.length === 0 ? <div className="empty-state-inline">Não há botão nesta presell. Adicione apenas destinos que você configurou.</div> : <div className="collection-stack">{config.buttons.map((item, index) => {
       const linkError = validatePublicLink(item.url);
       const Icon = item.icon === "none" ? null : buttonIcons[item.icon];
@@ -231,7 +231,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId
     setConfig(current => ({ ...current, highlights: current.highlights.filter(highlight => highlight.id !== item.id) }));
     if (selectedId === item.id) setSelectedId(current => current === item.id ? config.highlights.find(highlight => highlight.id !== item.id)?.id ?? null : current);
   };
-  return <Group title="Destaques" description={`${config.highlights.length}/40 · cada cartão tem sua imagem, conteúdo e destino`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo destaque</button>}>
+  return <Group title="Destaques" description={`${config.highlights.length}/40 destaques`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo destaque</button>}>
     {config.highlights.length === 0 ? <div className="empty-state-inline">Adicione os trabalhos que queira mostrar; um cartão sem destino não será um link clicável.</div> : <>
       <div className="highlights-minimap" aria-label="Mapa visual dos destaques">
         <div className="highlights-minimap-heading"><strong>Mapa dos destaques</strong><span>{config.highlights.length}/40</span></div>

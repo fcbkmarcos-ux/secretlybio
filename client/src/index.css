@@ -231,3 +231,107 @@ body{background:#0a0a0a;color:#fafafa}
 .pv-lead-form input:focus{border-color:var(--lm-strong)}
 .pv-lead-form button{background:var(--lm-strong);color:var(--lm-ink)}
 .pv-lead-notice{color:#d4d4d8}
+
+/* ===== LinkMach premium e fácil de manejar (2026-12-18) =====
+   Reforço do dex: "bem profissional, premium e fácil de manejar".
+   Acabamento contido tipo Linear/Apple/Figma: respiro generoso, hierarquia
+   clara, alvos de clique confortáveis, uma ação principal óbvia por tela.
+   Só apresentação/organização visual — nenhuma função nova ou removida. */
+.studio-layout,.login-shell{letter-spacing:-.01em}
+.studio-sidebar{width:252px;padding:28px 16px 18px}
+.studio-main{width:calc(100% - 252px);margin-left:252px}
+.studio-brand strong,.studio-brand-link strong{font-size:18px}
+.studio-account strong{font-size:13px}.studio-account small{font-size:11px}
+.studio-nav{gap:2px;padding-top:20px}
+.studio-nav a,.studio-nav button{min-height:44px;padding:0 12px;border-radius:10px;font-size:13px;gap:12px;transition:background .15s,color .15s}
+.studio-sidebar-bottom>button{min-height:42px;border-radius:10px;font-size:12.5px;padding:0 12px}
+.studio-topbar{height:68px;padding:0 32px}
+.crumb,.editor-breadcrumb{font-size:12.5px}
+.studio-primary,.studio-secondary,.toolbar-save,.toolbar-publish,.toolbar-unpublish,.toolbar-secondary{min-height:40px;padding:0 16px;border-radius:10px;font-size:13px;transition:background .15s,transform .1s,box-shadow .15s}
+.studio-primary,.toolbar-publish{box-shadow:0 6px 20px #00c38926}
+.studio-primary:hover,.toolbar-publish:hover{transform:translateY(-1px)}
+.studio-primary:active,.studio-secondary:active,.toolbar-save:active,.toolbar-publish:active{transform:translateY(0) scale(.99)}
+.toolbar-icon{width:38px;height:38px;border-radius:10px}
+.dashboard-content{max-width:1240px;padding:44px 40px 56px}
+.dashboard-title-row{margin-bottom:32px}
+.dashboard-title-row h1{font-size:32px;letter-spacing:-1px}
+.dashboard-subtitle{font-size:13.5px;margin-top:9px;color:#a1a1aa}
+.metric-grid{gap:14px;margin-bottom:36px}
+.metric-card{padding:20px;border-radius:14px;box-shadow:0 1px 2px #0006}
+.metric-card>span{font-size:10px;letter-spacing:1px;color:#a1a1aa}
+.metric-card>strong{font-size:26px;margin-top:14px;letter-spacing:-.5px}
+.metric-card>strong.metric-date{font-size:17px}
+.metric-card>small{font-size:11.5px;margin-top:7px;color:#8b8b93}
+.pages-section{padding:26px;border-radius:16px;box-shadow:0 1px 2px #0006}
+.pages-section-heading h2{font-size:16.5px}
+.pages-section-heading p{font-size:12.5px;margin-top:6px;color:#a1a1aa}
+.pages-toolbar{margin:22px 0 6px;padding-bottom:14px;font-size:12px}
+.page-search{height:42px;border-radius:10px;padding:0 13px;background:#111111}
+.page-search input{font-size:13px}
+.managed-page-row{gap:16px;padding:18px 4px;border-radius:12px;transition:background .15s}
+.managed-page-row:hover{background:#1b1b1b}
+.managed-page-mark{width:44px;height:44px;border-radius:12px}
+.managed-page-name h3{font-size:14.5px}
+.managed-page-main>p{font-size:12px;margin-top:6px;color:#a1a1aa}
+.managed-page-main>small{font-size:11px;margin-top:5px}
+.status-pill{padding:4px 9px;font-size:10px}
+.row-action-primary{min-height:38px;padding:0 15px;border-radius:10px;font-size:12.5px}
+.row-icon-action{width:38px;height:38px;border-radius:10px}
+.dashboard-footnote{font-size:12px;padding:18px 4px}
+.create-dialog{padding:32px;border-radius:18px}
+.create-dialog h2{font-size:21px}
+.create-dialog>p:not(.eyebrow){font-size:13px;line-height:1.65}
+.dialog-actions{gap:10px;margin-top:26px}
+.login-card{padding:42px;border-radius:20px}
+.login-card h1{font-size:30px;letter-spacing:-.8px}
+.login-card>p{font-size:14px;line-height:1.7}
+.login-primary{min-height:48px;border-radius:12px;font-size:14.5px;box-shadow:0 8px 24px #00c3892e}
+.login-card>small{font-size:11.5px;margin-top:20px}
+/* Editor: uma gaveta por vez, grupos respirando, campos confortáveis */
+.editor-workspace{gap:26px;padding:32px 32px 48px}
+.editor-page-heading{margin:2px 0 24px}
+.editor-page-heading h1{font-size:27px;letter-spacing:-.8px}
+.editor-page-heading>div>p:last-child{font-size:13px;line-height:1.65;color:#a1a1aa;margin-top:9px}
+.editor-section-content{gap:18px}
+.editor-group{padding:24px;border-radius:16px;background:#171717;border:1px solid #262626;box-shadow:0 1px 2px #0006}
+.editor-group-heading{margin-bottom:18px}
+.editor-group-heading h3{font-size:15px;letter-spacing:-.2px}
+.editor-group-heading p{font-size:12.5px;line-height:1.6;color:#a1a1aa;margin-top:6px;max-width:560px}
+.editor-fields-grid{gap:4px 16px}
+.field{margin-top:16px}
+.field>span,.color-field>span,.range-field>span,.toggle-field strong,.text-align-choice>span{font-size:12px;font-weight:600;color:#d4d4d8;margin-bottom:8px}
+.field input,.field textarea,.field select,.slug-input input{min-height:44px;padding:11px 13px;border-radius:10px;font-size:13.5px;background:#111111;border-color:#2e2e2e;transition:border-color .15s,box-shadow .15s}
+.field textarea{min-height:96px;line-height:1.6}
+.field input:focus,.field textarea:focus,.field select:focus,.slug-input input:focus{border-color:var(--lm);box-shadow:0 0 0 3px #00c38926}
+.field-help{font-size:11.5px;line-height:1.55;color:#8b8b93}
+.color-field input[type=color]{width:44px;height:38px;border-radius:9px}
+.color-field code{font-size:11px}
+.range-field{margin-top:18px}
+.range-field input{accent-color:var(--lm-strong);height:28px}
+.toggle-field{min-height:52px;padding:12px 14px;border-radius:12px;background:#111111;border-color:#2e2e2e;margin-top:12px}
+.toggle-field strong{font-size:12.5px}
+.toggle-field small{font-size:11.5px;line-height:1.55;color:#8b8b93}
+.toggle{width:44px;height:25px;padding:3px}
+.toggle i{width:19px;height:19px}
+.toggle.on i{transform:translateX(19px)}
+.small-add{min-height:38px;padding:0 14px;border-radius:10px;font-size:12.5px}
+.subtle-action,.danger-action{min-height:38px;padding:0 14px;border-radius:10px;font-size:12.5px}
+.collection-stack{gap:14px}
+.collection-card{padding:18px;border-radius:14px;background:#111111;border-color:#2a2a2a}
+.collection-card-heading{gap:10px;min-height:38px}
+.collection-card-heading>strong{font-size:13.5px}
+.reorder-buttons button{width:34px;height:34px;border-radius:9px}
+.delete-btn{width:36px;height:36px;border-radius:9px}
+.live-preview-pane{border-radius:16px;box-shadow:0 1px 2px #0006}
+.live-preview-heading h2{font-size:15px}
+.analytics-hero{gap:14px}
+.analytics-hero-card{padding:20px;border-radius:14px}
+.analytics-hero-card>span{font-size:12px}
+.analytics-hero-card>strong{font-size:28px}
+.analytics-hero-card>small{font-size:11.5px}
+.analytics-card{padding:20px 22px;border-radius:14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--lm-strong);outline-offset:2px}
+@media(max-width:1120px){.dashboard-content{padding:36px 26px 48px}.editor-workspace{padding:26px 20px 40px;gap:20px}.studio-topbar{padding:0 22px}}
+@media(max-width:920px){.studio-sidebar{width:100%;padding:14px 16px 10px}.studio-main{width:100%;margin-left:0}.studio-nav a,.studio-nav button{min-height:40px;font-size:12.5px;padding:0 12px}.dashboard-content{padding:30px 20px 44px}}
+@media(max-width:700px){.dashboard-content{padding:26px 16px 40px}.dashboard-title-row h1{font-size:26px}.editor-workspace{padding:20px 14px 36px}.editor-group{padding:20px}.pages-section{padding:20px}.login-card{padding:30px 24px}}
+@media(max-width:480px){.dashboard-content{padding:22px 12px 36px}.metric-card{padding:16px}.metric-card>strong{font-size:22px}.pages-section{padding:16px}.editor-group{padding:16px}.studio-top-actions .studio-primary{min-height:38px;padding:0 13px;font-size:12.5px}}

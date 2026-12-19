@@ -197,7 +197,7 @@ export function SettingsEditor({
   const changeLabel = (changeType: string) => ({ save: "Salvamento manual", publish: "Publicação", unpublish: "Despublicação", restore: "Restauração" }[changeType] || "Alteração");
 
   return <>
-    <Group title="Nome e endereço da presell" description="Cada presell tem um slug único. O endereço público só responde quando há uma publicação da aplicação configurada.">
+    <Group title="Nome e endereço da presell" description="O endereço público desta presell.">
       <div className="editor-fields-grid">
         <Field label="Nome interno" value={name} maxLength={160} onChange={setName} />
         <div className="field"><span>Slug do endereço</span><div className="slug-input"><span>/p/</span><input value={slug} maxLength={120} onChange={event => { setSlug(event.target.value); setSlugState("idle"); }} placeholder="minha-presell" /><button type="button" className="icon-button" aria-label="Gerar slug do nome" onClick={() => { setSlug(generatedSlug); setSlugState("idle"); }}><RefreshCw size={14} /></button></div><small className="field-help">Letras sem acento, números e hífens · 3–120 caracteres. Endereço atual: /p/{pageSlug}</small></div>
@@ -213,14 +213,14 @@ export function SettingsEditor({
       {!publicOrigin.data && <p role="note" className="field-help">Sem PUBLIC_SITE_ORIGIN configurado, o botão acima copia só o caminho /p/{pageSlug} — não uma URL completa. Configure o domínio HTTPS real (veja o README) para compartilhar uma URL pública válida.</p>}
     </Group>
 
-    <Group title="Domínio próprio" description="Um domínio seu (ex.: links.meudominio.com) pode servir esta presell publicada na raiz, sem /p/slug. Sem domínio, continua o endereço padrão. Aponte o DNS do domínio para o servidor do app — veja o README.">
+    <Group title="Domínio próprio" description="Use um domínio seu no lugar do endereço padrão.">
       <div className="editor-fields-grid">
         <Field label="Domínio próprio (opcional)" value={domain} maxLength={255} placeholder="links.meudominio.com" onChange={setDomain} help="Só o hostname, sem https:// e sem caminho. Vazio = sem domínio próprio." />
       </div>
       {customDomain && <p className="field-help">Domínio atual: <strong>{customDomain}</strong> — responda na raiz quando a presell estiver publicada.</p>}
     </Group>
 
-    <Group title="Prévia compartilhável" description="Link direto do rascunho para revisão — sem login para quem abre, sem etapas. Expira sozinho e pode ser revogado. Não expõe o painel nem a página pública.">
+    <Group title="Prévia compartilhável" description="Link do rascunho para revisão. Expira sozinho e pode ser revogado.">
       <div className="metadata-actions">
         <label className="field"><span>Validade do link</span><select value={previewHours} onChange={event => setPreviewHours(Number(event.target.value))}>
           <option value={24}>24 horas</option>
@@ -245,11 +245,11 @@ export function SettingsEditor({
       })}</div>}
     </Group>
 
-    <Group title="Histórico e restauração" description="Os salvamentos manuais, publicação, despublicação e restauração são versionados. Restaurar afeta só o rascunho.">
+    <Group title="Histórico e restauração" description="Versões anteriores do rascunho. Restaurar não mexe no publicado.">
       {historyQuery.isLoading ? <p className="muted-text">Carregando versões…</p> : historyQuery.error ? <p role="alert" className="form-error">{historyQuery.error.message}</p> : !historyQuery.data?.length ? <div className="empty-state-inline"><History size={17} />As versões aparecem depois de um salvamento manual ou publicação.</div> : <div className="history-list">{historyQuery.data.map(item => <div className="history-row" key={item.id}><div className="history-icon"><Clock3 size={16} /></div><div><strong>{changeLabel(item.changeType)}</strong><small>{new Date(item.createdAt).toLocaleString("pt-BR")}</small></div><button type="button" className="subtle-action" disabled={restore.isPending} onClick={async () => { if (await confirm(`Restaurar esta versão para o rascunho? A versão pública atual não será alterada.`)) restore.mutate({ pageId, historyId: item.id }); }}><RefreshCw size={13} />Restaurar rascunho</button></div>)}</div>}
     </Group>
 
-    <Group title="Exportar e restaurar cópias" description="JSON independente por presell; mídias referenciam o Storage estável, sem dados Base64.">
+    <Group title="Exportar e restaurar cópias" description="Baixe ou restaure uma cópia desta presell.">
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => void importFile(event.target.files?.[0])} />
       <div className="settings-actions">
         <button type="button" className="setting-action" disabled={exportPage.isFetching} onClick={() => void downloadBackup()}><FileDown size={17} /><span><strong>Exportar backup completo</strong><small>Rascunho, última publicação e histórico</small></span><Download size={15} /></button>

@@ -104,7 +104,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       </div>
       <p className="field-help">A opacidade e a transparência são aplicadas às superfícies de fundo, sem reduzir a leitura do texto.</p>
     </Group>
-    <Group title="Fonte global" description="Cada texto pode herdar esta família ou conservar sua própria fonte. Tamanho, peso, alinhamento, altura de linha e margens continuam independentes por texto.">
+    <Group title="Fonte global" description="Fonte padrão dos textos da página.">
       <div className="editor-fields-grid">
         <SelectField label="Família tipográfica" value={appearance.fontFamily} options={[{ value: "DM Sans", label: "DM Sans" }, { value: "Manrope", label: "Manrope" }, { value: "system-ui", label: "Sistema" }, { value: "serif", label: "Serifada" }]} onChange={fontFamily => update("fontFamily", fontFamily)} />
       </div>
@@ -164,7 +164,7 @@ export function LayoutEditor({ config, setConfig }: { config: PresellConfig; set
         <SelectField label="Proporção padrão dos destaques" value={layout.highlightAspect} options={[{ value: "1:1", label: "Quadrado · 1:1" }, { value: "4:5", label: "Retrato · 4:5" }, { value: "3:4", label: "Retrato · 3:4" }, { value: "9:16", label: "Stories · 9:16" }, { value: "2:3", label: "Vertical · 2:3" }, { value: "4:3", label: "Paisagem · 4:3" }, { value: "3:2", label: "3:2" }, { value: "16:9", label: "Panorâmico · 16:9" }]} onChange={highlightAspect => update("highlightAspect", highlightAspect)} />
       </div>
     </Group>
-    <Group title="Visibilidade das seções" description="Desative seções sem apagar o conteúdo; preserve o rascunho para depois. Este é o único lugar que controla a visibilidade — o controle duplicado da seção Perfil foi removido.">
+    <Group title="Visibilidade das seções" description="Mostre ou esconda seções sem apagar o conteúdo.">
       <div className="visibility-grid">{visibilityKeys.map(key => <Toggle key={key} label={sectionTitles[key]} checked={isSectionEffectivelyVisible(key)} onChange={checked => setSectionVisible(key, checked)} />)}</div>
     </Group>
     <Group title="Ordem e posição" description="Arraste o controle de pegada ou use as setas para mover seções. A ordem aparece também na prévia.">
