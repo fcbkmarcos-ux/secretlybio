@@ -3,9 +3,10 @@ import { toast } from "sonner";
 import type { PresellBlock, PresellConfig } from "@shared/presell";
 import { Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
 import { duplicateId, moveItem, type ConfigSetter } from "./editor-utils";
+import { createDefaultButton, createDefaultHighlight } from "./CollectionEditors";
 
 const types = [
-  ["previews", "Prévias"], ["text", "Texto"], ["presence", "Presença online"],
+  ["button", "Botão"], ["highlights", "Destaques"], ["previews", "Prévias"], ["text", "Texto"], ["presence", "Presença online"],
   ["countdown", "Contagem regressiva"], ["coupon", "Cupom"], ["testimonials", "Depoimentos"],
   ["faq", "Perguntas frequentes"], ["separator", "Separador"], ["spacer", "Espaço"],
 ] as const;
@@ -19,15 +20,18 @@ const newItem = () => ({ id: duplicateId(), name: "", text: "", imageUrl: "", de
 
 export function BlocksEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
   const blocks = config.blocks ?? [];
-  const add = (type: PresellBlock["type"]) => {
-    if (blocks.length >= 30) return toast.error("Limite de 30 blocos por página.");
-    setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), newBlock(type)] }));
+  const total = config.buttons.length + config.highlights.length + blocks.length;
+  const add = (type: string) => {
+    if (total >= 30) return toast.error("Limite de 30 blocos por página (botões + destaques + blocos).");
+    if (type === "button") return setConfig(c => ({ ...c, buttons: [...c.buttons, createDefaultButton(c.appearance)] }));
+    if (type === "highlights") return setConfig(c => ({ ...c, highlights: [...c.highlights, createDefaultHighlight(c)] }));
+    setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), newBlock(type as PresellBlock["type"])] }));
   };
   const update = (id: string, patch: Partial<PresellBlock>) =>
     setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(b => b.id === id ? { ...b, ...patch } : b) }));
   const updateItem = (id: string, itemId: string, patch: Partial<PresellBlock["items"][number]>) =>
     setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(b => b.id === id ? { ...b, items: b.items.map(i => i.id === itemId ? { ...i, ...patch } : i) } : b) }));
-  return <Group title="Blocos" description={`${blocks.length}/30 blocos — prévias, texto, presença, contagem, cupom, depoimentos e FAQ. Botões e destaques ficam nas suas seções.`}>
+  return <Group title="Blocos" description={`${total}/30 blocos no total — 11 tipos: botão, destaques, prévias, texto, presença, contagem, cupom, depoimentos, FAQ, separador e espaço.`}>
     <div className="editor-fields-grid">{types.map(([value, label]) =>
       <button key={value} type="button" className="small-add" onClick={() => add(value)}><Plus size={14} />{label}</button>)}</div>
     <div className="collection-stack">{blocks.map((block, index) => <article key={block.id} className="collection-card">
@@ -98,7 +102,7 @@ export function BlocksEditor({ config, setConfig }: { config: PresellConfig; set
       </>}
       <footer className="collection-card-footer">
         <Toggle label="Ativo" checked={block.enabled} onChange={enabled => update(block.id, { enabled, ...(enabled ? { visible: true } : {}) })} />
-        <button type="button" className="subtle-action" onClick={() => blocks.length < 30 && setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false }] }))}>Duplicar</button>
+        <button type="button" className="subtle-action" onClick={() => total < 30 && setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false }] }))}>Duplicar</button>
       </footer>
     </article>)}</div>
   </Group>;

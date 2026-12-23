@@ -38,11 +38,11 @@ type SaveState = "saved" | "pending" | "saving" | "error";
 const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutDashboard; summary: string }> = [
   { id: "overview", title: "Visão geral", Icon: LayoutDashboard, summary: "Resumo e desempenho" },
   { id: "profile", title: "Perfil", Icon: Pencil, summary: "Foto, nome, bio e redes sociais" },
-  { id: "content", title: "Conteúdo", Icon: ArrowUpRight, summary: "Botões, destaques e blocos" },
+  { id: "content", title: "Blocos", Icon: ArrowUpRight, summary: "11 tipos de bloco, até 30 no total" },
   { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Modelos, cores, fundo, cabeçalho e botões" },
   { id: "leads", title: "Leads", Icon: Users, summary: "Captura, contatos e teste A/B" },
-  { id: "protection", title: "Proteção e SEO", Icon: ShieldCheck, summary: "+18, senha, filtros, SEO e pixels" },
-  { id: "settings", title: "Configurações", Icon: ShieldCheck, summary: "Endereço, domínio e cópias" },
+  { id: "protection", title: "Proteção", Icon: ShieldCheck, summary: "+18, senha e filtros" },
+  { id: "settings", title: "Endereço e SEO", Icon: ShieldCheck, summary: "Endereço, QR, domínio, SEO e pixels" },
 ];
 
 function deviceWidth(mode: PreviewMode) {
@@ -418,43 +418,44 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       <a className="studio-brand-link" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><div className="brand-mark brand-mark--li">Li</div><div><strong>LinkMach</strong><small>MACHBOX · MACH 1</small></div></a>
       <button type="button" className="back-to-list" onClick={() => void returnToDashboard()}><ArrowLeft size={15} />Minhas presells</button>
       <div className="edited-page-card"><span className="page-orb">✦</span><span><small>EDITANDO</small><strong>{page.name}</strong><small className="edited-slug">/p/{page.slug}</small></span></div>
-      <nav className="studio-nav editor-nav" aria-label="Seções do editor">{editorSections.map(item => <button type="button" key={item.id} className={section === item.id ? "active" : ""} aria-current={section === item.id ? "page" : undefined} title={item.summary} onClick={() => setSection(item.id)}><item.Icon size={16} /><span>{item.title}</span>{section === item.id && <i />}</button>)}</nav>
+      <nav className="studio-nav editor-nav" aria-label="Seções do editor">{editorSections.filter(item => item.id === "overview" || item.id === "leads").map(item => <button type="button" key={item.id} className={section === item.id ? "active" : ""} aria-current={section === item.id ? "page" : undefined} title={item.summary} onClick={() => setSection(item.id)}><item.Icon size={16} /><span>{item.title}</span>{section === item.id && <i />}</button>)}</nav>
       <div className="studio-sidebar-bottom"><p><ShieldCheck size={14} />Rascunhos privados da sua conta</p><button type="button" onClick={() => void logout()}><LogOut size={15} />Sair da conta</button></div>
     </aside>
 
     <main className="studio-main editor-main">
       <header className="studio-topbar editor-topbar">
-        <div className="editor-breadcrumb"><button type="button" onClick={() => void returnToDashboard()}>Minhas presells</button><span>/</span><strong>{sectionTitle}</strong></div>
+        <div className="editor-breadcrumb"><button type="button" onClick={() => void returnToDashboard()} aria-label="Voltar"><ArrowLeft size={15} /></button><span><strong>{page.name}</strong><small className="editor-public-url">/p/{page.slug}</small></span></div>
         <div className="editor-toolbar"><span className={`editor-save-indicator ${saveState}`} aria-live="polite"><i />{stateMessage(saveState)}</span>
           <button type="button" className="toolbar-icon" aria-label="Desfazer" title="Desfazer (Ctrl/⌘+Z)" disabled={!canUndo} onClick={undo}><Undo2 size={16} /></button>
           <button type="button" className="toolbar-icon" aria-label="Refazer" title="Refazer (Ctrl/⌘+Shift+Z)" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
           {/* O botão "Prévia" foi removido daqui: a prévia ao vivo já está ao
               lado e o próprio painel tem o botão de abrir em nova aba. */}
-          {page.status === "published" ? <button type="button" className="toolbar-unpublish" disabled={publishing} onClick={() => void unpublish()}><X size={15} />Despublicar</button> : null}
+          <button type="button" className="toolbar-secondary" onClick={() => page.status === "published" ? window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer") : openPreview()}><Eye size={15} />Ver no ar</button><button type="button" className="toolbar-save" onClick={() => void manualSave()}>Salvar</button>{page.status === "published" ? <button type="button" className="toolbar-unpublish" disabled={publishing} onClick={() => void unpublish()}><X size={15} />Despublicar</button> : null}
           <button type="button" className="toolbar-publish" disabled={publishing || publishPage.isPending} onClick={() => void publish()}><ArrowUpRight size={15} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
         </div>
       </header>
 
       <div className={`editor-workspace ${showPreview ? "with-preview" : "preview-hidden"}`}>
         <section className="editor-pane" aria-label={`Editor: ${sectionTitle}`}>
-          <div className="editor-page-heading"><div><p className="eyebrow">LINKMACH <span>•</span> {activeItems} ELEMENTOS ATIVOS</p><h1>{sectionTitle}</h1><p>{editorSections.find(item => item.id === section)?.summary}. As alterações aparecem na prévia e são salvas automaticamente.</p></div><button type="button" className="preview-collapse" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)}>{showPreview ? "Ocultar prévia" : "Mostrar prévia"}</button></div>
+          <div className="editor-page-heading"><div><p className="eyebrow">LINKMACH <span>•</span> {activeItems} ELEMENTOS ATIVOS</p><h1>{sectionTitle}</h1><p>{editorSections.find(item => item.id === section)?.summary}. As alterações aparecem na prévia ao vivo; use Salvar no topo para versionar.</p></div><button type="button" className="preview-collapse" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)}>{showPreview ? "Ocultar prévia" : "Mostrar prévia"}</button></div>
 
+          <nav className="orion-tabs" role="tablist" aria-label="Abas do editor">{editorSections.filter(item => !["overview","leads"].includes(item.id)).map(item => <button type="button" role="tab" key={item.id} aria-selected={section === item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}>{item.title}</button>)}</nav>
           <div className="editor-section-content">
             {section === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} />}
             {section === "profile" && <LazyEditorSection><ProfileEditor config={config} setConfig={setConfig} /><PhotosEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><SocialsEditor config={config} setConfig={setConfig} /><details className="advanced-details"><summary>Estilo fino dos textos (avançado)</summary><TextsEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
-            {section === "content" && <LazyEditorSection><ButtonsEditor config={config} setConfig={setConfig} /><HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><BlocksEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "content" && <LazyEditorSection><BlocksEditor config={config} setConfig={setConfig} /><ButtonsEditor config={config} setConfig={setConfig} hideAdd /><HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} hideAdd /></LazyEditorSection>}
             {section === "appearance" && <LazyEditorSection><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><details className="advanced-details"><summary>Ordem e medidas da página (avançado)</summary><LayoutEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
             {section === "leads" && <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /></>}
-            {section === "protection" && <><ProtectionEditor config={config} setConfig={setConfig} /><SeoEditor config={config} setConfig={setConfig} /></>}
-            {section === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /></LazyEditorSection>}
+            {section === "protection" && <ProtectionEditor config={config} setConfig={setConfig} />}
+            {section === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /><SeoEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
           </div>
           {imagesQuery.error && <p role="alert" className="form-error">Não foi possível carregar o acervo: {imagesQuery.error.message}</p>}
-          <div className="editor-footer-status"><span>Rascunho salvo automaticamente · {dateText(page.updatedAt)}</span></div>
+          <div className="editor-footer-status"><span>Último salvamento · {dateText(page.updatedAt)}</span></div>
         </section>
 
         {showPreview && <aside className="live-preview-pane" aria-label="Prévia ao vivo">
           <div className="live-preview-heading"><div><span className="eyebrow">PRÉVIA AO VIVO</span><h2>{previewVersion === "draft" ? "Rascunho atual" : "Versão publicada"}</h2></div><button type="button" className="toolbar-icon" aria-label="Abrir prévia em nova aba" title="Abrir prévia em nova aba" onClick={openPreview}><ArrowUpRight size={15} /></button></div>
-          <div className="preview-version-tabs" role="tablist" aria-label="Versão a visualizar"><button type="button" role="tab" aria-selected={previewVersion === "draft"} className={previewVersion === "draft" ? "active" : ""} onClick={() => setPreviewVersion("draft")}>Rascunho</button><button type="button" role="tab" aria-selected={previewVersion === "published"} className={previewVersion === "published" ? "active" : ""} disabled={page.status !== "published" || !page.publishedConfig} onClick={() => setPreviewVersion("published")}>Publicada</button></div>
+          <div className="preview-browser-bar" aria-hidden="true"><i /><i /><i /><span>/p/{page.slug}</span><em>PREVIEW</em></div><div className="preview-version-tabs" role="tablist" aria-label="Versão a visualizar"><button type="button" role="tab" aria-selected={previewVersion === "draft"} className={previewVersion === "draft" ? "active" : ""} onClick={() => setPreviewVersion("draft")}>Rascunho</button><button type="button" role="tab" aria-selected={previewVersion === "published"} className={previewVersion === "published" ? "active" : ""} disabled={page.status !== "published" || !page.publishedConfig} onClick={() => setPreviewVersion("published")}>Publicada</button></div>
           <PreviewFrame config={previewConfig} mode={previewMode} zoom={previewZoom} onMode={setPreviewMode} onZoom={setPreviewZoom} compact />
           <div className="live-preview-foot"><span><i />Atualiza com cada edição</span>{page.status === "published" && <a href={`/p/${page.slug}`} target="_blank" rel="noopener noreferrer">Ver URL pública <ArrowUpRight size={12} /></a>}</div>
         </aside>}

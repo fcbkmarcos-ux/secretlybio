@@ -81,7 +81,7 @@ export function SocialsEditor({ config, setConfig }: { config: PresellConfig; se
   </Group>;
 }
 
-const defaultButton = (appearance: PresellConfig["appearance"]): PresellButton => {
+export const createDefaultButton = (appearance: PresellConfig["appearance"]): PresellButton => {
   return {
     id: duplicateId(),
     internalName: "Novo botão",
@@ -125,12 +125,12 @@ const buttonIconOptions = [
 ] as const;
 const buttonIcons = { arrow: ArrowUpRight, link: Link2, message: MessageCircle, phone: Phone, mail: Mail, calendar: CalendarDays, download: Download, sparkles: Sparkles };
 
-export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const add = () => {
     if (config.buttons.length >= 50) return toast.error("Limite de 50 botões por presell.");
-    setConfig(current => ({ ...current, buttons: [...current.buttons, defaultButton(current.appearance)] }));
+    setConfig(current => ({ ...current, buttons: [...current.buttons, createDefaultButton(current.appearance)] }));
   };
   const update = (id: string, patch: Partial<PresellButton>) => setConfig(current => ({ ...current, buttons: current.buttons.map(item => item.id === id ? { ...item, ...patch } : item) }));
   const updateStyle = (id: string, patch: Partial<PresellButton["style"]>) => setConfig(current => ({ ...current, buttons: current.buttons.map(item => item.id === id ? { ...item, style: { ...item.style, ...patch } } : item) }));
@@ -143,7 +143,7 @@ export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; se
     if (!await confirm(`Excluir o botão “${item.internalName || item.title || "sem nome"}” desta presell?`, { danger: true })) return;
     setConfig(current => ({ ...current, buttons: current.buttons.filter(button => button.id !== item.id) }));
   };
-  return <Group title="Botões de ação" description={`${config.buttons.length}/50 botões`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo botão</button>}>
+  return <Group title="Botões de ação" description={`${config.buttons.length}/50 botões`} actions={hideAdd ? undefined : <button type="button" className="small-add" onClick={add}><Plus size={14} />Novo botão</button>}>
     {config.buttons.length === 0 ? <div className="empty-state-inline">Não há botão nesta presell. Adicione apenas destinos que você configurou.</div> : <div className="collection-stack">{config.buttons.map((item, index) => {
       const linkError = validatePublicLink(item.url);
       const Icon = item.icon === "none" ? null : buttonIcons[item.icon];
@@ -210,7 +210,12 @@ export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; se
 
 const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | "custom">, [number, number]> = { "1:1": [1000, 1000], "4:5": [1000, 1250], "3:4": [900, 1200], "9:16": [900, 1600], "2:3": [800, 1200], "4:3": [1200, 900], "3:2": [1200, 800], "16:9": [1600, 900] };
 
-export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
+export const createDefaultHighlight = (config: PresellConfig): PresellHighlight => ({
+  id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
+  imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
+  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom",
+});
+export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
@@ -219,11 +224,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId
   }, [config.highlights]);
   const add = () => {
     if (config.highlights.length >= 40) return toast.error("Limite de 40 destaques por presell.");
-    const item: PresellHighlight = {
-      id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
-      imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
-      overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom",
-    };
+    const item = createDefaultHighlight(config);
     setConfig(current => ({ ...current, highlights: [...current.highlights, item] }));
     setSelectedId(item.id);
   };
@@ -238,7 +239,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId
     setConfig(current => ({ ...current, highlights: current.highlights.filter(highlight => highlight.id !== item.id) }));
     if (selectedId === item.id) setSelectedId(current => current === item.id ? config.highlights.find(highlight => highlight.id !== item.id)?.id ?? null : current);
   };
-  return <Group title="Destaques" description={`${config.highlights.length}/40 destaques`} actions={<button type="button" className="small-add" onClick={add}><Plus size={14} />Novo destaque</button>}>
+  return <Group title="Destaques" description={`${config.highlights.length}/40 destaques`} actions={hideAdd ? undefined : <button type="button" className="small-add" onClick={add}><Plus size={14} />Novo destaque</button>}>
     {config.highlights.length === 0 ? <div className="empty-state-inline">Adicione os trabalhos que queira mostrar; um cartão sem destino não será um link clicável.</div> : <>
       <div className="highlights-minimap" aria-label="Mapa visual dos destaques">
         <div className="highlights-minimap-heading"><strong>Mapa dos destaques</strong><span>{config.highlights.length}/40</span></div>
@@ -247,7 +248,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images }: { pageId
             {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" /> : <span className="highlights-minimap-empty"><ImagePlus size={14} /></span>}
             <small>{item.internalName || item.title || `Destaque ${index + 1}`}</small><i>{index + 1}</i>
           </button>)}
-          <button type="button" className="highlights-minimap-add" onClick={add}><Plus size={16} /><small>Novo</small></button>
+          {!hideAdd && <button type="button" className="highlights-minimap-add" onClick={add}><Plus size={16} /><small>Novo</small></button>}
         </div>
       </div>
       <div className="collection-stack">{config.highlights.map((item, index) => {

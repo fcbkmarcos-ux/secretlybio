@@ -446,3 +446,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .public-page .pv-block h2{font-size:18px}
 .public-page .public-footer,.public-page .pv-machbox-seal{opacity:.5;font-size:11.5px;padding-top:14px}
 @media(max-width:480px){.public-page .pv-content{padding:28px 18px 26px}}
+
+.orion-tabs{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid #2b2b2b;margin:0 0 16px}
+.orion-tabs button{border:0;background:none;color:#9a9a9a;font-size:11px;padding:8px 2px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.orion-tabs button.active{color:#fff;border-bottom-color:#10b981;font-weight:650}
+.editor-public-url{display:block;color:#8b8b8b;font-size:9px}
+.preview-browser-bar{display:flex;align-items:center;gap:5px;padding:8px 12px;border-bottom:1px solid #262626;color:#8b8b8b;font-size:9px}
+.preview-browser-bar i{width:7px;height:7px;border-radius:50%;background:#3a3a3a}
+.preview-browser-bar span{flex:1;text-align:center;background:#1a1a1a;border-radius:5px;padding:3px}
+.preview-browser-bar em{font-style:normal;letter-spacing:.6px;color:#10b981}
+.qr-card{display:flex;gap:14px;align-items:center;margin-top:13px;padding:12px;border:1px solid #282828;border-radius:8px;background:#141414}
+.qr-card img{background:#fff;border-radius:6px}
+.qr-card strong,.qr-card small{display:block}.qr-card small{color:#8b8b8b;font-size:9px;margin:4px 0 8px}
