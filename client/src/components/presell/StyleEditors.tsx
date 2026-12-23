@@ -73,6 +73,25 @@ function DragHandle({ index }: { index: number }) {
   return <button type="button" draggable className="drag-handle" aria-label="Arraste para reordenar" onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)); }}><GripVertical size={15} /></button>;
 }
 
+
+function ButtonOptionGroup<T extends string | number>({ title, value, options, onChange }: {
+  title: string; value: T;
+  options: Array<{ value: T; label: string; hint?: string; previewClass: string }>;
+  onChange: (value: T) => void;
+}) {
+  return <fieldset className="button-option-group">
+    <legend>{title}</legend>
+    <div className="button-option-grid">
+      {options.map(option => <button key={String(option.value)} type="button"
+        className={`button-option-card ${value === option.value ? "selected" : ""}`}
+        aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
+        <span className={`button-option-preview ${option.previewClass}`} aria-hidden="true"><i /></span>
+        <strong>{option.label}</strong>{option.hint && <small>{option.hint}</small>}
+      </button>)}
+    </div>
+  </fieldset>;
+}
+
 export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
   const confirm = useConfirm();
   const [tab, setTab] = useState<"models" | "colors" | "header" | "buttons">("models");
@@ -173,17 +192,29 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
     </Group>
     </>}
     {tab === "header" && <Group title="Cabeçalho e texto" description="Layout do topo, capa, foto, fontes e tamanhos.">
-      <div className="editor-fields-grid">
-        <SelectField label="Layout do topo" value={appearance.headerLayout} options={[
-          { value: "classic", label: "Clássico centralizado" }, { value: "cover", label: "Capa com foto de fundo" },
-          { value: "card", label: "Cartão" }, { value: "compact", label: "Compacto à esquerda" },
+      <div className="button-options-layout header-options-layout">
+        <ButtonOptionGroup title="Layout" value={appearance.headerLayout} options={[
+          { value: "classic-minimal", label: "Clássico Minimal", previewClass: "header-classic-minimal" },
+          { value: "inline-minimal", label: "Em linha Minimal", previewClass: "header-inline-minimal" },
+          { value: "cover-minimal", label: "Capa Minimal", previewClass: "header-cover-minimal" },
+          { value: "band", label: "Faixa", previewClass: "header-band" },
+          { value: "portrait", label: "Retrato", previewClass: "header-portrait" },
+          { value: "name-on-photo", label: "Nome na foto", previewClass: "header-name-on-photo" },
+          { value: "name-above", label: "Nome acima", previewClass: "header-name-above" },
         ]} onChange={headerLayout => update("headerLayout", headerLayout)} />
-        {appearance.headerLayout === "cover" && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
+        <ButtonOptionGroup title="Formato da foto" value={config.profile.avatar.shape} options={[
+          { value: "circle", label: "Círculo", previewClass: "photo-circle" },
+          { value: "square", label: "Quadrado", previewClass: "photo-square" },
+          { value: "oval", label: "Oval", previewClass: "photo-oval" },
+          { value: "arch", label: "Arco", previewClass: "photo-arch" },
+          { value: "ring", label: "Anel", previewClass: "photo-ring" },
+          { value: "portrait", label: "Retrato", previewClass: "photo-portrait" },
+        ]} onChange={shape => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, shape } } }))} />
+      </div>
+      <div className="editor-fields-grid">
+        {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
         <RangeField label="Tamanho da foto de perfil" value={config.profile.avatar.size} min={48} max={220}
           onChange={size => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, size } } }))} unit="px" />
-        <SelectField label="Formato da foto" value={config.profile.avatar.shape} options={[
-          { value: "circle", label: "Redonda" }, { value: "rounded", label: "Arredondada" }, { value: "square", label: "Quadrada" },
-        ]} onChange={shape => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, shape } } }))} />
         <SelectField label="Fonte do nome" value={appearance.nameFontFamily} options={fontOptions} onChange={nameFontFamily => update("nameFontFamily", nameFontFamily)} />
         <SelectField label="Fonte do texto" value={appearance.fontFamily} options={fontOptions} onChange={fontFamily => update("fontFamily", fontFamily)} />
         <SelectField label="Tamanho do nome" value={appearance.nameFontSize} options={[
@@ -199,18 +230,42 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       </div>
       <p className="field-help">Mostrar nome, bio e redes fica em Layout → Visibilidade das seções.</p>
     </Group>}
-    {tab === "buttons" && <Group title="Botões" description="Formato, tamanho, alinhamento, espaçamento e entrada dos blocos. Animação de cada botão fica em Links.">
-      <div className="editor-fields-grid">
-        <SelectField label="Formato" value={appearance.buttonShape} options={[
-          { value: "pill", label: "Pílula" }, { value: "rounded", label: "Arredondado" }, { value: "square", label: "Quadrado" },
-          { value: "outline", label: "Contorno" }, { value: "glass", label: "Vidro" }, { value: "shadow", label: "Sombra forte" },
-        ]} onChange={buttonShape => update("buttonShape", buttonShape)} />
-        <SelectField label="Tamanho" value={appearance.buttonSize} options={[
-          { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
+    {tab === "buttons" && <Group title="Botões" description="O estilo de todos os botões da página. Cada botão ainda tem layout e animação próprios.">
+      <div className="button-options-layout">
+        <ButtonOptionGroup title="Preenchimento" value={appearance.buttonFill} options={[
+          { value: "solid", label: "Sólido", previewClass: "fill-solid" },
+          { value: "outline", label: "Contorno", previewClass: "fill-outline" },
+          { value: "glass", label: "Vidro", previewClass: "fill-glass" },
+        ]} onChange={buttonFill => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonFill, buttonShape: buttonFill === "outline" ? "outline" : buttonFill === "glass" ? "glass" : current.appearance.buttonCornerRadius === 999 ? "pill" : current.appearance.buttonCornerRadius === 0 ? "square" : "rounded" } }))} />
+        <ButtonOptionGroup title="Borda" value={appearance.buttonBorderStyle} options={[
+          { value: "smooth", label: "Lisa", previewClass: "border-smooth" },
+          { value: "torn", label: "Papel rasgado", previewClass: "border-torn" },
+          { value: "wave", label: "Onda", previewClass: "border-wave" },
+        ]} onChange={buttonBorderStyle => update("buttonBorderStyle", buttonBorderStyle)} />
+        <ButtonOptionGroup title="Sombra" value={appearance.buttonShadowLevel} options={[
+          { value: "none", label: "Nenhuma", previewClass: "shadow-none" },
+          { value: "soft", label: "Suave", previewClass: "shadow-soft" },
+          { value: "hard", label: "Dura", previewClass: "shadow-hard" },
+        ]} onChange={buttonShadowLevel => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonShadowLevel, buttonShadow: buttonShadowLevel !== "none", buttonShape: buttonShadowLevel === "hard" ? "shadow" : current.appearance.buttonShape === "shadow" ? "rounded" : current.appearance.buttonShape } }))} />
+        <ButtonOptionGroup title="Tamanho" value={appearance.buttonSize} options={[
+          { value: "small", label: "Baixo", previewClass: "size-low" },
+          { value: "medium", label: "Médio", previewClass: "size-medium" },
+          { value: "large", label: "Alto", previewClass: "size-high" },
         ]} onChange={buttonSize => update("buttonSize", buttonSize)} />
-        <SelectField label="Alinhamento do texto" value={appearance.buttonTextAlign} options={[
-          { value: "left", label: "Esquerda" }, { value: "center", label: "Centro" }, { value: "right", label: "Direita" },
+        <ButtonOptionGroup title="Cantos" value={appearance.buttonCornerRadius} options={[
+          { value: 0, label: "Reto", hint: "0px", previewClass: "corner-0" },
+          { value: 6, label: "Leve", hint: "6px", previewClass: "corner-6" },
+          { value: 14, label: "Arredondado", hint: "14px", previewClass: "corner-14" },
+          { value: 22, label: "Suave", hint: "22px", previewClass: "corner-22" },
+          { value: 999, label: "Pílula", hint: "999px", previewClass: "corner-999" },
+        ]} onChange={buttonCornerRadius => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonCornerRadius, buttonShape: current.appearance.buttonFill !== "solid" ? current.appearance.buttonShape : buttonCornerRadius === 999 ? "pill" : buttonCornerRadius === 0 ? "square" : "rounded" } }))} />
+        <ButtonOptionGroup title="Texto do botão" value={appearance.buttonTextAlign} options={[
+          { value: "auto", label: "Automático", previewClass: "text-auto" },
+          { value: "center", label: "Centro", previewClass: "text-center" },
+          { value: "left", label: "Esquerda", previewClass: "text-left" },
         ]} onChange={buttonTextAlign => update("buttonTextAlign", buttonTextAlign)} />
+      </div>
+      <div className="editor-fields-grid">
         <SelectField label="Largura" value={appearance.buttonWidth} options={[
           { value: "full", label: "Total" }, { value: "auto", label: "Ajustada ao texto" },
         ]} onChange={buttonWidth => update("buttonWidth", buttonWidth)} />
@@ -221,7 +276,6 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           { value: "none", label: "Sem animação" }, { value: "rise", label: "Subir suave" },
           { value: "fade", label: "Aparecer" }, { value: "stagger", label: "Um a um" },
         ]} onChange={blockEntry => update("blockEntry", blockEntry)} />
-        <Toggle label="Sombra nos botões" checked={appearance.buttonShadow} onChange={buttonShadow => update("buttonShadow", buttonShadow)} />
         <Toggle label="Seta no botão" checked={appearance.buttonArrow} onChange={buttonArrow => update("buttonArrow", buttonArrow)} />
       </div>
     </Group>}

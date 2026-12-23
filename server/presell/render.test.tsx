@@ -104,6 +104,24 @@ describe("Secret Ly page configuration", () => {
     expect(html).toContain("var(--pv-global-font-family)");
   });
 
+
+  it("renders Orion button and header appearance options", () => {
+    const config = migrateLegacyPresellConfig({ name: "Teste", ctaText: "Entrar", ctaUrl: "https://example.com" });
+    Object.assign(config.appearance, {
+      headerLayout: "name-on-photo", buttonFill: "glass", buttonBorderStyle: "torn",
+      buttonShadowLevel: "hard", buttonCornerRadius: 22, buttonSize: "large", buttonTextAlign: "left",
+    });
+    config.profile.avatar.shape = "arch";
+    const html = renderToStaticMarkup(createElement(PresellPageView, { config, standalone: true }));
+    expect(html).toContain("pv-header-name-on-photo");
+    expect(html).toContain("pv-avatar-shape-arch");
+    expect(html).toContain("pv-button-fill-glass");
+    expect(html).toContain("pv-button-border-torn");
+    expect(html).toContain("pv-button-text-left");
+    expect(html).toContain("border-radius:22px");
+    expect(html).toContain("clip-path:polygon");
+  });
+
   it("keeps the badge independently visible when the avatar and status are hidden", () => {
     const config = createDefaultPresellConfig();
     config.profile.badge = "Criadora";

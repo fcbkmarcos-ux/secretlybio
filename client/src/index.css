@@ -438,7 +438,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .public-page .social-row a{box-shadow:none!important;background:#ffffff12}
 .public-page .section-heading{display:none}
 .public-page .pv-buttons{gap:12px}
-.public-page .pv-button{min-height:58px!important;padding:14px 18px!important;border-radius:14px!important;box-shadow:0 6px 18px #0005!important}
+.public-page .pv-button{padding:14px 18px}
 .public-page .pv-button-copy strong{font-size:15.5px;line-height:1.25}
 .public-page .pv-button-copy small{font-size:12.5px;margin-top:2px}
 .public-page .pv-highlights-section,.public-page .pv-blocks{margin-top:6px}
@@ -458,3 +458,72 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .qr-card{display:flex;gap:14px;align-items:center;margin-top:13px;padding:12px;border:1px solid #282828;border-radius:8px;background:#141414}
 .qr-card img{background:#fff;border-radius:6px}
 .qr-card strong,.qr-card small{display:block}.qr-card small{color:#8b8b8b;font-size:9px;margin:4px 0 8px}
+
+/* Aparência > Botões: cards visuais no padrão da referência */
+.button-options-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px;margin:4px 0 8px}
+.button-option-group{min-width:0;margin:0;padding:0;border:0}
+.button-option-group legend{padding:0;margin:0 0 9px;color:#e4e4e7;font-size:12px;font-weight:650}
+.button-option-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.button-option-card{min-height:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:10px 6px;border:1px solid #333;border-radius:10px;background:#171717;color:#d4d4d8;cursor:pointer}
+.button-option-card:hover{border-color:#666;background:#1d1d1d}
+.button-option-card.selected{border-color:#8b7cf6;box-shadow:0 0 0 1px #8b7cf6 inset;color:#a99cff;background:#1b1930}
+.button-option-card strong{font-size:11px;font-weight:650;line-height:1.15;text-align:center}
+.button-option-card small{margin-top:-5px;color:#8b8b93;font-size:9px}
+.button-option-preview{width:58px;height:28px;display:grid;place-items:center}
+.button-option-preview i{display:block;width:48px;height:12px;border-radius:6px;background:#777}
+.button-option-card.selected .button-option-preview i{background:#8b7cf6}
+.button-option-preview.fill-outline i{background:transparent!important;border:2px solid #999}
+.button-option-card.selected .fill-outline i{border-color:#8b7cf6}
+.button-option-preview.fill-glass i{background:linear-gradient(135deg,#ffffff55,#ffffff18)!important;border:1px solid #ffffff55;backdrop-filter:blur(3px)}
+.button-option-preview.border-torn i{clip-path:polygon(0 25%,12% 5%,28% 28%,45% 4%,62% 27%,80% 5%,100% 25%,96% 78%,80% 96%,61% 74%,43% 97%,25% 75%,8% 96%,0 75%)}
+.button-option-preview.border-wave i{border-radius:50% 50% 50% 50%/70% 70% 30% 30%;clip-path:polygon(0 28%,18% 8%,38% 28%,58% 8%,78% 28%,100% 10%,100% 76%,80% 94%,60% 76%,40% 94%,20% 76%,0 92%)}
+.button-option-preview.shadow-none i{box-shadow:none}
+.button-option-preview.shadow-soft i{box-shadow:0 5px 9px #0009}
+.button-option-preview.shadow-hard i{box-shadow:5px 6px 0 #000}
+.button-option-preview.size-low i{height:7px}.button-option-preview.size-medium i{height:12px}.button-option-preview.size-high i{height:19px}
+.button-option-preview.corner-0 i{border-radius:0}.button-option-preview.corner-6 i{border-radius:6px}.button-option-preview.corner-14 i{border-radius:9px}.button-option-preview.corner-22 i{border-radius:12px}.button-option-preview.corner-999 i{border-radius:999px}
+.button-option-preview.text-auto,.button-option-preview.text-center{justify-items:center}
+.button-option-preview.text-left{justify-items:start}.button-option-preview.text-left i{width:34px;margin-left:5px}
+@media(max-width:760px){.button-options-layout{grid-template-columns:1fr}}
+/* Opções globais vencem o padrão visual da árvore */
+.public-page .pv-button{min-height:58px;padding:14px 18px}
+.public-page .pv-button-text-center .pv-button-copy{align-items:center;text-align:center}
+.public-page .pv-button-text-left .pv-button-copy{align-items:flex-start;text-align:left}
+.public-page .pv-button-text-right .pv-button-copy{align-items:flex-end;text-align:right}
+.public-page .pv-button-border-torn,.public-page .pv-button-border-wave{border-color:transparent!important}
+
+/* Cabeçalho: cards e layouts */
+.header-options-layout{grid-template-columns:1fr}
+.header-options-layout .button-option-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:760px){.header-options-layout .button-option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.button-option-preview[class*="header-"] i{width:54px;height:30px;border-radius:7px;background:linear-gradient(#777 0 42%,#555 43% 58%,#777 59%)!important}
+.button-option-preview.header-inline-minimal i{background:radial-gradient(circle at 22% 50%,#999 0 18%,transparent 19%),linear-gradient(90deg,transparent 42%,#777 43% 88%,transparent 89%)!important}
+.button-option-preview.header-cover-minimal i{background:linear-gradient(#999 0 48%,transparent 49%),radial-gradient(circle at 50% 68%,#777 0 20%,transparent 21%)!important}
+.button-option-preview.header-band i{width:62px;background:linear-gradient(#999 0 58%,#555 59%)!important}
+.button-option-preview.header-portrait i{width:30px;height:38px}
+.button-option-preview.header-name-on-photo i{height:38px;background:linear-gradient(transparent 58%,#999 59% 76%,transparent 77%),linear-gradient(#666,#666)!important}
+.button-option-preview.header-name-above i{background:linear-gradient(#999 0 24%,transparent 25%),radial-gradient(circle at 50% 68%,#777 0 22%,transparent 23%)!important}
+.button-option-preview[class*="photo-"] i{width:30px;height:30px}
+.button-option-preview.photo-circle i{border-radius:50%}.button-option-preview.photo-square i{border-radius:5px}
+.button-option-preview.photo-oval i{width:24px;border-radius:50%}.button-option-preview.photo-arch i{border-radius:999px 999px 6px 6px}
+.button-option-preview.photo-ring i{border-radius:50%;background:transparent!important;border:4px solid #999;box-shadow:0 0 0 3px #555}
+.button-option-card.selected .photo-ring i{border-color:#8b7cf6}
+.button-option-preview.photo-portrait i{width:25px;height:38px;border-radius:7px}
+/* Layouts públicos/prévia */
+.pv-header-classic-minimal .pv-content{gap:10px!important;text-align:center}
+.pv-header-classic-minimal .pv-avatar-frame{width:92px!important;height:92px!important}
+.pv-header-inline-minimal .pv-content{display:grid!important;grid-template-columns:76px 1fr;align-items:center!important;text-align:left;column-gap:16px}
+.pv-header-inline-minimal .pv-content>*{grid-column:1/-1}
+.pv-header-inline-minimal .pv-avatar-area{grid-column:1;grid-row:1/span 3;margin:0!important}
+.pv-header-inline-minimal .pv-avatar-frame{width:76px!important;height:76px!important}
+.pv-header-inline-minimal h1,.pv-header-inline-minimal .handle,.pv-header-inline-minimal .pv-subtitle{grid-column:2;text-align:left;margin:0!important}
+.pv-header-cover-minimal .pv-cover{height:170px}.pv-header-cover-minimal .pv-content{padding-top:92px!important}
+.pv-header-cover-minimal .pv-avatar-frame{box-shadow:0 0 0 5px var(--page),0 12px 30px #0008!important}
+.pv-header-band .pv-cover{height:150px}.pv-header-band .pv-content{padding-top:118px!important}
+.pv-header-band .pv-avatar-area{width:100%}.pv-header-band .pv-avatar-frame{width:100%!important;height:132px!important;border-radius:18px!important}
+.pv-header-portrait .pv-avatar-frame{width:min(300px,82vw)!important;height:390px!important;border-radius:26px!important}
+.pv-header-name-on-photo .pv-avatar-frame{width:min(330px,86vw)!important;height:410px!important;border-radius:28px!important}
+.pv-header-name-on-photo h1{position:relative;z-index:2;margin-top:-92px!important;padding:44px 18px 8px;width:min(330px,86vw);box-sizing:border-box;color:#fff!important;text-shadow:0 2px 18px #000;background:linear-gradient(transparent,#000b);border-radius:0 0 28px 28px}
+.pv-header-name-above .pv-content{display:flex!important}
+.pv-header-name-above h1{order:-2}.pv-header-name-above .pv-avatar-area{order:-1}
+.pv-avatar-shape-ring{padding:7px}

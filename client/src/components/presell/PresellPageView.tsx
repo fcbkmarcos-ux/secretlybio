@@ -149,10 +149,15 @@ function ButtonContent({ config, item }: { config: PresellConfig; item: PresellC
 
 function Avatar({ config }: { config: PresellConfig }) {
   const avatar = config.profile.avatar;
-  const radius = avatar.shape === "circle" ? "50%" : avatar.shape === "rounded" ? "22%" : "10px";
+  const radius = avatar.shape === "circle" || avatar.shape === "oval" || avatar.shape === "ring" ? "50%"
+    : avatar.shape === "arch" ? "999px 999px 18px 18px"
+    : avatar.shape === "portrait" ? "22px" : avatar.shape === "rounded" ? "22%" : "10px";
+  const frameWidth = avatar.shape === "oval" ? Math.round(avatar.size * 0.78) : avatar.shape === "portrait" ? Math.round(avatar.size * 0.82) : avatar.size;
+  const frameHeight = avatar.shape === "portrait" ? Math.round(avatar.size * 1.28) : avatar.size;
   const frameStyle: CSSProperties = {
-    width: `${avatar.size}px`, height: `${avatar.size}px`, borderRadius: radius,
-    border: `${avatar.borderWidth}px solid ${avatar.borderColor}`,
+    width: `${frameWidth}px`, height: `${frameHeight}px`, borderRadius: radius,
+    border: `${avatar.shape === "ring" ? Math.max(4, avatar.borderWidth) : avatar.borderWidth}px solid ${avatar.borderColor}`,
+    outline: avatar.shape === "ring" ? `3px solid ${config.appearance.accent}` : undefined, outlineOffset: avatar.shape === "ring" ? "4px" : undefined,
     boxShadow: `0 0 0 ${Math.max(0, avatar.glow / 4)}px ${avatar.borderColor}22, 0 0 0 ${avatar.glow / 2}px ${avatar.borderColor}22, 0 0 ${avatar.glow}px ${avatar.borderColor}55, 0 ${avatar.shadow / 2}px ${avatar.shadow * 2}px #0008`,
   };
   const imageStyle: CSSProperties = {
@@ -165,7 +170,7 @@ function Avatar({ config }: { config: PresellConfig }) {
   const publicName = nameIsPublic ? config.profile.name.trim() : "";
   const initials = publicName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "✦";
   const alignSelf = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
-  return <div className="pv-avatar-area" style={{ alignSelf }}>
+  return <div className={`pv-avatar-area pv-avatar-shape-${avatar.shape}`} style={{ alignSelf }}>
     <div className="pv-avatar-frame" style={frameStyle}>
       {avatar.url ? <img className="pv-avatar-image" src={avatar.url} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} /> : <span className="pv-avatar-fallback" aria-label="Foto de perfil ainda não definida">{initials}</span>}
     </div>
@@ -212,21 +217,37 @@ function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig
         : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
       const textColor = isMain ? ab.variantBTextColor : style.textColor;
       const shape = config.appearance.buttonShape;
+      // Compatibilidade: páginas antigas só tinham buttonShape/buttonShadow.
+      const fill = shape === "outline" || shape === "glass" ? shape : config.appearance.buttonFill;
+      const shadowLevel = shape === "shadow" ? "hard" : !config.appearance.buttonShadow ? "none" : config.appearance.buttonShadowLevel;
+      const cornerRadius = shape === "pill" && config.appearance.buttonCornerRadius === 14 ? 999
+        : shape === "square" && config.appearance.buttonCornerRadius === 14 ? 0
+        : config.appearance.buttonCornerRadius;
+      const borderStyle = config.appearance.buttonBorderStyle;
+      const textAlign = config.appearance.buttonTextAlign === "auto"
+        ? (item.icon !== "none" && item.iconPosition === "left" ? "left" : "center")
+        : config.appearance.buttonTextAlign;
       const sizeScale = config.appearance.buttonSize === "small" ? 0.85 : config.appearance.buttonSize === "large" ? 1.2 : 1;
       const buttonStyle: CSSProperties = {
         width: config.appearance.buttonWidth === "auto" || style.width === "auto" ? "auto" : "100%",
-        minHeight: `${Math.round(style.height * sizeScale)}px`, textAlign: config.appearance.buttonTextAlign,
+        minHeight: `${Math.round(style.height * sizeScale)}px`, textAlign,
         marginTop: `${style.marginTop}px`, marginBottom: `${style.marginBottom}px`,
-        borderRadius: shape === "pill" ? "999px" : shape === "square" ? "4px" : `${style.borderRadius}px`, border: `${style.borderWidth}px solid ${style.borderColor}`,
-        background: shape === "outline" ? "transparent" : shape === "glass" ? `${config.appearance.buttonColor}33` : background,
+        borderRadius: `${cornerRadius}px`, border: `${Math.max(style.borderWidth, fill === "outline" ? 1.5 : 0)}px solid ${style.borderColor}`,
+        background: fill === "outline" ? "transparent" : fill === "glass" ? `${config.appearance.buttonColor}33` : background,
         color: style.textColor, fontSize: `${Math.round(style.fontSize * sizeScale)}px`, fontWeight: style.fontWeight,
-        backdropFilter: shape === "glass" ? "blur(10px)" : undefined,
-        boxShadow: !config.appearance.buttonShadow ? "none" : shape === "shadow"
+        backdropFilter: fill === "glass" ? "blur(10px) saturate(1.4)" : undefined,
+        clipPath: borderStyle === "torn"
+          ? "polygon(0 8%,4% 2%,11% 7%,19% 1%,28% 6%,37% 2%,46% 7%,55% 1%,64% 6%,73% 2%,82% 7%,91% 2%,100% 8%,99% 92%,92% 98%,83% 93%,74% 99%,65% 94%,56% 98%,47% 93%,38% 99%,29% 94%,20% 98%,11% 93%,3% 98%,0 92%)"
+          : borderStyle === "wave"
+            ? "polygon(0 10%,8% 3%,18% 9%,30% 3%,42% 9%,54% 3%,66% 9%,78% 3%,90% 9%,100% 4%,100% 90%,90% 97%,78% 91%,66% 97%,54% 91%,42% 97%,30% 91%,18% 97%,8% 91%,0 96%)"
+            : undefined,
+        filter: shadowLevel === "hard" ? "drop-shadow(0 10px 14px #000b)" : shadowLevel === "soft" ? "drop-shadow(0 5px 10px #0006)" : undefined,
+        boxShadow: shadowLevel === "none" ? "none" : shadowLevel === "hard"
           ? `0 14px 34px #000c, 0 0 ${style.glow}px ${style.gradientStart}88`
           : `0 ${Math.max(1, style.shadow / 3)}px ${style.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${style.borderColor}55, 0 0 ${style.glow}px ${style.gradientStart}55`,
       };
       return <a
-        className={`public-cta pv-button ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} ${item.iconPosition === "left" ? "pv-icon-left" : ""}`}
+        className={`public-cta pv-button pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} ${item.iconPosition === "left" ? "pv-icon-left" : ""}`}
         key={item.id} href={taggedHref(buttonDestination(item), utmSource)} target={item.openInNewTab ? "_blank" : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
@@ -516,7 +537,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
   };
   return <div className={standalone ? "public-page-host" : undefined}>
     <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
-      {config.appearance.headerLayout === "cover" && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" /></div>}
+      {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" /></div>}
       {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}
       <div className="pv-ambient pv-ambient-one" aria-hidden="true" />
       <div className="pv-ambient pv-ambient-two" aria-hidden="true" />
