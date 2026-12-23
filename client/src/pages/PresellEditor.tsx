@@ -49,6 +49,10 @@ function deviceWidth(mode: PreviewMode) {
   return mode === "mobile" ? 390 : mode === "tablet" ? 768 : 1080;
 }
 
+function deviceHeight(mode: PreviewMode) {
+  return mode === "mobile" ? 800 : mode === "tablet" ? 1024 : 800;
+}
+
 function dateText(value?: Date | string | null) {
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
@@ -123,16 +127,49 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
   compact?: boolean;
 }) {
   const width = deviceWidth(mode);
-  const scaledWidth = width * zoom / 100;
+  const height = deviceHeight(mode);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [fitZoom, setFitZoom] = useState(zoom);
+  const [contentHeight, setContentHeight] = useState(height);
+  // No editor (compact) a prévia encolhe sozinha para o aparelho inteiro
+  // caber na altura visível do painel fixo; o zoom manual vira o teto.
+  useEffect(() => {
+    if (!compact) { setFitZoom(zoom); return; }
+    const box = scrollRef.current;
+    if (!box) return;
+    const measure = () => {
+      const availW = box.clientWidth - 24;
+      const availH = box.clientHeight - 24;
+      if (availW <= 0 || availH <= 0) return;
+      const fit = Math.min(zoom, Math.floor(availW / width * 100), Math.floor(availH / height * 100));
+      setFitZoom(Math.max(30, fit));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [compact, zoom, width, height]);
+  useEffect(() => {
+    const node = contentRef.current;
+    if (!node) return;
+    const measure = () => setContentHeight(Math.max(height, node.offsetHeight));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [height, config]);
+  const effectiveZoom = compact ? fitZoom : zoom;
+  const scaledWidth = width * effectiveZoom / 100;
   return <>
     {onMode && <div className="device-switcher" role="group" aria-label="Tamanho da prévia">
       <button type="button" aria-pressed={mode === "mobile"} className={mode === "mobile" ? "active" : ""} onClick={() => onMode("mobile")}><Smartphone size={14} />Mobile</button>
       <button type="button" aria-pressed={mode === "tablet"} className={mode === "tablet" ? "active" : ""} onClick={() => onMode("tablet")}><Tablet size={14} />Tablet</button>
       <button type="button" aria-pressed={mode === "desktop"} className={mode === "desktop" ? "active" : ""} onClick={() => onMode("desktop")}><Monitor size={14} />Desktop</button>
     </div>}
-    <div className={`preview-frame-scroll ${compact ? "compact" : ""}`}>
-      <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, minHeight: `${Math.max(440, width * 1.38 * zoom / 100)}px` }}>
-        <div className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${zoom / 100})`, transformOrigin: "top left" }}>
+    <div ref={scrollRef} className={`preview-frame-scroll ${compact ? "compact" : ""}`}>
+      <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, height: `${contentHeight * effectiveZoom / 100}px` }}>
+        <div ref={contentRef} className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${effectiveZoom / 100})`, transformOrigin: "top left" }}>
           <div className={`preview-device preview-device-${mode}`}>
             {mode === "mobile" && <span className="preview-device-notch" aria-hidden="true" />}
             <PresellPageView config={config} standalone displayWidth={width} preview />

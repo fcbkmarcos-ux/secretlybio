@@ -598,3 +598,15 @@ body{background:var(--orion-bg);color:var(--orion-ink)}
 .crumb,.editor-breadcrumb{color:#8a8499}.crumb strong,.editor-breadcrumb strong{color:var(--orion-ink)}
 .secure-label{color:var(--orion-muted)}
 @media(max-width:920px){.studio-sidebar,.sidebar{background:#fff!important}.live-preview-pane{position:relative;top:auto}}
+
+/* ===== Prévia fixa no topo, aparelho inteiro visível ===== */
+.editor-workspace{align-items:start}
+.live-preview-pane{position:sticky;top:84px;height:calc(100dvh - 100px);max-height:calc(100dvh - 100px);min-height:0}
+.live-preview-heading{padding:10px 14px 6px}
+.preview-browser-bar{padding:6px 12px}
+.preview-version-tabs{padding:8px 12px 0}
+.device-switcher{padding:8px 12px 10px}
+.preview-frame-scroll,.preview-frame-scroll.compact{flex:1;min-height:0;overflow:auto;padding:12px;align-items:flex-start}
+.preview-zoom-control{padding:8px 14px 2px}
+.live-preview-foot{padding:6px 14px 10px}
+@media(max-width:920px){.live-preview-pane{position:relative;top:auto;height:min(760px,calc(100dvh - 24px));max-height:none}}
