@@ -8,7 +8,7 @@ import { getPublishedPageByCustomDomain, getPublishedPageBySlug, isValidSlug } f
 import { resolvePreviewToken } from "./preview";
 import { registerAnalyticsTrackRoute } from "./analytics";
 import { registerLeadSubmitRoute } from "./leads";
-import { randomInt } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
 const escapeAttr = (value: string) => value.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
 
@@ -43,11 +43,30 @@ function lightboxScript(): string {
   return `<script>(function(){try{function text(el,sel){var n=el.querySelector(sel);return n?n.textContent:"";}function closeLb(){var lb=document.querySelector(".pv-lightbox");if(lb)lb.remove();document.body.style.overflow="";document.removeEventListener("keydown",onKey);}function onKey(e){if(e.key==="Escape")closeLb();}document.addEventListener("click",function(e){var btn=e.target&&e.target.closest?e.target.closest(".pv-highlight"):null;if(!btn||document.querySelector(".pv-lightbox"))return;var img=btn.querySelector("img");var dest=btn.getAttribute("data-destination")||"";var lb=document.createElement("div");lb.className="pv-lightbox";lb.setAttribute("role","dialog");lb.setAttribute("aria-modal","true");var label=[text(btn,"strong"),text(btn,".highlight-overlay small:not(.pv-highlight-label)")].filter(Boolean).join(" — ");if(label)lb.setAttribute("aria-label",label);var close=document.createElement("button");close.type="button";close.className="pv-lightbox-close";close.setAttribute("aria-label","Fechar");close.textContent="✕";close.addEventListener("click",closeLb);lb.appendChild(close);var media=document.createElement("div");media.className="pv-lightbox-media";if(img&&img.getAttribute("src")){var big=document.createElement("img");big.src=img.getAttribute("src");big.alt=img.getAttribute("alt")||"Imagem do destaque";media.appendChild(big);}var cap=document.createElement("div");cap.className="pv-lightbox-caption";var cat=text(btn,".highlight-overlay small:not(.pv-highlight-label)");var title=text(btn,"strong");var desc=text(btn,".highlight-overlay span");if(cat){var s=document.createElement("small");s.textContent=cat;cap.appendChild(s);}if(title){var t=document.createElement("strong");t.textContent=title;cap.appendChild(t);}if(desc){var d=document.createElement("span");d.textContent=desc;cap.appendChild(d);}if(dest){var a=document.createElement("a");a.className="pv-lightbox-reel";a.href=dest;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Ver reel no Instagram";cap.appendChild(a);}media.appendChild(cap);lb.appendChild(media);lb.addEventListener("click",function(ev){if(ev.target===lb)closeLb();});document.body.appendChild(lb);document.body.style.overflow="hidden";document.addEventListener("keydown",onKey);});}catch(e){}})();</script>`;
 }
 
-function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false): string {
+function blocksScript(copyProtection: boolean): string {
+  return `<script>(function(){try{
+  document.querySelectorAll("[data-copy-code]").forEach(function(b){b.addEventListener("click",function(){var c=b.getAttribute("data-copy-code");if(navigator.clipboard)navigator.clipboard.writeText(c);b.querySelector("small").textContent="copiado!";});});
+  document.querySelectorAll(".pv-countdown").forEach(function(el){var mode=el.getAttribute("data-countdown-mode");var end=mode==="date"?new Date(el.getAttribute("data-countdown-end")).getTime():mode==="daily"?new Date().setHours(23,59,59,999):Date.now()+Number(el.getAttribute("data-countdown-minutes")||15)*60000;
+  function tick(){var left=Math.max(0,end-Date.now());var t=Math.floor(left/1000);var parts=[Math.floor(t/86400),Math.floor(t%86400/3600),Math.floor(t%3600/60),t%60];var labels=["dias","horas","min","seg"];
+  el.innerHTML=parts.map(function(v,i){return "<span><strong>"+String(v).padStart(2,"0")+"</strong><small>"+labels[i]+"</small></span>";}).join("");}
+  tick();setInterval(tick,1000);});
+  var gate=document.querySelector("[data-age-gate]");
+  if(gate){if(localStorage.getItem("lm-age-ok")==="1")gate.remove();
+  else gate.querySelector("[data-age-confirm]").addEventListener("click",function(){localStorage.setItem("lm-age-ok","1");gate.remove();});}
+  ${copyProtection ? 'document.addEventListener("contextmenu",function(e){e.preventDefault();});document.addEventListener("selectstart",function(e){e.preventDefault();});' : ""}
+  }catch(e){}})();</script>`;
+}
+function trackingScript(gaId: string, pixelId: string): string {
+  let out = "";
+  if (/^G-[A-Z0-9]+$/i.test(gaId)) out += `<script async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","${gaId}");</script>`;
+  if (/^\d+$/.test(pixelId)) out += `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");fbq("init","${pixelId}");fbq("track","PageView");</script>`;
+  return out;
+}
+function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false, extra = ""): string {
   const banner = previewBanner
     ? `<div style="background:#6366F1;color:#fff;text-align:center;font:600 13px/1.4 'DM Sans',sans-serif;padding:10px 16px">Prévia compartilhada — isto é um rascunho, não a página pública.</div>`
     : "";
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#100e14" /><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}" /><!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body>${banner}${body}${lightboxScript()}${analyticsSlug ? analyticsScript(analyticsSlug, analytics?.variant, analytics?.source) : ""}</body></html>`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#100e14" /><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}" /><!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body>${banner}${body}${extra}${lightboxScript()}${analyticsSlug ? analyticsScript(analyticsSlug, analytics?.variant, analytics?.source) : ""}</body></html>`;
 }
 
 export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPublishedPageBySlug>>>): Partial<PageSeo> {
@@ -91,7 +110,7 @@ export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPu
       ? `Foto de ${profile.name.trim()}`
       : visibleHighlight ? "Imagem de projeto em destaque" : "LinkMach",
     imageUrl,
-    robots: "index,follow",
+    robots: pageSeo.noindex ? "noindex,nofollow" : "index,follow",
     canonicalPath: `/p/${page.slug}`,
     status: 200,
   };
@@ -111,7 +130,7 @@ function previewDemoPage() {
   ];
   config.buttons = [
     {
-      id: "demo-contact", internalName: "Contato", title: "Vamos conversar", description: "Agende uma conversa sobre seu próximo projeto", url: "https://example.com/contato", icon: "arrow", iconPosition: "right", enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
+      id: "demo-contact", internalName: "Contato", title: "Vamos conversar", description: "Agende uma conversa sobre seu próximo projeto", url: "https://example.com/contato", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconPosition: "right", enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
       style: { backgroundType: "gradient", backgroundColor: "#d49cff", gradientStart: "#d49cff", gradientEnd: "#ff7eb6", textColor: "#21132c", width: "full", height: 52, fontSize: 13, fontWeight: 700, borderRadius: 12, borderColor: "#59495f", borderWidth: 1, shadow: 16, glow: 12, animation: "none", marginTop: 0, marginBottom: 0 },
     },
   ];
@@ -122,6 +141,30 @@ function previewDemoPage() {
   return { slug: "demo", publishedConfig: config };
 }
 
+function protectionBlock(req: Request, config: { protection: { botFilter: string; allowedCountries: string; blockedCountries: string; scheduleEnabled: boolean; scheduleDays: string; scheduleStart: string; scheduleEnd: string; expiresAt: string } }): string | null {
+  const p = config.protection; const ua = String(req.headers["user-agent"] || "");
+  if (p.expiresAt && Date.now() > new Date(p.expiresAt).getTime()) return "Esta página expirou.";
+  const bot = /bot|crawler|spider|headless|curl|wget|python-requests/i.test(ua);
+  const searchBot = /googlebot|bingbot|duckduckbot/i.test(ua);
+  if (bot && (p.botFilter === "strict" || (p.botFilter === "normal" && !searchBot) || (p.botFilter === "light" && /headless|curl|wget/i.test(ua)))) return "Acesso bloqueado.";
+  const country = String(req.headers["cf-ipcountry"] || req.headers["x-vercel-ip-country"] || "").toUpperCase();
+  const list = (v: string) => v.split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
+  if (country && list(p.blockedCountries).includes(country)) return "Página indisponível no seu país.";
+  if (country && list(p.allowedCountries).length && !list(p.allowedCountries).includes(country)) return "Página indisponível no seu país.";
+  if (p.scheduleEnabled) {
+    const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    if (!list(p.scheduleDays).includes(String(now.getDay())) || hhmm < p.scheduleStart || hhmm > p.scheduleEnd) return "Fora do horário de funcionamento.";
+  }
+  return null;
+}
+const gateCookie = (slug: string) => `lm_gate_${slug.replace(/[^a-z0-9]/gi, "_")}`;
+function hasGateCookie(req: Request, slug: string, hash: string): boolean {
+  const raw = String(req.headers.cookie || "").split(";").map(x => x.trim()).find(x => x.startsWith(`${gateCookie(slug)}=`));
+  if (!raw) return false;
+  const value = raw.slice(gateCookie(slug).length + 1);
+  return value.length === hash.length && timingSafeEqual(Buffer.from(value), Buffer.from(hash));
+}
 export function registerPublicPresellRoute(app: Express, getStylesheetHref: () => string) {
   registerAnalyticsTrackRoute(app);
   registerLeadSubmitRoute(app);
@@ -180,6 +223,18 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       next();
     }
   });
+  app.post("/p/:slug/gate", async (req: Request, res: Response) => {
+    const slug = String(req.params.slug || "").toLowerCase();
+    const page = isValidSlug(slug) ? await getPublishedPageBySlug(slug) : null;
+    const hash = page?.publishedConfig.protection.passwordHash ?? "";
+    const password = String((req.body as { password?: unknown })?.password ?? "");
+    const digest = createHash("sha256").update(password).digest("hex");
+    if (!page || !hash || digest.length !== hash.length || !timingSafeEqual(Buffer.from(digest), Buffer.from(hash))) {
+      res.redirect(303, `/p/${slug}?senha=erro`); return;
+    }
+    res.setHeader("Set-Cookie", `${gateCookie(slug)}=${hash}; Path=/p/${slug}; HttpOnly; SameSite=Lax; Max-Age=86400`);
+    res.redirect(303, `/p/${slug}`);
+  });
   app.get("/p/:slug", async (req: Request, res: Response) => {
     const slug = String(req.params.slug || "").toLowerCase();
     const stylesheetHref = getStylesheetHref();
@@ -198,6 +253,17 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
         res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(errorHtml);
         return;
       }
+      const blocked = protectionBlock(req, page.publishedConfig);
+      if (blocked) {
+        res.status(403).set({ "Cache-Control": "no-store" }).type("html").send(renderPublicErrorDocument("Página indisponível | LinkMach", blocked, stylesheetHref, 403));
+        return;
+      }
+      const passwordHash = page.publishedConfig.protection.passwordHash;
+      if (passwordHash && !hasGateCookie(req, page.slug, passwordHash)) {
+        const wrong = req.query.senha === "erro";
+        res.status(401).set({ "Cache-Control": "no-store" }).type("html").send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Página protegida | LinkMach</title><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}"></head><body><main style="max-width:380px;margin:12vh auto;padding:28px;font-family:sans-serif;text-align:center"><h1>Página protegida</h1><p>Digite a senha para continuar.</p>${wrong ? '<p role="alert">Senha incorreta.</p>' : ""}<form method="post" action="/p/${page.slug}/gate"><input type="password" name="password" required style="width:100%;padding:14px;border-radius:12px" aria-label="Senha"><button style="width:100%;padding:14px;margin-top:12px;border-radius:12px">Entrar</button></form></main></body></html>`);
+        return;
+      }
       // Origem UTM: ?utm_source=... tem prioridade; sem ela, o referrer.
       const utmSource = normalizeUtmSource(typeof req.query.utm_source === "string" ? req.query.utm_source : undefined)
         ?? sourceFromReferrer(req.headers.referer);
@@ -209,7 +275,8 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       const leadSubmitted = req.query.lead === "ok";
       const leadError = req.query.lead === "erro";
       const body = renderToStaticMarkup(createElement(PresellPageView, { config: page.publishedConfig, standalone: true, slug: page.slug, utmSource, abVariant, leadSubmitted, leadError }));
-      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }), `/p/${page.slug}`, publicMetadata(page));
+      const extra = blocksScript(page.publishedConfig.protection.copyProtection) + trackingScript(page.publishedConfig.seo.gaId, page.publishedConfig.seo.metaPixelId);
+      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }, false, extra), `/p/${page.slug}`, publicMetadata(page));
       res.status(200).set({
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",

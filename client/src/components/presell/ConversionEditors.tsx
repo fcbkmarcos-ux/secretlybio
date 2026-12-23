@@ -1,6 +1,6 @@
 import type { PresellConfig } from "@shared/presell";
 import type { ConfigSetter } from "./editor-utils";
-import { ColorField, Field, Group, Toggle } from "./EditorControls";
+import { ColorField, Field, Group, SelectField, Toggle } from "./EditorControls";
 
 /**
  * Conversão: captura de lead, teste A/B do botão principal e SEO por
@@ -48,6 +48,40 @@ export function SeoEditor({ config, setConfig }: { config: PresellConfig; setCon
       <Field label="Título da página" value={seo.title} maxLength={160} placeholder="Ex.: Maria Silva | Links e projetos" onChange={value => update("title", value)} help="Aparece na aba do navegador e no compartilhamento." />
       <Field label="Descrição" value={seo.description} maxLength={300} multiline placeholder="Ex.: Conheça meus projetos e fale comigo no WhatsApp." onChange={value => update("description", value)} help="Texto do cartão de compartilhamento (WhatsApp, Instagram, Google)." />
       <Field label="Imagem de compartilhamento (URL HTTPS)" value={seo.imageUrl} maxLength={2048} placeholder="https://…/imagem.jpg" onChange={value => update("imageUrl", value)} help="Vazia, usa a foto de perfil ou o primeiro destaque com imagem." />
+      <Field label="Google Analytics (G-...)" value={seo.gaId} maxLength={40} onChange={value => update("gaId", value.trim())} />
+      <Field label="Meta Pixel (só números)" value={seo.metaPixelId} maxLength={40} onChange={value => update("metaPixelId", value.replace(/\D/g, ""))} />
     </div>
+    <Toggle label="Esconder dos buscadores (noindex)" checked={seo.noindex} onChange={value => update("noindex", value)} />
+  </Group>;
+}
+
+export function ProtectionEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+  const p = config.protection;
+  const update = <K extends keyof typeof p>(key: K, value: (typeof p)[K]) =>
+    setConfig(prev => ({ ...prev, protection: { ...prev.protection, [key]: value } }));
+  const setPassword = async (value: string) => {
+    if (!value) return update("passwordHash", "");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    update("passwordHash", [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join(""));
+  };
+  return <Group title="Proteção da página" description="+18, senha, filtro de robô/país, horário e expiração.">
+    <Toggle label="Pedir confirmação de idade (+18)" checked={p.ageGate} onChange={v => update("ageGate", v)} />
+    <div className="editor-fields-grid">
+      <Field label={p.passwordHash ? "Senha ativa — digite para trocar, vazio remove" : "Senha da página (opcional)"} type="password" value="" maxLength={128} onChange={v => void setPassword(v)} help="Guardada só como hash; quem abre digita a senha." />
+      <SelectField label="Filtro de robô" value={p.botFilter} options={[
+        { value: "off", label: "Desligado" }, { value: "light", label: "Leve" },
+        { value: "normal", label: "Normal" }, { value: "strict", label: "Rigoroso" },
+      ]} onChange={v => update("botFilter", v)} />
+      <Field label="Países permitidos (BR, PT… vazio = todos)" value={p.allowedCountries} maxLength={500} onChange={v => update("allowedCountries", v.toUpperCase())} />
+      <Field label="Países bloqueados" value={p.blockedCountries} maxLength={500} onChange={v => update("blockedCountries", v.toUpperCase())} />
+      <Field label="Expira em" type="datetime-local" value={p.expiresAt} onChange={v => update("expiresAt", v)} />
+    </div>
+    <Toggle label="Horário de funcionamento" checked={p.scheduleEnabled} onChange={v => update("scheduleEnabled", v)} />
+    {p.scheduleEnabled && <div className="editor-fields-grid">
+      <Field label="Dias (0=dom … 6=sáb)" value={p.scheduleDays} maxLength={40} onChange={v => update("scheduleDays", v)} />
+      <Field label="Abre às" type="time" value={p.scheduleStart} onChange={v => update("scheduleStart", v)} />
+      <Field label="Fecha às" type="time" value={p.scheduleEnd} onChange={v => update("scheduleEnd", v)} />
+    </div>}
+    <Toggle label="Proteção contra cópia (clique direito/seleção)" checked={p.copyProtection} onChange={v => update("copyProtection", v)} />
   </Group>;
 }

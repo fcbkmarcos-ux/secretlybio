@@ -4,8 +4,8 @@ import {
 import { SiFacebook, SiInstagram, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
 import React, { type CSSProperties, type ReactNode } from "react";
-import type { PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
-import { validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
+import type { PresellBlock, PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
+import { buttonDestination, validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -143,7 +143,7 @@ function ButtonContent({ config, item }: { config: PresellConfig; item: PresellC
       <strong style={textStyle(titleStyle)}>{item.title}</strong>
       {item.description && <small style={textStyle(config.textStyles.buttonDescription)}>{item.description}</small>}
     </span>
-    {item.icon !== "none" && item.iconPosition === "right" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
+    {item.icon !== "none" && item.iconPosition === "right" && Icon && config.appearance.buttonArrow && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
   </>;
 }
 
@@ -189,7 +189,11 @@ function PublicSocials({ config, utmSource }: { config: PresellConfig; utmSource
 }
 
 function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b" }) {
-  const items = config.buttons.filter(item => item.enabled && item.visible && item.title.trim() && safeHref(item.url));
+  const now = Date.now();
+  const items = config.buttons.filter(item => item.enabled && item.visible && item.title.trim() && safeHref(buttonDestination(item))
+    && (item.visibleFrom === "any" || (item.visibleFrom === "direct" ? !utmSource : utmSource === item.visibleFrom))
+    && (!item.showFrom || now >= new Date(item.showFrom).getTime())
+    && (!item.showUntil || now <= new Date(item.showUntil).getTime()));
   if (!items.length) return null;
   // Teste A/B: só o botão principal (o 1º) tem variante B. Sem login, sem
   // etapas: a variante é sorteada no servidor a cada carregamento.
@@ -207,16 +211,23 @@ function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig
         ? ab.variantBBackgroundColor
         : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
       const textColor = isMain ? ab.variantBTextColor : style.textColor;
+      const shape = config.appearance.buttonShape;
+      const sizeScale = config.appearance.buttonSize === "small" ? 0.85 : config.appearance.buttonSize === "large" ? 1.2 : 1;
       const buttonStyle: CSSProperties = {
-        width: style.width === "full" ? "100%" : "auto", minHeight: `${style.height}px`,
+        width: config.appearance.buttonWidth === "auto" || style.width === "auto" ? "auto" : "100%",
+        minHeight: `${Math.round(style.height * sizeScale)}px`, textAlign: config.appearance.buttonTextAlign,
         marginTop: `${style.marginTop}px`, marginBottom: `${style.marginBottom}px`,
-        borderRadius: `${style.borderRadius}px`, border: `${style.borderWidth}px solid ${style.borderColor}`,
-        background, color: style.textColor, fontSize: `${style.fontSize}px`, fontWeight: style.fontWeight,
-        boxShadow: `0 ${Math.max(1, style.shadow / 3)}px ${style.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${style.borderColor}55, 0 0 ${style.glow}px ${style.gradientStart}55`,
+        borderRadius: shape === "pill" ? "999px" : shape === "square" ? "4px" : `${style.borderRadius}px`, border: `${style.borderWidth}px solid ${style.borderColor}`,
+        background: shape === "outline" ? "transparent" : shape === "glass" ? `${config.appearance.buttonColor}33` : background,
+        color: style.textColor, fontSize: `${Math.round(style.fontSize * sizeScale)}px`, fontWeight: style.fontWeight,
+        backdropFilter: shape === "glass" ? "blur(10px)" : undefined,
+        boxShadow: !config.appearance.buttonShadow ? "none" : shape === "shadow"
+          ? `0 14px 34px #000c, 0 0 ${style.glow}px ${style.gradientStart}88`
+          : `0 ${Math.max(1, style.shadow / 3)}px ${style.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${style.borderColor}55, 0 0 ${style.glow}px ${style.gradientStart}55`,
       };
       return <a
         className={`public-cta pv-button ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} ${item.iconPosition === "left" ? "pv-icon-left" : ""}`}
-        key={item.id} href={taggedHref(item.url, utmSource)} target={item.openInNewTab ? "_blank" : undefined}
+        key={item.id} href={taggedHref(buttonDestination(item), utmSource)} target={item.openInNewTab ? "_blank" : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
@@ -379,6 +390,64 @@ function LeadForm({ config, slug, leadSubmitted, leadError, preview = false }: {
   </section>;
 }
 
+
+function Countdown({ block }: { block: PresellBlock }) {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    const target = () => {
+      if (block.countdownMode === "date") return new Date(block.countdownEndAt).getTime();
+      if (block.countdownMode === "daily") { const d = new Date(); d.setHours(23, 59, 59, 999); return d.getTime(); }
+      return Date.now() + block.countdownMinutes * 60000;
+    };
+    const end = target();
+    const tick = () => setLeft(Math.max(0, end - Date.now()));
+    tick(); const timer = setInterval(tick, 1000); return () => clearInterval(timer);
+  }, [block.countdownMode, block.countdownMinutes, block.countdownEndAt]);
+  if (left === null) return <div className="pv-countdown" data-countdown-mode={block.countdownMode} data-countdown-minutes={block.countdownMinutes} data-countdown-end={block.countdownEndAt}>--:--</div>;
+  if (left <= 0 && block.expiredText) return <p className="pv-block-expired">{block.expiredText}</p>;
+  const total = Math.floor(left / 1000);
+  const parts = [Math.floor(total / 86400), Math.floor(total % 86400 / 3600), Math.floor(total % 3600 / 60), total % 60];
+  return <div className="pv-countdown" data-countdown-mode={block.countdownMode} data-countdown-minutes={block.countdownMinutes} data-countdown-end={block.countdownEndAt} aria-live="off">
+    {parts.map((part, i) => <span key={i}><strong>{String(part).padStart(2, "0")}</strong><small>{["dias", "horas", "min", "seg"][i]}</small></span>)}
+  </div>;
+}
+
+function PublicBlocks({ config, utmSource }: { config: PresellConfig; utmSource?: UtmSource | null }) {
+  const blocks = (config.blocks ?? []).filter(b => b.enabled && b.visible);
+  if (!blocks.length) return null;
+  return <section className="pv-blocks" aria-label="Blocos">{blocks.map(block => {
+    const cta = block.buttonLabel.trim() && safeHref(block.destination)
+      ? <a className="pv-block-cta" href={taggedHref(block.destination, utmSource)} target="_blank" rel="noopener noreferrer" data-analytics-event="button_click" data-analytics-id={block.id}>{block.buttonLabel}</a> : null;
+    const head = <>{block.title && <h2>{block.title}</h2>}{block.subtitle && <p>{block.subtitle}</p>}</>;
+    switch (block.type) {
+      case "separator": return <hr key={block.id} className="pv-block-separator" />;
+      case "spacer": return <div key={block.id} className={`pv-block-spacer pv-spacer-${block.size}`} aria-hidden="true" />;
+      case "text": return <div key={block.id} className={`pv-block pv-block-text pv-size-${block.size}`} style={{ textAlign: block.alignment }}>{head}{block.text && <p>{block.text}</p>}</div>;
+      case "presence": return <div key={block.id} className="pv-block pv-presence">
+        {block.imageUrl && <img src={block.imageUrl} alt="" width={48} height={48} />}
+        <div><strong><span className="pv-online-dot" aria-hidden="true" />{block.title || "Online agora"}</strong>
+        {(block.subtitle || block.text) && <p>{block.subtitle || block.text}</p>}</div></div>;
+      case "countdown": return <div key={block.id} className="pv-block">{head}<Countdown block={block} />{cta}</div>;
+      case "coupon": return <div key={block.id} className="pv-block pv-coupon">{head}
+        {block.code && <button type="button" className="pv-coupon-code" data-copy-code={block.code} onClick={() => { void navigator.clipboard?.writeText(block.code); toast.success("Cupom copiado."); }}>{block.code}<small>toque para copiar</small></button>}{cta}</div>;
+      case "previews": return <div key={block.id} className="pv-block">{head}
+        <div className={`pv-previews pv-previews-${block.layout}`}>{block.items.filter(i => i.imageUrl).map(item => {
+          const inner = <>{item.badge && <span className="pv-preview-badge">{item.badge}</span>}<img src={item.imageUrl} alt={item.text || "Prévia"} loading="lazy" />{item.text && <span>{item.text}</span>}</>;
+          return safeHref(item.destination)
+            ? <a key={item.id} href={taggedHref(item.destination, utmSource)} target="_blank" rel="noopener noreferrer">{inner}</a>
+            : <div key={item.id}>{inner}</div>;
+        })}</div>{cta}</div>;
+      case "testimonials": return <div key={block.id} className="pv-block">{head}
+        {block.items.map(item => <blockquote key={item.id} className="pv-testimonial">
+          {item.imageUrl && <img src={item.imageUrl} alt="" width={40} height={40} />}
+          <div>{item.rating > 0 && <span aria-label={`${item.rating} de 5 estrelas`}>{"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}</span>}
+          <p>{item.text}</p>{item.name && <footer>{item.name}</footer>}</div></blockquote>)}</div>;
+      case "faq": return <div key={block.id} className="pv-block">{head}
+        {block.items.filter(i => i.question).map(item => <details key={item.id} className="pv-faq"><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div>;
+    }
+  })}</section>;
+}
+
 function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean }): ReactNode {
   const profile = config.profile;
   const independentBadge = id === "status" && profile.visibility.badge && Boolean(profile.badge.trim());
@@ -398,8 +467,11 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
     case "name": {
       if (!isSectionVisible(config, "name")) return null;
       const hasPublicName = profile.visibility.name && config.textStyles.name.visible && profile.name.trim();
-      const headingStyle = textStyle({ ...config.textStyles.name, visible: true });
-      return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}</h1>;
+      const headingStyle = { ...textStyle({ ...config.textStyles.name, visible: true }),
+        fontFamily: `'${config.appearance.nameFontFamily}', sans-serif`,
+        fontSize: `${config.appearance.nameFontSize === "small" ? 22 : config.appearance.nameFontSize === "large" ? 36 : 28}px`,
+        fontWeight: config.appearance.nameBold ? 800 : 500 };
+      return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}{hasPublicName && profile.showVerified && <span className="pv-verified" aria-label="Verificado" title="Verificado">✓</span>}</h1>;
     }
     case "handle": return profile.visibility.handle && profile.handle.trim() ? <div key={id} className="handle" style={textStyle(config.textStyles.handle)}>{profile.handle}</div> : null;
     case "subtitle": return profile.visibility.subtitle && profile.subtitle.trim() ? <p key={id} className="pv-subtitle" style={textStyle(config.textStyles.subtitle)}>{profile.subtitle}</p> : null;
@@ -408,6 +480,7 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
     case "buttons": return profile.visibility.buttons ? <PublicButtons key={id} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} /> : null;
     case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;
     case "highlights": return profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "blocks": return profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
     case "footer": return profile.visibility.footer && profile.footer.trim() ? <footer key={id} className="public-footer" style={textStyle(config.textStyles.footer)}>{profile.footer.split("✦").map((part, i) => <span key={`${i}-${part}`}>{i > 0 && <b aria-hidden="true">✦</b>}{part}</span>)}</footer> : null;
   }
 }
@@ -416,8 +489,8 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
 function whatsappTarget(config: PresellConfig): { href: string; id: string; event: string } | null {
   const social = config.socials.find(item => item.enabled && item.network === "whatsapp" && safeHref(item.url));
   if (social) return { href: social.url, id: social.id, event: "social_click" };
-  const button = config.buttons.find(item => item.enabled && item.visible && /wa\.me|api\.whatsapp\.com|whatsapp\.com\/send/i.test(item.url) && safeHref(item.url));
-  if (button) return { href: button.url, id: button.id, event: "button_click" };
+  const button = config.buttons.find(item => item.enabled && item.visible && /wa\.me|api\.whatsapp\.com|whatsapp\.com\/send/i.test(buttonDestination(item)) && safeHref(buttonDestination(item)));
+  if (button) return { href: buttonDestination(button), id: button.id, event: "button_click" };
   return null;
 }
 
@@ -429,7 +502,9 @@ function MachBoxSeal() {
 }
 
 export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
-  const orderedSections = config.layout.sectionOrder.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError }));
+  const order = config.layout.sectionOrder.includes("blocks") ? config.layout.sectionOrder
+    : [...config.layout.sectionOrder.filter(id => id !== "footer"), "blocks" as const, ...(config.layout.sectionOrder.includes("footer") ? ["footer" as const] : [])];
+  const orderedSections = order.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError }));
   const whatsapp = whatsappTarget(config);
   const style: CSSProperties = {
     ...pageBackground(config),
@@ -440,13 +515,19 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
     gap: `${config.layout.spacingVertical}px`,
   };
   return <div className={standalone ? "public-page-host" : undefined}>
-    <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
+    <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
+      {config.appearance.headerLayout === "cover" && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" /></div>}
+      {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}
       <div className="pv-ambient pv-ambient-one" aria-hidden="true" />
       <div className="pv-ambient pv-ambient-two" aria-hidden="true" />
       <div className="pv-content" style={{ width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center", gap: `${config.layout.spacingVertical}px` }}>
         {orderedSections}
         {standalone && (slug || preview) && <LeadForm config={config} slug={slug} leadSubmitted={leadSubmitted} leadError={leadError} preview={preview} />}
-        {standalone && <MachBoxSeal />}
+        {standalone && config.appearance.showMachBoxSeal && <MachBoxSeal />}
+        {standalone && config.protection.ageGate && !preview && <div className="pv-age-gate" data-age-gate role="dialog" aria-modal="true" aria-label="Conteúdo para maiores de 18 anos">
+          <div><span className="pv-age-badge">+18</span><h2>Conteúdo para maiores de 18 anos</h2>
+          <p>Confirme sua idade para continuar.</p>
+          <button type="button" data-age-confirm>Tenho +18 anos</button></div></div>}
       </div>
       {standalone && whatsapp && <a className="pv-whatsapp-fixed" href={taggedHref(whatsapp.href, utmSource)} target="_blank" rel="noopener noreferrer" data-analytics-event={whatsapp.event} data-analytics-id={whatsapp.id} aria-label="Chamar no WhatsApp">
         <SiWhatsapp size={20} aria-hidden="true" />

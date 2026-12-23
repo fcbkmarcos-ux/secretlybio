@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, ArrowUpRight, Check, ChevronDown, Copy, Eye, ExternalLink, FileImage, LayoutDashboard,
-  LogOut, Monitor, Pencil, Redo2, Save, ShieldCheck, Smartphone, Tablet, Undo2,
+  LogOut, Monitor, Pencil, Redo2, ShieldCheck, Smartphone, Tablet, Undo2,
   Share2, UploadCloud, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,7 +16,8 @@ import type { ConfigSetter } from "@/components/presell/editor-utils";
 import { PresellPageView } from "@/components/presell/PresellPageView";
 import { PageAnalytics } from "@/components/presell/AnalyticsPanel";
 import { LeadsPanel } from "@/components/presell/LeadsPanel";
-import { AbTestEditor, LeadCaptureEditor, SeoEditor } from "@/components/presell/ConversionEditors";
+import { AbTestEditor, LeadCaptureEditor, ProtectionEditor, SeoEditor } from "@/components/presell/ConversionEditors";
+import { BlocksEditor } from "@/components/presell/BlocksEditor";
 
 const ProfileEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.ProfileEditor })));
 const PhotosEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.PhotosEditor })));
@@ -30,22 +31,18 @@ const SettingsEditor = lazy(() => import("@/components/presell/SettingsEditor").
 const LoginScreen = lazy(() => import("./Home").then(module => ({ default: module.LoginScreen })));
 
 type OwnedPage = inferRouterOutputs<AppRouter>["presell"]["pages"]["get"];
-type SectionId = "overview" | "profile" | "photos" | "texts" | "socials" | "buttons" | "highlights" | "appearance" | "layout" | "leads" | "settings";
+type SectionId = "overview" | "profile" | "content" | "appearance" | "leads" | "protection" | "settings";
 type PreviewMode = "mobile" | "tablet" | "desktop";
 type SaveState = "saved" | "pending" | "saving" | "error";
 
 const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutDashboard; summary: string }> = [
-  { id: "overview", title: "Visão geral", Icon: LayoutDashboard, summary: "Resumo desta presell" },
-  { id: "profile", title: "Perfil", Icon: Pencil, summary: "Nome, descrição e visibilidade" },
-  { id: "photos", title: "Fotos", Icon: FileImage, summary: "Imagens e acervo independente" },
-  { id: "texts", title: "Textos", Icon: Pencil, summary: "Conteúdo e estilo por texto" },
-  { id: "socials", title: "Redes sociais", Icon: UploadCloud, summary: "Logos e links próprios" },
-  { id: "buttons", title: "Links", Icon: ArrowUpRight, summary: "Ações e estilos independentes" },
-  { id: "highlights", title: "Destaques", Icon: Eye, summary: "Projetos e destinos" },
-  { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Cores, fundo, efeitos e temas" },
-  { id: "layout", title: "Layout", Icon: ChevronDown, summary: "Ordem, medidas e seções" },
-  { id: "leads", title: "Leads", Icon: Users, summary: "Clientes, captura, teste A/B e SEO" },
-  { id: "settings", title: "Configurações", Icon: ShieldCheck, summary: "Slug, domínio, histórico e backups" },
+  { id: "overview", title: "Visão geral", Icon: LayoutDashboard, summary: "Resumo e desempenho" },
+  { id: "profile", title: "Perfil", Icon: Pencil, summary: "Foto, nome, bio e redes sociais" },
+  { id: "content", title: "Conteúdo", Icon: ArrowUpRight, summary: "Botões, destaques e blocos" },
+  { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Modelos, cores, fundo, cabeçalho e botões" },
+  { id: "leads", title: "Leads", Icon: Users, summary: "Captura, contatos e teste A/B" },
+  { id: "protection", title: "Proteção e SEO", Icon: ShieldCheck, summary: "+18, senha, filtros, SEO e pixels" },
+  { id: "settings", title: "Configurações", Icon: ShieldCheck, summary: "Endereço, domínio e cópias" },
 ];
 
 function deviceWidth(mode: PreviewMode) {
@@ -144,16 +141,10 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
   </>;
 }
 
-function EditorOverview({ page, saveState, activeItems, onOpenSettings }: {
-  page: OwnedPage;
-  saveState: SaveState;
-  activeItems: number;
-  onOpenSettings: () => void;
-}) {
+function EditorOverview({ page, saveState, activeItems }: { page: OwnedPage; saveState: SaveState; activeItems: number }) {
   return <>
     <div className="editor-welcome-card"><div><span className="eyebrow">SECRET LY INDIVIDUAL</span><h3>Construa uma página com a sua cara.</h3><p>Edite, confira a prévia e mantenha o rascunho seguro antes de publicar.</p></div><div className="welcome-mark">✦</div></div>
     <div className="editor-stat-grid"><div className="editor-stat"><span>ESTADO</span><strong className={`save-state-inline ${saveState}`}><i />{page.status === "published" ? "Publicada" : "Rascunho"}</strong><small>{page.status === "published" ? `Publicada em ${dateText(page.publishedAt)}` : "Somente você pode ver o rascunho"}</small></div><div className="editor-stat"><span>ELEMENTOS ATIVOS</span><strong>{activeItems}</strong><small>Redes, botões e destaques configurados</small></div><div className="editor-stat"><span>AUTO-SALVAMENTO</span><strong className={`save-state-inline ${saveState}`}><i />{stateMessage(saveState)}</strong><small>Banco da conta · atualizado em {dateText(page.updatedAt)}</small></div></div>
-    <div className="editor-overview-actions"><button type="button" onClick={onOpenSettings}><ShieldCheck size={17} /><span><strong>Configure endereço e publicação</strong><small>Escolha um slug, verifique disponibilidade e gerencie snapshots.</small></span><ArrowUpRight size={16} /></button><div className="editor-overview-note"><Check size={16} /> O rascunho e a versão publicada são armazenados separadamente.</div></div>
     <PageAnalytics pageId={page.id} />
   </>;
 }
@@ -191,7 +182,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const canRedo = timelineVersion >= 0 && timelineRef.current.future.length > 0;
   const images = imagesQuery.data ?? [];
   const previewConfig = previewVersion === "published" && page.status === "published" && page.publishedConfig ? page.publishedConfig : config;
-  const activeItems = config.socials.filter(item => item.enabled).length + config.buttons.filter(item => item.enabled && item.visible).length + config.highlights.filter(item => item.enabled && item.visible).length;
+  const activeItems = config.socials.filter(item => item.enabled).length + config.buttons.filter(item => item.enabled && item.visible).length + config.highlights.filter(item => item.enabled && item.visible).length + (config.blocks ?? []).filter(item => item.enabled && item.visible).length;
   const sectionTitle = editorSections.find(item => item.id === section)?.title ?? "Visão geral";
 
   useEffect(() => { configRef.current = config; }, [config]);
@@ -436,7 +427,6 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
           <button type="button" className="toolbar-icon" aria-label="Refazer" title="Refazer (Ctrl/⌘+Shift+Z)" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
           {/* O botão "Prévia" foi removido daqui: a prévia ao vivo já está ao
               lado e o próprio painel tem o botão de abrir em nova aba. */}
-          <button type="button" className="toolbar-save" disabled={saveDraft.isPending} onClick={() => void manualSave()}><Save size={15} />Salvar</button>
           {page.status === "published" ? <button type="button" className="toolbar-unpublish" disabled={publishing} onClick={() => void unpublish()}><X size={15} />Despublicar</button> : null}
           <button type="button" className="toolbar-publish" disabled={publishing || publishPage.isPending} onClick={() => void publish()}><ArrowUpRight size={15} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
         </div>
@@ -447,20 +437,16 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
           <div className="editor-page-heading"><div><p className="eyebrow">LINKMACH <span>•</span> {activeItems} ELEMENTOS ATIVOS</p><h1>{sectionTitle}</h1><p>{editorSections.find(item => item.id === section)?.summary}. As alterações aparecem na prévia e são salvas automaticamente.</p></div><button type="button" className="preview-collapse" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)}>{showPreview ? "Ocultar prévia" : "Mostrar prévia"}</button></div>
 
           <div className="editor-section-content">
-            {section === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} onOpenSettings={() => setSection("settings")} />}
-            {section === "profile" && <LazyEditorSection><ProfileEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
-            {section === "photos" && <LazyEditorSection><PhotosEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /></LazyEditorSection>}
-            {section === "texts" && <LazyEditorSection><TextsEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
-            {section === "socials" && <LazyEditorSection><SocialsEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
-            {section === "buttons" && <LazyEditorSection><ButtonsEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
-            {section === "highlights" && <LazyEditorSection><HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /></LazyEditorSection>}
-            {section === "appearance" && <LazyEditorSection><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /></LazyEditorSection>}
-            {section === "layout" && <LazyEditorSection><LayoutEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
-            {section === "leads" && <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /><SeoEditor config={config} setConfig={setConfig} /></>}
+            {section === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} />}
+            {section === "profile" && <LazyEditorSection><ProfileEditor config={config} setConfig={setConfig} /><PhotosEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><SocialsEditor config={config} setConfig={setConfig} /><details className="advanced-details"><summary>Estilo fino dos textos (avançado)</summary><TextsEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
+            {section === "content" && <LazyEditorSection><ButtonsEditor config={config} setConfig={setConfig} /><HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><BlocksEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "appearance" && <LazyEditorSection><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><details className="advanced-details"><summary>Ordem e medidas da página (avançado)</summary><LayoutEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
+            {section === "leads" && <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /></>}
+            {section === "protection" && <><ProtectionEditor config={config} setConfig={setConfig} /><SeoEditor config={config} setConfig={setConfig} /></>}
             {section === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /></LazyEditorSection>}
           </div>
           {imagesQuery.error && <p role="alert" className="form-error">Não foi possível carregar o acervo: {imagesQuery.error.message}</p>}
-          <div className="editor-footer-status"><span className={`editor-save-indicator ${saveState}`}><i />{stateMessage(saveState)}</span><span>Rascunho salvo em {dateText(page.updatedAt)}</span><button type="button" onClick={() => void returnToDashboard()}>Voltar ao painel</button></div>
+          <div className="editor-footer-status"><span>Rascunho salvo automaticamente · {dateText(page.updatedAt)}</span></div>
         </section>
 
         {showPreview && <aside className="live-preview-pane" aria-label="Prévia ao vivo">

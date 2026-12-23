@@ -9,13 +9,65 @@ import { moveItem, sectionTitles, type ConfigSetter } from "./editor-utils";
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
 
-type AppearancePreset = Pick<PresellConfig["appearance"], "backgroundType" | "backgroundColor" | "gradientStart" | "gradientEnd" | "gradientDirection" | "brightness" | "accent" | "accent2" | "textColor" | "buttonColor" | "borderColor" | "highlightColor" | "transparency" | "blur" | "cardStyle" | "fontFamily">;
-const presets: Array<{ name: string; hint: string; swatches: [string, string, string]; settings: AppearancePreset }> = [
-  { name: "Midnight Blue", hint: "azul elétrico e violeta", swatches: ["#09090B", "#6366F1", "#8B5CF6"], settings: { backgroundType: "radial", backgroundColor: "#09090B", gradientStart: "#09090B", gradientEnd: "#18181D", gradientDirection: 135, brightness: 0.24, accent: "#6366F1", accent2: "#8B5CF6", textColor: "#FFFFFF", buttonColor: "#6366F1", borderColor: "#27272A", highlightColor: "#E4E4E7", transparency: 0.08, blur: 10, cardStyle: "glass", fontFamily: "DM Sans" } },
-  { name: "Oceano", hint: "Azul profundo e menta", swatches: ["#071720", "#65d5cb", "#6aa8fa"], settings: { backgroundType: "radial", backgroundColor: "#071720", gradientStart: "#071720", gradientEnd: "#143a49", gradientDirection: 135, brightness: 0.26, accent: "#65d5cb", accent2: "#6aa8fa", textColor: "#f1fbfc", buttonColor: "#65d5cb", borderColor: "#3a6671", highlightColor: "#a8e9e3", transparency: 0.08, blur: 12, cardStyle: "glass", fontFamily: "Manrope" } },
-  { name: "Terracota", hint: "Calor, energia e contraste", swatches: ["#20120e", "#ffb36b", "#f57369"], settings: { backgroundType: "linear", backgroundColor: "#20120e", gradientStart: "#20120e", gradientEnd: "#42221b", gradientDirection: 155, brightness: 0.18, accent: "#ffb36b", accent2: "#f57369", textColor: "#fff6ef", buttonColor: "#ffb36b", borderColor: "#785244", highlightColor: "#fbd2b2", transparency: 0.1, blur: 8, cardStyle: "solid", fontFamily: "DM Sans" } },
-  { name: "Editorial", hint: "Minimalismo alto contraste", swatches: ["#151516", "#e4dcae", "#c4c1bd"], settings: { backgroundType: "solid", backgroundColor: "#151516", gradientStart: "#151516", gradientEnd: "#2a2928", gradientDirection: 90, brightness: 0.12, accent: "#e4dcae", accent2: "#c4c1bd", textColor: "#faf8f2", buttonColor: "#e4dcae", borderColor: "#67635c", highlightColor: "#e9e3ca", transparency: 0.06, blur: 5, cardStyle: "outline", fontFamily: "serif" } },
+const FONT_OPTIONS = ["DM Sans","Manrope","Inter","Poppins","Montserrat","Roboto","Open Sans","Lato","Playfair Display","Merriweather","Bebas Neue","Oswald","Raleway","Nunito","Work Sans","Space Grotesk","Archivo","Sora","Outfit","Plus Jakarta Sans","Fraunces","Libre Baskerville","Dancing Script","system-ui","serif"] as const;
+const fontOptions = FONT_OPTIONS.map(value => ({ value, label: value === "system-ui" ? "Sistema" : value === "serif" ? "Serifada" : value }));
+// 48 modelos (mesma grade da referência): nome, fundo, destaque, complementar, texto, botão, borda.
+const MODEL_ROWS: Array<[string,string,string,string,string,string,string]> = [
+["Branco puro", "#ffffff", "#111111", "#525252", "#111111", "#111111", "#e5e5e5"],
+["Preto total", "#000000", "#ffffff", "#a3a3a3", "#ffffff", "#ffffff", "#262626"],
+["Cinza grafite", "#18181b", "#a1a1aa", "#e4e4e7", "#fafafa", "#27272a", "#3f3f46"],
+["Azul marinho", "#0a1628", "#38bdf8", "#818cf8", "#f0f9ff", "#0369a1", "#1e3a5f"],
+["Verde floresta", "#0b1f14", "#34d399", "#a3e635", "#ecfdf5", "#047857", "#14532d"],
+["Vinho", "#220a12", "#f43f5e", "#fb7185", "#fff1f2", "#be123c", "#4c0519"],
+["Marrom café", "#1c1008", "#d97706", "#fbbf24", "#fffbeb", "#92400e", "#451a03"],
+["Roxo profundo", "#170b2e", "#a78bfa", "#e879f9", "#f5f3ff", "#7c3aed", "#3b0764"],
+["Rosa choque", "#2b0a1e", "#ec4899", "#f9a8d4", "#fdf2f8", "#db2777", "#500724"],
+["Laranja vibrante", "#241005", "#f97316", "#facc15", "#fff7ed", "#ea580c", "#431407"],
+["Amarelo sol", "#221a02", "#eab308", "#fde047", "#fefce8", "#ca8a04", "#422006"],
+["Verde limão", "#162106", "#84cc16", "#bef264", "#f7fee7", "#65a30d", "#365314"],
+["Ciano elétrico", "#04202b", "#06b6d4", "#67e8f9", "#ecfeff", "#0891b2", "#164e63"],
+["Vermelho cereja", "#26060a", "#ef4444", "#fca5a5", "#fef2f2", "#dc2626", "#450a0a"],
+["Bege areia", "#f5efe4", "#b45309", "#d97706", "#292524", "#92400e", "#e7ddd0"],
+["Lilás suave", "#f3efff", "#8b5cf6", "#c4b5fd", "#2e1065", "#7c3aed", "#ddd6fe"],
+["Azul céu", "#e8f4ff", "#0284c7", "#38bdf8", "#082f49", "#0284c7", "#bae6fd"],
+["Verde menta", "#e6fff4", "#059669", "#34d399", "#022c22", "#059669", "#a7f3d0"],
+["Pêssego", "#fff1e6", "#ea580c", "#fdba74", "#431407", "#ea580c", "#fed7aa"],
+["Lavanda", "#efeaff", "#7c3aed", "#a78bfa", "#2e1065", "#7c3aed", "#ddd6fe"],
+["Coral", "#fff0ec", "#f43f5e", "#fb923c", "#4c0519", "#e11d48", "#fecdd3"],
+["Turquesa", "#e0fffa", "#0d9488", "#2dd4bf", "#042f2e", "#0d9488", "#99f6e4"],
+["Dourado", "#1a1402", "#d4af37", "#f5d76e", "#fefce8", "#b8860b", "#713f12"],
+["Prata", "#17191c", "#c0c6ce", "#e5e7eb", "#f9fafb", "#4b5563", "#374151"],
+["Neon noturno", "#050510", "#00f5d4", "#f15bb5", "#ffffff", "#7209b7", "#2b2d5c"],
+["Pôr do sol", "#2b0f1e", "#ff7b54", "#ffd166", "#fff7ed", "#e63946", "#5c1a2e"],
+["Oceano", "#041e2e", "#00b4d8", "#90e0ef", "#f0faff", "#0077b6", "#0a3d5c"],
+["Galáxia", "#0d0221", "#7b2ff7", "#f107a3", "#f5f0ff", "#5a189a", "#2a0a4a"],
+["Fogo", "#1a0500", "#ff5400", "#ffbd00", "#fff7ed", "#d00000", "#4a1000"],
+["Gelo", "#eaf6ff", "#38bdf8", "#a5f3fc", "#082f49", "#0284c7", "#bae6fd"],
+["Floresta", "#0a1f0e", "#4ade80", "#facc15", "#f0fdf4", "#166534", "#14532d"],
+["Candy", "#ffeef8", "#ec4899", "#a78bfa", "#500724", "#db2777", "#fbcfe8"],
+["Retrô", "#f4e8d8", "#c7512c", "#2a9d8f", "#264653", "#c7512c", "#e0d0b8"],
+["Pastel", "#fdf6ec", "#f9a8d4", "#93c5fd", "#374151", "#f472b6", "#fde68a"],
+["Monocromo", "#111111", "#ffffff", "#737373", "#fafafa", "#262626", "#404040"],
+["Arco-íris", "#160b2e", "#ff595e", "#ffca3a", "#ffffff", "#6a4c93", "#3b2a5d"],
+["Meia-noite", "#050914", "#60a5fa", "#c084fc", "#eff6ff", "#1d4ed8", "#1e293b"],
+["Amanhecer", "#fff4e0", "#f59e0b", "#f472b6", "#451a03", "#d97706", "#fde68a"],
+["Esmeralda", "#022c22", "#10b981", "#6ee7b7", "#ecfdf5", "#059669", "#064e3b"],
+["Rubi", "#2b0208", "#e11d48", "#fb7185", "#fff1f2", "#be123c", "#4c0519"],
+["Safira", "#020b2b", "#2563eb", "#93c5fd", "#eff6ff", "#1d4ed8", "#172554"],
+["Âmbar", "#241a02", "#f59e0b", "#fcd34d", "#fffbeb", "#d97706", "#451a03"],
+["Quartzo rosa", "#fdf0f3", "#e11d63", "#f9a8d4", "#500724", "#db2777", "#fbcfe8"],
+["Obsidiana", "#0a0a0f", "#8b5cf6", "#22d3ee", "#f5f3ff", "#1f1f2e", "#2e2e3e"],
+["Mármore", "#f7f7f5", "#78716c", "#d6d3d1", "#1c1917", "#44403c", "#e7e5e4"],
+["Madeira", "#201409", "#b07d4f", "#d9a05b", "#fef3c7", "#7c4a21", "#451a03"],
+["Metal", "#14171a", "#9aa7b1", "#e2e8f0", "#f8fafc", "#334155", "#2f3a44"],
+["Vidro fosco", "#101820", "#7dd3fc", "#c4b5fd", "#f8fafc", "#1e293b", "#334155"]
 ];
+const presets = MODEL_ROWS.map(([name, backgroundColor, accent, accent2, textColor, buttonColor, borderColor]) => ({
+  name, hint: name, swatches: [backgroundColor, accent, accent2] as [string,string,string],
+  settings: { backgroundType: "linear" as const, backgroundColor, gradientStart: backgroundColor, gradientEnd: borderColor,
+    gradientDirection: 160, brightness: 0.2, accent, accent2, textColor, buttonColor, borderColor,
+    highlightColor: accent2, transparency: 0.08, blur: 10, cardStyle: "glass" as const, fontFamily: "DM Sans" as const },
+}));
 
 function DragHandle({ index }: { index: number }) {
   return <button type="button" draggable className="drag-handle" aria-label="Arraste para reordenar" onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)); }}><GripVertical size={15} /></button>;
@@ -23,23 +75,32 @@ function DragHandle({ index }: { index: number }) {
 
 export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
   const confirm = useConfirm();
+  const [tab, setTab] = useState<"models" | "colors" | "header" | "buttons">("models");
+  const [search, setSearch] = useState("");
   const appearance = config.appearance;
   const update = <K extends keyof PresellConfig["appearance"]>(key: K, value: PresellConfig["appearance"][K]) => setConfig(current => ({ ...current, appearance: { ...current.appearance, [key]: value } }));
   const applyPreset = async (preset: typeof presets[number]) => {
     if (!await confirm(`Aplicar o tema “${preset.name}”? Isso altera cores, fundo, painel e fonte global; preserva o conteúdo e qualquer estilo de texto definido localmente.`)) return;
-    setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings } }));
+    setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings, modelName: preset.name, secondaryTextColor: preset.settings.accent2, buttonTextColor: "#FFFFFF" } }));
     toast.success(`Tema ${preset.name} aplicado.`);
   };
+  const visibleModels = presets.filter(m => m.name.toLowerCase().includes(search.trim().toLowerCase()));
   return <>
-    <Group title="Temas iniciais" description="Cada tema pode ser personalizado depois; não altera conteúdo nem links.">
-      <div className="theme-presets">{presets.map(preset => <button key={preset.name} type="button" className="theme-preset" onClick={() => applyPreset(preset)}>
-        <span className="theme-swatches">{preset.swatches.map(color => <i key={color} style={{ backgroundColor: color }} />)}</span><strong>{preset.name}</strong><small>{preset.hint}</small>
+    <div className="appearance-tabs" role="tablist" aria-label="Aparência">
+      {([["models", "Modelos"], ["colors", "Cores e fundo"], ["header", "Cabeçalho e texto"], ["buttons", "Botões"]] as const).map(([id, label]) =>
+        <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
+    </div>
+    {tab === "models" && <Group title="Modelos" description="48 modelos — trocar muda cores, fundo e botões de uma vez; o conteúdo fica.">
+      <Field label="Buscar modelo" value={search} maxLength={80} placeholder="Ex.: neon, rosa, oceano" onChange={setSearch} />
+      <div className="theme-presets">{visibleModels.map(preset => <button key={preset.name} type="button" className={`theme-preset ${appearance.modelName === preset.name ? "selected" : ""}`} aria-pressed={appearance.modelName === preset.name} onClick={() => applyPreset(preset)}>
+        <span className="theme-swatches">{preset.swatches.map(color => <i key={color} style={{ backgroundColor: color }} />)}</span><strong>{preset.name}</strong>
       </button>)}</div>
-    </Group>
-    <Group title="Fundo e cores" description="Defina um fundo sólido, gradiente, radial ou uma imagem sua.">
+      {visibleModels.length === 0 && <p className="field-help">Nenhum modelo com esse nome.</p>}
+    </Group>}
+    {tab === "colors" && <><Group title="Cores e fundo" description="Defina um fundo sólido, gradiente, radial ou uma imagem sua.">
       <div className="editor-fields-grid">
         <SelectField label="Tipo de fundo" value={appearance.backgroundType} options={[
-          { value: "solid", label: "Cor sólida" }, { value: "linear", label: "Gradiente linear" }, { value: "radial", label: "Gradiente radial" }, { value: "image", label: "Imagem de fundo" },
+          { value: "solid", label: "Cor sólida" }, { value: "linear", label: "Gradiente linear" }, { value: "radial", label: "Gradiente radial" }, { value: "image", label: "Imagem de fundo" }, { value: "video", label: "Vídeo de fundo" },
         ]} onChange={backgroundType => update("backgroundType", backgroundType)} />
         <ColorField label="Cor de fundo" value={appearance.backgroundColor} onChange={backgroundColor => update("backgroundColor", backgroundColor)} />
         {(appearance.backgroundType === "linear" || appearance.backgroundType === "radial") && <>
@@ -55,6 +116,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <ColorField label="Cor global dos botões" value={appearance.buttonColor} onChange={buttonColor => update("buttonColor", buttonColor)} />
         <ColorField label="Cor de borda" value={appearance.borderColor} onChange={borderColor => update("borderColor", borderColor)} />
         <ColorField label="Cor global dos destaques" value={appearance.highlightColor} onChange={highlightColor => update("highlightColor", highlightColor)} />
+        <ColorField label="Texto secundário" value={appearance.secondaryTextColor} onChange={secondaryTextColor => update("secondaryTextColor", secondaryTextColor)} />
+        <ColorField label="Texto dos botões" value={appearance.buttonTextColor} onChange={buttonTextColor => update("buttonTextColor", buttonTextColor)} />
       </div>
       <p className="field-help">A cor global é aplicada aos botões e às bordas de destaque com herança ativada; os demais mantêm suas cores individuais.</p>
       {appearance.backgroundType === "image" && <>
@@ -90,6 +153,10 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         />
         <RangeField label="Escurecimento da imagem" value={appearance.brightness} min={0} max={1} step={0.01} onChange={brightness => update("brightness", brightness)} />
       </>}
+      {appearance.backgroundType === "video" && <div className="editor-fields-grid">
+        <Field label="Vídeo de fundo (URL MP4/WebM)" value={appearance.backgroundVideoUrl} maxLength={2048} placeholder="https://.../fundo.mp4" onChange={backgroundVideoUrl => update("backgroundVideoUrl", backgroundVideoUrl)} help="Toca mudo, em loop, atrás do conteúdo." />
+        <RangeField label="Escurecimento do vídeo" value={appearance.brightness} min={0} max={1} step={0.01} onChange={brightness => update("brightness", brightness)} />
+      </div>}
     </Group>
     <Group title="Efeitos e superfícies" description="Ajustes leves que mantêm o texto legível em qualquer tema.">
       <div className="editor-fields-grid">
@@ -104,11 +171,60 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       </div>
       <p className="field-help">A opacidade e a transparência são aplicadas às superfícies de fundo, sem reduzir a leitura do texto.</p>
     </Group>
-    <Group title="Fonte global" description="Fonte padrão dos textos da página.">
+    </>}
+    {tab === "header" && <Group title="Cabeçalho e texto" description="Layout do topo, capa, foto, fontes e tamanhos.">
       <div className="editor-fields-grid">
-        <SelectField label="Família tipográfica" value={appearance.fontFamily} options={[{ value: "DM Sans", label: "DM Sans" }, { value: "Manrope", label: "Manrope" }, { value: "system-ui", label: "Sistema" }, { value: "serif", label: "Serifada" }]} onChange={fontFamily => update("fontFamily", fontFamily)} />
+        <SelectField label="Layout do topo" value={appearance.headerLayout} options={[
+          { value: "classic", label: "Clássico centralizado" }, { value: "cover", label: "Capa com foto de fundo" },
+          { value: "card", label: "Cartão" }, { value: "compact", label: "Compacto à esquerda" },
+        ]} onChange={headerLayout => update("headerLayout", headerLayout)} />
+        {appearance.headerLayout === "cover" && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
+        <RangeField label="Tamanho da foto de perfil" value={config.profile.avatar.size} min={48} max={220}
+          onChange={size => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, size } } }))} unit="px" />
+        <SelectField label="Formato da foto" value={config.profile.avatar.shape} options={[
+          { value: "circle", label: "Redonda" }, { value: "rounded", label: "Arredondada" }, { value: "square", label: "Quadrada" },
+        ]} onChange={shape => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, shape } } }))} />
+        <SelectField label="Fonte do nome" value={appearance.nameFontFamily} options={fontOptions} onChange={nameFontFamily => update("nameFontFamily", nameFontFamily)} />
+        <SelectField label="Fonte do texto" value={appearance.fontFamily} options={fontOptions} onChange={fontFamily => update("fontFamily", fontFamily)} />
+        <SelectField label="Tamanho do nome" value={appearance.nameFontSize} options={[
+          { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
+        ]} onChange={nameFontSize => update("nameFontSize", nameFontSize)} />
+        <SelectField label="Tamanho do texto" value={appearance.textFontSize} options={[
+          { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
+        ]} onChange={textFontSize => update("textFontSize", textFontSize)} />
+        <Toggle label="Nome em negrito" checked={appearance.nameBold} onChange={nameBold => update("nameBold", nameBold)} />
+        <Toggle label="Selo de verificado ao lado do nome" checked={config.profile.showVerified}
+          onChange={showVerified => setConfig(c => ({ ...c, profile: { ...c.profile, showVerified } }))} />
+        <Toggle label="Rodapé LinkMach · MachBox" checked={appearance.showMachBoxSeal} onChange={showMachBoxSeal => update("showMachBoxSeal", showMachBoxSeal)} />
       </div>
-    </Group>
+      <p className="field-help">Mostrar nome, bio e redes fica em Layout → Visibilidade das seções.</p>
+    </Group>}
+    {tab === "buttons" && <Group title="Botões" description="Formato, tamanho, alinhamento, espaçamento e entrada dos blocos. Animação de cada botão fica em Links.">
+      <div className="editor-fields-grid">
+        <SelectField label="Formato" value={appearance.buttonShape} options={[
+          { value: "pill", label: "Pílula" }, { value: "rounded", label: "Arredondado" }, { value: "square", label: "Quadrado" },
+          { value: "outline", label: "Contorno" }, { value: "glass", label: "Vidro" }, { value: "shadow", label: "Sombra forte" },
+        ]} onChange={buttonShape => update("buttonShape", buttonShape)} />
+        <SelectField label="Tamanho" value={appearance.buttonSize} options={[
+          { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
+        ]} onChange={buttonSize => update("buttonSize", buttonSize)} />
+        <SelectField label="Alinhamento do texto" value={appearance.buttonTextAlign} options={[
+          { value: "left", label: "Esquerda" }, { value: "center", label: "Centro" }, { value: "right", label: "Direita" },
+        ]} onChange={buttonTextAlign => update("buttonTextAlign", buttonTextAlign)} />
+        <SelectField label="Largura" value={appearance.buttonWidth} options={[
+          { value: "full", label: "Total" }, { value: "auto", label: "Ajustada ao texto" },
+        ]} onChange={buttonWidth => update("buttonWidth", buttonWidth)} />
+        <SelectField label="Espaçamento entre blocos" value={appearance.blockSpacing} options={[
+          { value: "compact", label: "Compacto" }, { value: "normal", label: "Normal" }, { value: "wide", label: "Amplo" },
+        ]} onChange={blockSpacing => update("blockSpacing", blockSpacing)} />
+        <SelectField label="Entrada dos blocos" value={appearance.blockEntry} options={[
+          { value: "none", label: "Sem animação" }, { value: "rise", label: "Subir suave" },
+          { value: "fade", label: "Aparecer" }, { value: "stagger", label: "Um a um" },
+        ]} onChange={blockEntry => update("blockEntry", blockEntry)} />
+        <Toggle label="Sombra nos botões" checked={appearance.buttonShadow} onChange={buttonShadow => update("buttonShadow", buttonShadow)} />
+        <Toggle label="Seta no botão" checked={appearance.buttonArrow} onChange={buttonArrow => update("buttonArrow", buttonArrow)} />
+      </div>
+    </Group>}
     {/* "Restaurar tema padrão" foi removido: aplicar o preset Midnight Blue
         acima faz exatamente isso, sem um segundo botão para a mesma ação. */}
   </>;
@@ -116,9 +232,9 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
 
 export function LayoutEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
   const layoutPresets: Array<{ name: string; hint: string; values: Pick<PresellConfig["layout"], "sectionOrder" | "maxWidth" | "margin" | "padding" | "spacingVertical" | "spacingHorizontal" | "alignment" | "buttonPosition" | "highlightColumns" | "highlightAspect"> }> = [
-    { name: "Bio vertical", hint: "Perfil compacto e centralizado", values: { sectionOrder: ["status", "avatar", "name", "handle", "subtitle", "description", "socials", "buttons", "helper", "highlights", "footer"], maxWidth: 520, margin: 0, padding: 24, spacingVertical: 14, spacingHorizontal: 14, alignment: "center", buttonPosition: "center", highlightColumns: 2, highlightAspect: "1:1" } },
-    { name: "Portfólio", hint: "Destaques antes das ações", values: { sectionOrder: ["status", "avatar", "name", "handle", "subtitle", "description", "highlights", "socials", "buttons", "helper", "footer"], maxWidth: 960, margin: 18, padding: 32, spacingVertical: 22, spacingHorizontal: 18, alignment: "left", buttonPosition: "left", highlightColumns: 3, highlightAspect: "3:2" } },
-    { name: "Editorial", hint: "Mais espaço e ritmo vertical", values: { sectionOrder: ["avatar", "name", "subtitle", "status", "description", "socials", "highlights", "buttons", "helper", "handle", "footer"], maxWidth: 760, margin: 22, padding: 40, spacingVertical: 28, spacingHorizontal: 22, alignment: "center", buttonPosition: "center", highlightColumns: 2, highlightAspect: "4:3" } },
+    { name: "Bio vertical", hint: "Perfil compacto e centralizado", values: { sectionOrder: ["status", "avatar", "name", "handle", "subtitle", "description", "socials", "buttons", "helper", "highlights", "blocks", "footer"], maxWidth: 520, margin: 0, padding: 24, spacingVertical: 14, spacingHorizontal: 14, alignment: "center", buttonPosition: "center", highlightColumns: 2, highlightAspect: "1:1" } },
+    { name: "Portfólio", hint: "Destaques antes das ações", values: { sectionOrder: ["status", "avatar", "name", "handle", "subtitle", "description", "highlights", "blocks", "socials", "buttons", "helper", "footer"], maxWidth: 960, margin: 18, padding: 32, spacingVertical: 22, spacingHorizontal: 18, alignment: "left", buttonPosition: "left", highlightColumns: 3, highlightAspect: "3:2" } },
+    { name: "Editorial", hint: "Mais espaço e ritmo vertical", values: { sectionOrder: ["avatar", "name", "subtitle", "status", "description", "socials", "highlights", "blocks", "buttons", "helper", "handle", "footer"], maxWidth: 760, margin: 22, padding: 40, spacingVertical: 28, spacingHorizontal: 22, alignment: "center", buttonPosition: "center", highlightColumns: 2, highlightAspect: "4:3" } },
   ];
   const [dragOver, setDragOver] = useState<number | null>(null);
   const confirm = useConfirm();

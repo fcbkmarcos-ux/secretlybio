@@ -463,7 +463,7 @@ describe("página pública e rota de beacon", () => {
     const config = configNamed("Página Rastreadora");
     config.buttons = [{
       id: "btn-track", internalName: "Principal", title: "Fale comigo", description: "",
-      url: "https://example.com/contato", icon: "arrow", iconPosition: "right",
+      url: "https://example.com/contato", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconPosition: "right",
       enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
       style: { backgroundType: "solid", backgroundColor: "#d49cff", gradientStart: "#d49cff", gradientEnd: "#ff7eb6", textColor: "#21132c", width: "full", height: 46, fontSize: 13, fontWeight: 700, borderRadius: 10, borderColor: "#59495f", borderWidth: 1, shadow: 16, glow: 12, animation: "none", marginTop: 0, marginBottom: 0 },
     }];

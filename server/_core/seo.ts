@@ -79,7 +79,7 @@ export function renderSeoHead(html: string, rawPath: string, overrides?: Partial
   return html.replace(marker, () => `<!-- SEO_METADATA_START -->\n    ${tags.join("\n    ")}\n    <!-- SEO_METADATA_END -->`);
 }
 
-export function renderPublicErrorDocument(title: string, description: string, stylesheetHref: string, status: 404 | 503 = 404): string {
+export function renderPublicErrorDocument(title: string, description: string, stylesheetHref: string, status: 403 | 404 | 503 = 404): string {
   const notFound = status === 404;
   const document = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="stylesheet" href="${escapeAttribute(stylesheetHref)}" /><!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body><main class="public-error"><h1>${escapeAttribute(title)}</h1><p>${escapeAttribute(description)}</p>${notFound ? "<a href=\"/\">Voltar ao LinkMach</a>" : ""}</main></body></html>`;
   return renderSeoHead(document, notFound ? "/404" : "/maintenance", {

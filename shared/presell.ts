@@ -101,7 +101,7 @@ export function validatePublicLink(value: string): string | null {
 export const textStyleSchema = z.object({
   color: hexColorSchema,
   inheritGlobalColor: z.boolean().default(false),
-  fontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif"]),
+  fontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif", "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Playfair Display", "Merriweather", "Bebas Neue", "Oswald", "Raleway", "Nunito", "Work Sans", "Space Grotesk", "Archivo", "Sora", "Outfit", "Plus Jakarta Sans", "Fraunces", "Libre Baskerville", "Dancing Script"]),
   inheritGlobalFont: z.boolean().default(false),
   fontSize: z.number().min(6).max(72),
   fontWeight: z.number().int().min(300).max(900),
@@ -138,7 +138,7 @@ const avatarSchema = z.object({
 
 const socialSchema = z.object({
   id: idSchema,
-  network: z.enum(["instagram", "telegram", "whatsapp", "tiktok", "youtube", "x", "facebook", "website", "custom"]),
+  network: z.enum(["instagram", "telegram", "whatsapp", "tiktok", "youtube", "x", "facebook", "spotify", "twitch", "pinterest", "linkedin", "snapchat", "threads", "discord", "onlyfans", "privacy", "email", "website", "custom"]),
   label: shortText,
   url: destinationSchema,
   enabled: z.boolean(),
@@ -152,6 +152,14 @@ const buttonSchema = z.object({
   title: shortText,
   description: shortText,
   url: destinationSchema,
+  destinationType: z.enum(["link", "robot", "whatsapp", "checkout"]).default("link"),
+  robotUsername: z.string().max(80).default(""),
+  whatsappNumber: z.string().max(32).default(""),
+  whatsappMessage: z.string().max(500).default(""),
+  checkoutUrl: destinationSchema.default(""),
+  visibleFrom: z.enum(["any", "instagram", "tiktok", "google", "whatsapp", "telegram", "direct"]).default("any"),
+  showFrom: z.string().max(40).default(""),
+  showUntil: z.string().max(40).default(""),
   icon: z.enum(["none", "arrow", "link", "message", "phone", "mail", "calendar", "download", "sparkles"]),
   iconPosition: z.enum(["left", "right"]),
   enabled: z.boolean(),
@@ -173,7 +181,7 @@ const buttonSchema = z.object({
     borderWidth: z.number().min(0).max(8),
     shadow: z.number().min(0).max(40),
     glow: z.number().min(0).max(40),
-    animation: z.enum(["none", "pulse", "float"]),
+    animation: z.enum(["none", "pulse", "float", "shake", "glow", "bounce"]),
     marginTop: z.number().min(0).max(80),
     marginBottom: z.number().min(0).max(80),
   }),
@@ -247,11 +255,58 @@ const abTestSchema = z.object({
 });
 
 const seoSchema = z.object({
-  /** Vazios = fallback para o SEO gerado a partir do perfil. */
   title: z.string().max(160).default(""),
   description: z.string().max(300).default(""),
   imageUrl: imageUrlSchema.default(""),
+  noindex: z.boolean().default(false),
+  gaId: z.string().max(40).regex(/^(G-[A-Z0-9]+)?$/i).default(""),
+  metaPixelId: z.string().max(40).regex(/^\d*$/).default(""),
 });
+const blockItemSchema = z.object({
+  id: idSchema, name: shortText.default(""), text: longText.default(""),
+  imageUrl: imageUrlSchema.default(""), destination: destinationSchema.default(""),
+  badge: shortText.default(""), rating: z.number().int().min(0).max(5).default(5),
+  question: shortText.default(""), answer: longText.default(""),
+});
+const blockSchema = z.object({
+  id: idSchema,
+  type: z.enum(["previews", "text", "presence", "countdown", "coupon", "testimonials", "faq", "separator", "spacer"]),
+  enabled: z.boolean().default(true), visible: z.boolean().default(true),
+  title: shortText.default(""), subtitle: shortText.default(""), text: longText.default(""),
+  imageUrl: imageUrlSchema.default(""), destination: destinationSchema.default(""),
+  buttonLabel: shortText.default(""), code: z.string().max(80).default(""),
+  layout: z.enum(["grid", "carousel", "grid3", "mosaic", "stacked"]).default("grid"),
+  alignment: z.enum(["left", "center", "right"]).default("center"),
+  size: z.enum(["small", "medium", "large"]).default("medium"),
+  countdownMode: z.enum(["date", "visit", "daily"]).default("visit"),
+  countdownMinutes: z.number().int().min(1).max(10080).default(15),
+  countdownEndAt: z.string().max(40).default(""), expiredText: shortText.default(""),
+  items: z.array(blockItemSchema).max(40).default([]),
+});
+const protectionSchema = z.object({
+  ageGate: z.boolean().default(false),
+  passwordHash: z.string().max(128).regex(/^([a-f0-9]{64})?$/).default(""),
+  botFilter: z.enum(["off", "light", "normal", "strict"]).default("off"),
+  allowedCountries: z.string().max(500).default(""),
+  blockedCountries: z.string().max(500).default(""),
+  scheduleEnabled: z.boolean().default(false),
+  scheduleDays: z.string().max(40).default("0,1,2,3,4,5,6"),
+  scheduleStart: z.string().max(5).default("00:00"), scheduleEnd: z.string().max(5).default("23:59"),
+  expiresAt: z.string().max(40).default(""), copyProtection: z.boolean().default(false),
+});
+export type PresellBlock = z.infer<typeof blockSchema>;
+export function buttonDestination(item: PresellConfig["buttons"][number]): string {
+  if (item.destinationType === "robot") {
+    const user = item.robotUsername.trim().replace(/^@/, "").replace(/^https?:\/\/(t\.me|telegram\.me)\//i, "").split(/[/?#]/)[0];
+    return /^[A-Za-z0-9_]{3,64}$/.test(user) ? `https://t.me/${user}` : item.url;
+  }
+  if (item.destinationType === "whatsapp") {
+    const digits = item.whatsappNumber.replace(/\D/g, "");
+    return digits.length >= 8 ? `https://wa.me/${digits}${item.whatsappMessage.trim() ? `?text=${encodeURIComponent(item.whatsappMessage.trim())}` : ""}` : item.url;
+  }
+  if (item.destinationType === "checkout") return item.checkoutUrl || item.url;
+  return item.url;
+}
 
 export const presellConfigSchema = z.object({
   profile: z.object({
@@ -261,6 +316,7 @@ export const presellConfigSchema = z.object({
     description: longText,
     status: shortText,
     badge: shortText,
+    showVerified: z.boolean().default(false),
     helper: shortText,
     footer: shortText,
     avatar: avatarSchema,
@@ -275,6 +331,7 @@ export const presellConfigSchema = z.object({
       buttons: z.boolean(),
       helper: z.boolean(),
       highlights: z.boolean(),
+      blocks: z.boolean().default(true),
       footer: z.boolean(),
       badge: z.boolean(),
     }),
@@ -282,13 +339,34 @@ export const presellConfigSchema = z.object({
   sectionTitles: z.object({ highlights: shortText }),
   leadCapture: leadCaptureSchema.default({ enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." }),
   abTest: abTestSchema.default({ enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" }),
-  seo: seoSchema.default({ title: "", description: "", imageUrl: "" }),
+  seo: seoSchema.default({ title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "" }),
+  blocks: z.array(blockSchema).max(30).default([]),
+  protection: protectionSchema.default({ ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false }),
   textStyles: textStylesSchema,
   socials: z.array(socialSchema).max(30),
   buttons: z.array(buttonSchema).max(50),
   highlights: z.array(highlightSchema).max(40),
   appearance: z.object({
-    backgroundType: z.enum(["solid", "linear", "radial", "image"]),
+    backgroundType: z.enum(["solid", "linear", "radial", "image", "video"]),
+    modelName: z.string().max(80).default(""),
+    backgroundVideoUrl: destinationSchema.default(""),
+    buttonShape: z.enum(["pill", "rounded", "square", "outline", "glass", "shadow"]).default("rounded"),
+    headerLayout: z.enum(["classic", "cover", "card", "compact"]).default("classic"),
+    coverUrl: imageUrlSchema.default(""),
+    secondaryTextColor: hexColorSchema.default("#A1A1AA"),
+    buttonTextColor: hexColorSchema.default("#FFFFFF"),
+    nameFontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif", "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Playfair Display", "Merriweather", "Bebas Neue", "Oswald", "Raleway", "Nunito", "Work Sans", "Space Grotesk", "Archivo", "Sora", "Outfit", "Plus Jakarta Sans", "Fraunces", "Libre Baskerville", "Dancing Script"]).default("Manrope"),
+    nameFontSize: z.enum(["small", "medium", "large"]).default("medium"),
+    nameBold: z.boolean().default(true),
+    textFontSize: z.enum(["small", "medium", "large"]).default("medium"),
+    buttonSize: z.enum(["small", "medium", "large"]).default("medium"),
+    buttonTextAlign: z.enum(["left", "center", "right"]).default("center"),
+    buttonWidth: z.enum(["full", "auto"]).default("full"),
+    blockSpacing: z.enum(["compact", "normal", "wide"]).default("normal"),
+    blockEntry: z.enum(["none", "rise", "fade", "stagger"]).default("rise"),
+    buttonShadow: z.boolean().default(true),
+    buttonArrow: z.boolean().default(true),
+    showMachBoxSeal: z.boolean().default(true),
     backgroundColor: hexColorSchema,
     gradientStart: hexColorSchema,
     gradientEnd: hexColorSchema,
@@ -319,7 +397,7 @@ export const presellConfigSchema = z.object({
     blur: z.number().min(0).max(40),
     borderGlow: z.number().min(0).max(40),
     transitions: z.boolean(),
-    fontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif"]),
+    fontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif", "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Playfair Display", "Merriweather", "Bebas Neue", "Oswald", "Raleway", "Nunito", "Work Sans", "Space Grotesk", "Archivo", "Sora", "Outfit", "Plus Jakarta Sans", "Fraunces", "Libre Baskerville", "Dancing Script"]),
     fontSize: z.number().min(8).max(28),
     fontWeight: z.number().int().min(300).max(900),
     lineHeight: z.number().min(0.8).max(2.5),
@@ -327,7 +405,7 @@ export const presellConfigSchema = z.object({
     cardStyle: z.enum(["glass", "solid", "outline"]),
   }),
   layout: z.object({
-    sectionOrder: z.array(z.enum(["status", "avatar", "name", "handle", "subtitle", "description", "socials", "buttons", "helper", "highlights", "footer"])).max(20),
+    sectionOrder: z.array(z.enum(["status", "avatar", "name", "handle", "subtitle", "description", "socials", "buttons", "helper", "highlights", "blocks", "footer"])).max(20),
     spacingVertical: z.number().min(0).max(96),
     spacingHorizontal: z.number().min(0).max(48),
     alignment: z.enum(["left", "center", "right"]),
@@ -348,6 +426,7 @@ export const presellConfigSchema = z.object({
       buttons: z.boolean(),
       helper: z.boolean(),
       highlights: z.boolean(),
+      blocks: z.boolean().default(true),
       footer: z.boolean(),
     }),
   }),
@@ -380,6 +459,7 @@ export function normalizeCollectionIds(config: PresellConfig): PresellConfig {
     socials: normalize(config.socials, "social"),
     buttons: normalize(config.buttons, "button"),
     highlights: normalize(config.highlights, "highlight"),
+    blocks: normalize(config.blocks ?? [], "block"),
   };
 }
 
@@ -414,6 +494,7 @@ export function createDefaultPresellConfig(): PresellConfig {
       description: "",
       status: "",
       badge: "",
+      showVerified: false,
       helper: "",
       footer: "Feito com intenção",
       avatar: {
@@ -443,6 +524,7 @@ export function createDefaultPresellConfig(): PresellConfig {
         buttons: true,
         helper: true,
         highlights: true,
+        blocks: true,
         footer: true,
         badge: true,
       },
@@ -450,7 +532,9 @@ export function createDefaultPresellConfig(): PresellConfig {
     sectionTitles: { highlights: "EM DESTAQUE" },
     leadCapture: { enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." },
     abTest: { enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" },
-    seo: { title: "", description: "", imageUrl: "" },
+    seo: { title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "" },
+    blocks: [],
+    protection: { ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false },
     textStyles: {
       name: makeTextStyle("#f8f3fb", 28, 750, 0, 0),
       handle: makeTextStyle("#c8adc9", 12, 500, 3, 0),
@@ -472,6 +556,13 @@ export function createDefaultPresellConfig(): PresellConfig {
     highlights: [],
     appearance: {
       backgroundType: "radial",
+      modelName: "",
+      backgroundVideoUrl: "",
+      buttonShape: "rounded",
+      headerLayout: "classic", coverUrl: "", secondaryTextColor: "#A1A1AA", buttonTextColor: "#FFFFFF",
+      nameFontFamily: "Manrope", nameFontSize: "medium", nameBold: true, textFontSize: "medium",
+      buttonSize: "medium", buttonTextAlign: "center", buttonWidth: "full", blockSpacing: "normal",
+      blockEntry: "rise", buttonShadow: true, buttonArrow: true, showMachBoxSeal: true,
       backgroundColor: "#09090B",
       gradientStart: "#09090B",
       gradientEnd: "#18181D",
@@ -506,7 +597,7 @@ export function createDefaultPresellConfig(): PresellConfig {
       cardStyle: "glass",
     },
     layout: {
-      sectionOrder: ["status", "avatar", "name", "handle", "subtitle", "description", "socials", "buttons", "helper", "highlights", "footer"],
+      sectionOrder: ["status", "avatar", "name", "handle", "subtitle", "description", "socials", "buttons", "helper", "highlights", "blocks", "footer"],
       spacingVertical: 12,
       spacingHorizontal: 19,
       alignment: "center",
@@ -527,6 +618,7 @@ export function createDefaultPresellConfig(): PresellConfig {
         buttons: true,
         helper: true,
         highlights: true,
+        blocks: true,
         footer: true,
       },
     },
@@ -543,7 +635,7 @@ export const PRESELL_TEMPLATES: Array<{ id: PresellTemplateId; title: string; de
 
 function templateButton(id: string, internalName: string, title: string, description: string, url: string): PresellButton {
   return {
-    id, internalName, title, description, url, icon: "arrow", iconPosition: "right",
+    id, internalName, title, description, url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconPosition: "right",
     enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
     style: {
       backgroundType: "gradient", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6",
@@ -608,7 +700,7 @@ export function createTemplateConfig(kind: PresellTemplateId): PresellConfig {
   return config;
 }
 
-const knownNetworks = new Set(["instagram", "telegram", "whatsapp", "tiktok", "youtube", "x", "facebook", "website"]);
+const knownNetworks = new Set(["instagram", "telegram", "whatsapp", "tiktok", "youtube", "x", "facebook", "spotify", "twitch", "pinterest", "linkedin", "snapchat", "threads", "discord", "onlyfans", "privacy", "email", "website"]);
 const safeLegacyImage = (value: unknown) => typeof value === "string" && !value.startsWith("data:") && imageUrlSchema.safeParse(value).success ? value : "";
 const safeLegacyDestination = (value: unknown) => typeof value === "string" && destinationSchema.safeParse(value).success ? value : "";
 
@@ -675,7 +767,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       internalName: id === "primary" ? "Botão principal" : "Botão secundário",
       title: typeof raw[titleKey] === "string" ? raw[titleKey].slice(0, 240) : "",
       description: "",
-      url,
+      url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
       icon: "arrow",
       iconPosition: "right",
       enabled: Boolean(url),

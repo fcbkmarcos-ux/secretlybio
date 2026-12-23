@@ -61,6 +61,11 @@ function assertValidDestinations(value: unknown): void {
   if (Array.isArray(raw.socials)) for (const item of raw.socials as Array<Record<string, unknown>>) checks.push([item?.url, "rede social"]);
   if (Array.isArray(raw.buttons)) for (const item of raw.buttons as Array<Record<string, unknown>>) checks.push([item?.url, "botão"]);
   if (Array.isArray(raw.highlights)) for (const item of raw.highlights as Array<Record<string, unknown>>) checks.push([item?.destination, "destaque"]);
+  if (Array.isArray(raw.buttons)) for (const item of raw.buttons as Array<Record<string, unknown>>) checks.push([item?.checkoutUrl, "checkout"]);
+  if (Array.isArray(raw.blocks)) for (const item of raw.blocks as Array<Record<string, unknown>>) {
+    checks.push([item?.destination, "bloco"]);
+    if (Array.isArray(item?.items)) for (const sub of item.items as Array<Record<string, unknown>>) checks.push([sub?.destination, "bloco"]);
+  }
   for (const [url, label] of checks) {
     if (typeof url !== "string") continue;
     const error = validatePublicLink(url);
@@ -297,6 +302,7 @@ export async function duplicatePage(pageId: string, ownerId: number, copyAnalyti
   for (const button of copyConfig.buttons) button.id = randomUUID();
   for (const social of copyConfig.socials) social.id = randomUUID();
   for (const highlight of copyConfig.highlights) highlight.id = randomUUID();
+  for (const block of copyConfig.blocks ?? []) { block.id = randomUUID(); for (const item of block.items) item.id = randomUUID(); }
   const newId = randomUUID();
   const slug = await uniqueSlug(db, `${source.slug}-copia`);
   await db.transaction(async tx => {

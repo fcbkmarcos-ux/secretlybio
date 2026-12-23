@@ -35,6 +35,11 @@ export const socialNetworkOptions = [
   { value: "youtube", label: "YouTube" },
   { value: "x", label: "X" },
   { value: "facebook", label: "Facebook" },
+  { value: "spotify", label: "Spotify" }, { value: "twitch", label: "Twitch" },
+  { value: "pinterest", label: "Pinterest" }, { value: "linkedin", label: "LinkedIn" },
+  { value: "snapchat", label: "Snapchat" }, { value: "threads", label: "Threads" },
+  { value: "discord", label: "Discord" }, { value: "onlyfans", label: "OnlyFans" },
+  { value: "privacy", label: "Privacy" }, { value: "email", label: "E-mail" },
   { value: "website", label: "Website" },
   { value: "custom", label: "Link personalizado" },
 ] as const;
@@ -50,5 +55,6 @@ export const sectionTitles: Record<PresellConfig["layout"]["sectionOrder"][numbe
   buttons: "Botões",
   helper: "Texto auxiliar",
   highlights: "Destaques",
+  blocks: "Blocos",
   footer: "Rodapé",
 };

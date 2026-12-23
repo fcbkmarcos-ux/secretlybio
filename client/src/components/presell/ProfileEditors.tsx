@@ -97,11 +97,7 @@ export function PhotosEditor({ pageId, config, setConfig, images }: { pageId: st
         onRemoveImage={image => unlinkImageReferences(setConfig, image.imageUrl)}
       />
       <div className="editor-fields-grid">
-        <SelectField label="Formato" value={avatar.shape} options={[
-          { value: "circle", label: "Circular" }, { value: "rounded", label: "Cantos arredondados" }, { value: "square", label: "Quadrado" },
-        ]} onChange={shape => updateAvatar("shape", shape)} />
         <ColorField label="Cor da borda" value={avatar.borderColor} onChange={borderColor => updateAvatar("borderColor", borderColor)} />
-        <RangeField label="Tamanho" value={avatar.size} min={48} max={220} onChange={size => updateAvatar("size", size)} unit="px" />
         <RangeField label="Espessura da borda" value={avatar.borderWidth} min={0} max={12} onChange={borderWidth => updateAvatar("borderWidth", borderWidth)} unit="px" />
         {/*
           Zoom e posição da foto não têm mais sliders aqui: o stage do

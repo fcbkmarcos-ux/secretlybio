@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, GripVertical, ImagePlus, Link2, MessageCircle, Plus, Trash2, Zap, Phone, Mail, CalendarDays, Download, Sparkles, Globe2 } from "lucide-react";
-import { SiFacebook, SiInstagram, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
+import { SiDiscord, SiFacebook, SiInstagram, SiOnlyfans, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiThreads, SiTiktok, SiTwitch, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
 import { toast } from "sonner";
 import type { PresellConfig, PresellButton, PresellHighlight, PresellSocial } from "@shared/presell";
@@ -18,13 +18,13 @@ const socialIconMap: Record<PresellSocial["network"], IconType> = {
   tiktok: SiTiktok,
   youtube: SiYoutube,
   x: SiX,
-  facebook: SiFacebook,
+  facebook: SiFacebook, spotify: SiSpotify, twitch: SiTwitch, pinterest: SiPinterest, linkedin: Link2, snapchat: SiSnapchat, threads: SiThreads, discord: SiDiscord, onlyfans: SiOnlyfans, privacy: Link2, email: Mail,
   website: Globe2,
   custom: Link2,
 };
 const socialColors: Record<PresellSocial["network"], string> = {
   instagram: "#e86fb8", telegram: "#48a8e7", whatsapp: "#42c97b", tiktok: "#f3f3f3",
-  youtube: "#ff5454", x: "#f3f3f3", facebook: "#7caaf2", website: "#d8c8e6", custom: "#d8c8e6",
+  youtube: "#ff5454", x: "#f3f3f3", facebook: "#7caaf2", spotify: "#1db954", twitch: "#9146ff", pinterest: "#e60023", linkedin: "#0a66c2", snapchat: "#fffc00", threads: "#f3f3f3", discord: "#5865f2", onlyfans: "#00aff0", privacy: "#f59e0b", email: "#d8c8e6", website: "#d8c8e6", custom: "#d8c8e6",
 };
 const networkLabel = (network: PresellSocial["network"]) => socialNetworkOptions.find(option => option.value === network)?.label ?? "Link";
 
@@ -87,7 +87,7 @@ const defaultButton = (appearance: PresellConfig["appearance"]): PresellButton =
     internalName: "Novo botão",
     title: "Novo botão",
     description: "",
-    url: "",
+    url: "", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
     icon: "arrow",
     iconPosition: "right",
     enabled: true,
@@ -156,7 +156,14 @@ export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; se
           <Field label="Nome interno" value={item.internalName} maxLength={240} placeholder="Ex.: Ação principal" onChange={internalName => update(item.id, { internalName })} />
           <Field label="Título público" value={item.title} maxLength={240} placeholder="Ex.: Fale comigo" onChange={title => update(item.id, { title })} />
           <Field label="Descrição auxiliar" value={item.description} maxLength={240} placeholder="Opcional" onChange={description => update(item.id, { description })} />
-          <Field label="URL de destino" value={item.url} maxLength={2048} placeholder="https://..." onChange={url => update(item.id, { url })} help={linkError || "Destino não preenchido automaticamente."} />
+          <SelectField label="Tipo de destino" value={item.destinationType} options={[{ value: "link", label: "Link" }, { value: "robot", label: "Meu robô (Telegram)" }, { value: "whatsapp", label: "WhatsApp" }, { value: "checkout", label: "Checkout" }]} onChange={destinationType => update(item.id, { destinationType })} />
+          {item.destinationType === "link" && <Field label="URL de destino" value={item.url} maxLength={2048} placeholder="https://..." onChange={url => update(item.id, { url })} help={linkError || "Destino não preenchido automaticamente."} />}
+          {item.destinationType === "robot" && <Field label="@ do robô no Telegram" value={item.robotUsername} maxLength={80} placeholder="@Acesso_topicos_bot" onChange={robotUsername => update(item.id, { robotUsername })} help="Abre direto no robô (t.me)." />}
+          {item.destinationType === "whatsapp" && <><Field label="WhatsApp com DDI" value={item.whatsappNumber} maxLength={32} placeholder="5511999999999" onChange={whatsappNumber => update(item.id, { whatsappNumber })} /><Field label="Mensagem pronta" value={item.whatsappMessage} maxLength={500} onChange={whatsappMessage => update(item.id, { whatsappMessage })} /></>}
+          {item.destinationType === "checkout" && <Field label="URL do checkout" value={item.checkoutUrl} maxLength={2048} placeholder="https://..." onChange={checkoutUrl => update(item.id, { checkoutUrl })} help={validatePublicLink(item.checkoutUrl) || "Link do seu checkout/PIX."} />}
+          <SelectField label="Mostrar só para quem vem de" value={item.visibleFrom} options={[{ value: "any", label: "Qualquer lugar" }, { value: "instagram", label: "Instagram" }, { value: "tiktok", label: "TikTok" }, { value: "google", label: "Google" }, { value: "whatsapp", label: "WhatsApp" }, { value: "telegram", label: "Telegram" }, { value: "direct", label: "Direto/sem origem" }]} onChange={visibleFrom => update(item.id, { visibleFrom })} />
+          <Field label="Mostrar a partir de" type="datetime-local" value={item.showFrom} onChange={showFrom => update(item.id, { showFrom })} />
+          <Field label="Mostrar até" type="datetime-local" value={item.showUntil} onChange={showUntil => update(item.id, { showUntil })} />
           {/* A biblioteca visual de ícones abaixo já escolhe o ícone; o
               select anterior repetia o mesmo campo. */}
           <div className="button-icon-library" role="group" aria-label="Biblioteca visual de ícones para o botão">
@@ -186,7 +193,7 @@ export function ButtonsEditor({ config, setConfig }: { config: PresellConfig; se
             <RangeField label="Brilho" value={item.style.glow} min={0} max={40} onChange={glow => updateStyle(item.id, { glow })} unit="px" />
             <RangeField label="Margem superior" value={item.style.marginTop} min={0} max={80} onChange={marginTop => updateStyle(item.id, { marginTop })} unit="px" />
             <RangeField label="Margem inferior" value={item.style.marginBottom} min={0} max={80} onChange={marginBottom => updateStyle(item.id, { marginBottom })} unit="px" />
-            <SelectField label="Animação discreta" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulso suave" }, { value: "float", label: "Flutuação suave" }]} onChange={animation => updateStyle(item.id, { animation })} />
+            <SelectField label="Animação discreta" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "float", label: "Flutuar" }, { value: "shake", label: "Tremer" }, { value: "glow", label: "Brilhar" }, { value: "bounce", label: "Balançar" }]} onChange={animation => updateStyle(item.id, { animation })} />
           </div>
         </details>
         <footer className="collection-card-footer"><Toggle label="Ativo" checked={item.enabled} onChange={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })} /><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar</button>
