@@ -406,3 +406,43 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .pv-age-gate button{width:100%;padding:16px;border:0;border-radius:99px;background:linear-gradient(90deg,#f97316,#fb923c);color:#fff;font:800 17px Manrope,sans-serif}
 
 .advanced-details{border:1px solid #282828;border-radius:9px;background:#141414;padding:12px 16px}.advanced-details>summary{cursor:pointer;color:#d4d4d8;font-size:12px;font-weight:600}.advanced-details[open]>summary{margin-bottom:12px}
+
+/* ===== Árvore + prévia padrão Orion: limpa e profissional ===== */
+.live-preview-pane{background:transparent;border:0;box-shadow:none}
+.live-preview-heading{padding:2px 4px 10px}
+.live-preview-heading .eyebrow{display:none}
+.live-preview-heading h2{font-size:14px;font-weight:700}
+.preview-version-tabs{padding:0 4px 10px;border:0}
+.preview-version-tabs button,.device-switcher button{min-height:30px;padding:0 11px;border-radius:99px;font-size:11px;font-weight:650}
+.device-switcher{justify-content:flex-start;padding:0 4px 12px}
+.preview-frame-scroll,.preview-frame-scroll.compact,.standalone-preview-stage{background:#101010;background-image:none;padding:18px 10px 24px;border-radius:18px}
+.preview-device{position:relative;overflow:hidden;background:#000;box-shadow:0 24px 60px #000b,0 0 0 1px #333}
+.preview-device-mobile{border-radius:38px;border:10px solid #1c1c1e}
+.preview-device-tablet{border-radius:26px;border:10px solid #1c1c1e}
+.preview-device-desktop{border-radius:16px;border:1px solid #333}
+.preview-device-notch{position:absolute;z-index:5;top:8px;left:50%;transform:translateX(-50%);width:92px;height:22px;border-radius:99px;background:#000;pointer-events:none}
+.preview-device .public-page--standalone{min-height:780px}
+.preview-zoom-control{border:0;padding:10px 4px 0}
+.live-preview-foot{border:0;padding:8px 4px 0}
+/* Página pública igual à prévia: coluna estreita, respiro, sem enfeite */
+.public-page-host{background:inherit}
+.public-page{overflow:hidden}
+.public-page .pv-ambient{display:none}
+.public-page .pv-content{max-width:430px;margin:0 auto;padding:34px 20px 30px;box-sizing:border-box}
+.preview-device .pv-content{padding-top:48px}
+.public-page .pv-avatar-area{margin:0 auto}
+.public-page .pv-avatar-frame{box-shadow:0 10px 30px #0007!important}
+.public-page h1,.public-page .pv-name{margin:2px 0 0;line-height:1.15;letter-spacing:-.4px}
+.public-page .pv-subtitle,.public-page .bio{margin:0;max-width:340px;line-height:1.55;opacity:.82;text-wrap:balance}
+.public-page .social-row{gap:10px;margin:2px 0}
+.public-page .social-row a{box-shadow:none!important;background:#ffffff12}
+.public-page .section-heading{display:none}
+.public-page .pv-buttons{gap:12px}
+.public-page .pv-button{min-height:58px!important;padding:14px 18px!important;border-radius:14px!important;box-shadow:0 6px 18px #0005!important}
+.public-page .pv-button-copy strong{font-size:15.5px;line-height:1.25}
+.public-page .pv-button-copy small{font-size:12.5px;margin-top:2px}
+.public-page .pv-highlights-section,.public-page .pv-blocks{margin-top:6px}
+.public-page .pv-hero,.public-page .pv-highlight,.public-page .pv-previews a,.public-page .pv-previews>div{border-radius:16px!important;box-shadow:none}
+.public-page .pv-block h2{font-size:18px}
+.public-page .public-footer,.public-page .pv-machbox-seal{opacity:.5;font-size:11.5px;padding-top:14px}
+@media(max-width:480px){.public-page .pv-content{padding:28px 18px 26px}}

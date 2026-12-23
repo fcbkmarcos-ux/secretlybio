@@ -133,7 +133,10 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
     <div className={`preview-frame-scroll ${compact ? "compact" : ""}`}>
       <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, minHeight: `${Math.max(440, width * 1.38 * zoom / 100)}px` }}>
         <div className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${zoom / 100})`, transformOrigin: "top left" }}>
-          <PresellPageView config={config} standalone displayWidth={width} preview />
+          <div className={`preview-device preview-device-${mode}`}>
+            {mode === "mobile" && <span className="preview-device-notch" aria-hidden="true" />}
+            <PresellPageView config={config} standalone displayWidth={width} preview />
+          </div>
         </div>
       </div>
     </div>
@@ -167,7 +170,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [timelineVersion, setTimelineVersion] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("mobile");
-  const [previewZoom, setPreviewZoom] = useState(75);
+  const [previewZoom, setPreviewZoom] = useState(85);
   const [previewVersion, setPreviewVersion] = useState<"draft" | "published">("draft");
   const [showPreview, setShowPreview] = useState(true);
   const [publishing, setPublishing] = useState(false);
