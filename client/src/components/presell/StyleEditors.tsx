@@ -75,12 +75,47 @@ const MODEL_ROWS: Array<[string,string,string,string,string,string,string]> = [
 ["Metal", "#14171a", "#9aa7b1", "#e2e8f0", "#f8fafc", "#334155", "#2f3a44"],
 ["Vidro fosco", "#101820", "#7dd3fc", "#c4b5fd", "#f8fafc", "#1e293b", "#334155"]
 ];
-const presets = MODEL_ROWS.map(([name, backgroundColor, accent, accent2, textColor, buttonColor, borderColor]) => ({
+const MODEL_NAMES = ["Padaria","Pôr do sol","Maré","Estúdio","Bar","Palco","Brechó","Piscina","Cósmico","Algodão-doce","Barbearia","Academia","Salão","Clínica","Imobiliária","Advocacia","Restaurante","Delivery","Loja","Moda","Beleza","Música","Podcast","Igreja","Escola","Curso","Coach","Fotografia","Casamento","Pet","Oficina","Viagem","Hotel","Café","Vinho","Cerveja","Burger","Pizza","Sushi","Açaí","Doces","Florista","Joias","Relógios","Tênis","Games","Tech","Finanças"];
+const MODEL_OVERRIDES: Record<string,[string,string,string,string,string,string]> = {
+"Padaria":["#f7f7f5","#1d4ed8","#93c5fd","#111827","#ffffff","#1d4ed8"],
+"Pôr do sol":["#f97316","#ffffff","#fde68a","#ffffff","#ffffff","#ea580c"],
+"Maré":["#0e7490","#ffffff","#fdba74","#ffffff","#fff7ed","#f97316"],
+"Estúdio":["#111827","#e5e7eb","#9ca3af","#f9fafb","#374151","#4b5563"],
+"Bar":["#3b2416","#f59e0b","#fde68a","#fffbeb","#ffffff","#92400e"],
+"Palco":["#7f1d1d","#ffffff","#fca5a5","#ffffff","#dc2626","#991b1b"],
+"Brechó":["#92400e","#fef3c7","#fde68a","#fffbeb","#fef3c7","#78350f"],
+"Piscina":["#06b6d4","#ffffff","#a5f3fc","#ffffff","#ffffff","#0891b2"],
+"Cósmico":["#2e1065","#c4b5fd","#f0abfc","#ffffff","#4c1d95","#a78bfa"],
+"Algodão-doce":["#f9a8d4","#ffffff","#bfdbfe","#ffffff","#ffffff","#93c5fd"],
+};
+const HEADER_LAYOUTS = ["classic-minimal","inline-minimal","cover-minimal","band","portrait","name-on-photo","name-above"] as const;
+const BUTTON_STYLES = [
+ {fill:"outline",border:"smooth",shadow:"none",corner:14,shape:"outline"},
+ {fill:"solid",border:"smooth",shadow:"soft",corner:999,shape:"pill"},
+ {fill:"solid",border:"torn",shadow:"soft",corner:6,shape:"rounded"},
+ {fill:"solid",border:"smooth",shadow:"none",corner:6,shape:"rounded"},
+ {fill:"glass",border:"smooth",shadow:"soft",corner:22,shape:"glass"},
+ {fill:"solid",border:"smooth",shadow:"hard",corner:14,shape:"shadow"},
+ {fill:"solid",border:"torn",shadow:"none",corner:0,shape:"square"},
+ {fill:"solid",border:"wave",shadow:"soft",corner:22,shape:"rounded"},
+] as const;
+const presets = MODEL_ROWS.map((row,index) => {
+  const name = MODEL_NAMES[index];
+  const [backgroundColor, accent, accent2, textColor, buttonColor, borderColor] = MODEL_OVERRIDES[name] ?? row.slice(1);
+  const pair = TYPE_PAIRS[index % TYPE_PAIRS.length];
+  const btn = BUTTON_STYLES[index % BUTTON_STYLES.length];
+  return {
   name, hint: name, swatches: [backgroundColor, accent, accent2] as [string,string,string],
+  preview: { backgroundColor, gradientEnd: borderColor, textColor, buttonColor, accent, fill: btn.fill, border: btn.border, corner: btn.corner },
   settings: { backgroundType: "linear" as const, backgroundColor, gradientStart: backgroundColor, gradientEnd: borderColor,
     gradientDirection: 160, brightness: 0.2, accent, accent2, textColor, buttonColor, borderColor,
-    highlightColor: accent2, transparency: 0.08, blur: 10, cardStyle: "glass" as const, fontFamily: "DM Sans" as const },
-}));
+    highlightColor: accent2, transparency: btn.fill==="glass"?0.35:0.08, blur: 10, cardStyle: btn.fill==="glass"?"glass" as const:btn.fill==="outline"?"outline" as const:"solid" as const,
+    fontFamily: pair.textFont, nameFontFamily: pair.nameFont, headerLayout: HEADER_LAYOUTS[index % HEADER_LAYOUTS.length],
+    buttonFill: btn.fill, buttonBorderStyle: btn.border, buttonShadowLevel: btn.shadow, buttonShadow: btn.shadow!=="none",
+    buttonCornerRadius: btn.corner, buttonShape: btn.shape, buttonSize: index%3===0?"large" as const:"medium" as const,
+    buttonTextColor: buttonColor==="#ffffff"?"#111827":"#ffffff", secondaryTextColor: accent2 },
+  };
+});
 
 
 // Paletas prontas (cores amostradas do print Orion): nome, fundo, nome, bio, botão, barra interna.
@@ -132,11 +167,12 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
   const [search, setSearch] = useState("");
   const [paletteTab, setPaletteTab] = useState<"dark" | "light">("dark");
   const paletteCarousel = useRef<HTMLDivElement>(null);
+  const modelCarousel = useRef<HTMLDivElement>(null);
   const appearance = config.appearance;
   const update = <K extends keyof PresellConfig["appearance"]>(key: K, value: PresellConfig["appearance"][K]) => setConfig(current => ({ ...current, appearance: { ...current.appearance, [key]: value } }));
   const applyPreset = async (preset: typeof presets[number]) => {
-    if (!await confirm(`Aplicar o tema “${preset.name}”? Isso altera cores, fundo, painel e fonte global; preserva o conteúdo e qualquer estilo de texto definido localmente.`)) return;
-    setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings, modelName: preset.name, secondaryTextColor: preset.settings.accent2, buttonTextColor: "#FFFFFF" } }));
+    if (!await confirm(`Aplicar o modelo “${preset.name}”? Altera cores, fontes, botões, cabeçalho e fundo. Seu perfil e seus blocos não mudam.`)) return;
+    setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings, modelName: preset.name } }));
     toast.success(`Tema ${preset.name} aplicado.`);
   };
 
@@ -151,14 +187,22 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       {([["models", "Modelos"], ["colors", "Cores e fundo"], ["header", "Cabeçalho e texto"], ["buttons", "Botões"]] as const).map(([id, label]) =>
         <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
     </div>
-    {tab === "models" && <Group title="Modelos" description="48 modelos — trocar muda cores, fundo e botões de uma vez; o conteúdo fica.">
-      <Field label="Buscar modelo" value={search} maxLength={80} placeholder="Ex.: neon, rosa, oceano" onChange={setSearch} />
-      <div className="theme-presets">{visibleModels.map(preset => <button key={preset.name} type="button" className={`theme-preset ${appearance.modelName === preset.name ? "selected" : ""}`} aria-pressed={appearance.modelName === preset.name} onClick={() => applyPreset(preset)}>
-        <span className="theme-swatches">{preset.swatches.map(color => <i key={color} style={{ backgroundColor: color }} />)}</span><strong>{preset.name}</strong>
-      </button>)}</div>
+    {tab === "models" && <Group title="Modelos" description="48 pontos de partida completos: cores, fontes, botões, cabeçalho e fundo. Seu perfil e seus blocos não mudam.">
+      <Field label="Buscar modelo" value={search} maxLength={80} placeholder="Buscar modelo..." onChange={setSearch} />
+      <div className="palette-carousel-wrap model-carousel-wrap">
+        <div className="model-carousel" ref={modelCarousel}>{visibleModels.map(preset => <button key={preset.name} type="button" className={`model-card ${appearance.modelName === preset.name ? "selected" : ""}`} aria-pressed={appearance.modelName === preset.name} onClick={() => applyPreset(preset)}>
+          <span className="model-mini" style={{background:`linear-gradient(180deg, ${preset.preview.backgroundColor}, ${preset.preview.gradientEnd})`}} aria-hidden="true">
+            <i className="model-avatar" style={{borderColor:preset.preview.textColor}} />
+            <i className="model-name-line" style={{backgroundColor:preset.preview.textColor}} />
+            <i className="model-bio-line" style={{backgroundColor:preset.preview.accent}} />
+            {[0,1,2].map(i=><i key={i} className={`model-button model-${preset.preview.border}`} style={{borderRadius:preset.preview.corner,backgroundColor:preset.preview.fill==="outline"?"transparent":preset.preview.buttonColor,border:`2px solid ${preset.preview.fill==="outline"?preset.preview.accent:preset.preview.buttonColor}`,opacity:preset.preview.fill==="glass"?.75:1}}><b style={{backgroundColor:preset.preview.fill==="outline"?preset.preview.accent:"#111827"}} /></i>)}
+          </span>
+          <span className="model-card-name">{preset.name}{appearance.modelName===preset.name && <Check size={15}/>}</span>
+        </button>)}</div>
+        <button type="button" className="palette-next" aria-label="Próximos modelos" onClick={() => modelCarousel.current?.scrollBy({left:640,behavior:"smooth"})}><ChevronRight size={20}/></button>
+      </div>
       {visibleModels.length === 0 && <p className="field-help">Nenhum modelo com esse nome.</p>}
     </Group>}
-
     {tab === "colors" && <Group title="Paleta" description="A base de cores da página. O que você ajustar em Ajuste fino fica por cima dela.">
       <div className="palette-tabs" role="tablist" aria-label="Paletas">
         <button type="button" role="tab" aria-selected={paletteTab === "dark"} className={paletteTab === "dark" ? "active" : ""} onClick={() => setPaletteTab("dark")}>Escuras (14)</button>
