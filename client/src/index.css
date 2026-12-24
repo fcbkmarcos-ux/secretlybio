@@ -610,3 +610,20 @@ body{background:var(--orion-bg);color:var(--orion-ink)}
 .preview-zoom-control{padding:8px 14px 2px}
 .live-preview-foot{padding:6px 14px 10px}
 @media(max-width:920px){.live-preview-pane{position:relative;top:auto;height:min(760px,calc(100dvh - 24px));max-height:none}}
+
+/* ===== Correções teste botões: contraste, cards, sliders ===== */
+.editor-section-content{display:flex;flex-direction:column;gap:18px}
+.editor-group{margin:0!important}
+.collection-stack{display:flex;flex-direction:column;gap:14px}
+.collection-card{padding:16px!important}
+.studio-sidebar .back-to-list{color:#4c465c!important;font-weight:650}
+.studio-sidebar .back-to-list:hover{color:var(--orion-purple-dark)!important;background:#f7f5ff}
+.edited-page-card{background:#fbfaff!important;color:var(--orion-ink)!important}
+.edited-page-card small{color:#5f5a6e!important}.edited-page-card strong{color:var(--orion-ink)!important}
+.page-orb{background:var(--orion-purple-soft)!important;color:var(--orion-purple-dark)!important}
+.field>span,.range-field>span,.color-field>span,.toggle-field strong{color:#241d33!important;font-weight:700}
+.field-help,.muted-text,.editor-group-heading p{color:#554e66!important}
+.range-field output{color:var(--orion-purple-dark);font-weight:800;font-variant-numeric:tabular-nums}
+.studio-layout input[type=range]{width:100%;height:28px;cursor:pointer}
+.qr-card-draft{padding:16px;color:#4c465c}.qr-card-draft strong{display:block;color:var(--orion-ink)}
+.pv-avatar-fallback{display:grid;place-items:center;width:100%;height:100%;font-weight:800;font-size:28px;color:#fff;background:linear-gradient(140deg,#8b5cf6,#6d28d9)}

@@ -73,9 +73,11 @@ export function RangeField({
   onChange: (value: number) => void;
   unit?: string;
 }) {
+  const snapped = Math.min(max, Math.max(min, Math.round((value - min) / step) * step + min));
+  const shown = Number.isInteger(step) ? snapped : Number(snapped.toFixed(2));
   return <label className="range-field">
-    <span>{label}<output>{value}{unit}</output></span>
-    <input type="range" min={min} max={max} step={step} value={value} onChange={event => onChange(Number(event.target.value))} />
+    <span>{label}<output aria-live="polite">{shown}{unit}</output></span>
+    <input aria-label={label} type="range" min={min} max={max} step={step} value={snapped} onChange={event => onChange(Number(event.target.value))} />
   </label>;
 }
 

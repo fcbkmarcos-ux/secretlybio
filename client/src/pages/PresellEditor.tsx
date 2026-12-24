@@ -467,7 +467,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
           <button type="button" className="toolbar-icon" aria-label="Refazer" title="Refazer (Ctrl/⌘+Shift+Z)" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
           {/* O botão "Prévia" foi removido daqui: a prévia ao vivo já está ao
               lado e o próprio painel tem o botão de abrir em nova aba. */}
-          <button type="button" className="toolbar-secondary" onClick={() => page.status === "published" ? window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer") : openPreview()}><Eye size={15} />Ver no ar</button><button type="button" className="toolbar-save" onClick={() => void manualSave()}>Salvar</button>{page.status === "published" ? <button type="button" className="toolbar-unpublish" disabled={publishing} onClick={() => void unpublish()}><X size={15} />Despublicar</button> : null}
+          <button type="button" className="toolbar-secondary" onClick={() => page.status === "published" ? window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer") : openPreview()}><Eye size={15} />{page.status === "published" ? "Ver no ar" : "Ver prévia"}</button><button type="button" className="toolbar-save" onClick={() => void manualSave()}>Salvar</button>{page.status === "published" ? <button type="button" className="toolbar-unpublish" disabled={publishing} onClick={() => void unpublish()}><X size={15} />Despublicar</button> : null}
           <button type="button" className="toolbar-publish" disabled={publishing || publishPage.isPending} onClick={() => void publish()}><ArrowUpRight size={15} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
         </div>
       </header>

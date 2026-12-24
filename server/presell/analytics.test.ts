@@ -411,6 +411,20 @@ describe("agregados autenticados (leitura exige login + ownership)", () => {
     expect(again.topLinks.find(link => link.elementId === "btn-desconhecido")).toMatchObject({ label: "btn-desconhecido", type: "button", clicks: 1 });
   });
 
+  it("usa o dia de São Paulo e nome interno do destaque sem título", async () => {
+    const config = configNamed("Fuso");
+    config.highlights = [{ ...createTemplateConfig("infoproduct").highlights[0]!, id: "hl-fuso", title: "", internalName: "Destaque interno" }];
+    const page = await createPage(1, "Fuso", config);
+    await publishPage(page.id, 1, 1);
+    // 01:30 UTC = 22:30 do dia anterior em São Paulo.
+    seedEvent(page.id, "view", new Date("2026-12-23T01:30:00Z"));
+    seedEvent(page.id, "highlight_click", new Date("2026-12-23T01:30:00Z"), "hl-fuso");
+    const summary = await getAnalyticsSummary(page.id, 1, 7, new Date("2026-12-23T15:00:00Z"));
+    expect(summary.daily.at(-1)).toMatchObject({ date: "2026-12-23", views: 0, clicks: 0 });
+    expect(summary.daily.at(-2)).toMatchObject({ date: "2026-12-22", views: 1, clicks: 1 });
+    expect(summary.topLinks[0]).toMatchObject({ label: "Destaque interno", type: "highlight" });
+  });
+
   it("visão geral soma todas as páginas do dono ordenadas por views", async () => {
     const first = await createPage(1, "Primeira", configNamed("Primeira"));
     await publishPage(first.id, 1, 1);

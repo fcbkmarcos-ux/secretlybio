@@ -10,11 +10,22 @@ const types = [
   ["countdown", "Contagem regressiva"], ["coupon", "Cupom"], ["testimonials", "Depoimentos"],
   ["faq", "Perguntas frequentes"], ["separator", "Separador"], ["spacer", "Espaço"],
 ] as const;
+const defaults: Partial<Record<PresellBlock["type"], Partial<PresellBlock>>> = {
+  previews: { title: "Prévias", buttonLabel: "Quero ver tudo" },
+  text: { title: "Título", text: "Escreva seu texto aqui." },
+  presence: { title: "Online agora", subtitle: "Responde em poucos minutos" },
+  countdown: { title: "Termina em", expiredText: "Oferta encerrada" },
+  coupon: { title: "Cupom especial", code: "BEMVINDO" },
+  testimonials: { title: "Depoimentos" },
+  faq: { title: "Perguntas frequentes" },
+};
 const newBlock = (type: PresellBlock["type"]): PresellBlock => ({
   id: duplicateId(), type, enabled: true, visible: true, title: "", subtitle: "", text: "",
-  imageUrl: "", destination: "", buttonLabel: type === "previews" ? "Quero ver tudo" : "", code: "",
+  imageUrl: "", destination: "", buttonLabel: "", code: "",
   layout: "grid", alignment: "center", size: "medium", countdownMode: "visit",
-  countdownMinutes: 15, countdownEndAt: "", expiredText: "", items: [],
+  countdownMinutes: 15, countdownEndAt: "", expiredText: "",
+  items: type === "testimonials" || type === "faq" || type === "previews" ? [newItem()] : [],
+  ...defaults[type],
 });
 const newItem = () => ({ id: duplicateId(), name: "", text: "", imageUrl: "", destination: "", badge: "", rating: 5, question: "", answer: "" });
 
@@ -71,7 +82,7 @@ export function BlocksEditor({ config, setConfig }: { config: PresellConfig; set
           <Field label="Texto quando acaba" value={block.expiredText} maxLength={240} onChange={expiredText => update(block.id, { expiredText })} />
         </>}
         {block.type === "coupon" && <Field label="Código do cupom" value={block.code} maxLength={80} onChange={code => update(block.id, { code })} />}
-        {(block.type === "previews" || block.type === "countdown" || block.type === "coupon") && <>
+        {(block.type === "previews" || block.type === "countdown" || block.type === "coupon" || block.type === "text") && <>
           <Field label="Texto do botão" value={block.buttonLabel} maxLength={240} onChange={buttonLabel => update(block.id, { buttonLabel })} />
           <Field label="Destino do botão (URL)" value={block.destination} maxLength={2048} placeholder="https://t.me/seu_robo" onChange={destination => update(block.id, { destination })} />
         </>}
@@ -102,7 +113,7 @@ export function BlocksEditor({ config, setConfig }: { config: PresellConfig; set
       </>}
       <footer className="collection-card-footer">
         <Toggle label="Ativo" checked={block.enabled} onChange={enabled => update(block.id, { enabled, ...(enabled ? { visible: true } : {}) })} />
-        <button type="button" className="subtle-action" onClick={() => total < 30 && setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false }] }))}>Duplicar</button>
+        <button type="button" className="subtle-action" disabled={total >= 30} onClick={() => setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false, items: block.items.map(item => ({ ...item, id: duplicateId() })) }] }))}>Duplicar</button>
       </footer>
     </article>)}</div>
   </Group>;

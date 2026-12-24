@@ -149,6 +149,7 @@ function ButtonContent({ config, item }: { config: PresellConfig; item: PresellC
 
 function Avatar({ config }: { config: PresellConfig }) {
   const avatar = config.profile.avatar;
+  const [failedUrl, setFailedUrl] = useState("");
   const radius = avatar.shape === "circle" || avatar.shape === "oval" || avatar.shape === "ring" ? "50%"
     : avatar.shape === "arch" ? "999px 999px 18px 18px"
     : avatar.shape === "portrait" ? "22px" : avatar.shape === "rounded" ? "22%" : "10px";
@@ -168,11 +169,11 @@ function Avatar({ config }: { config: PresellConfig }) {
   };
   const nameIsPublic = config.layout.sectionVisibility.name && config.profile.visibility.name && config.textStyles.name.visible;
   const publicName = nameIsPublic ? config.profile.name.trim() : "";
-  const initials = publicName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "✦";
+  const initials = (publicName || config.profile.name.trim()).split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "✦";
   const alignSelf = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
   return <div className={`pv-avatar-area pv-avatar-shape-${avatar.shape}`} style={{ alignSelf }}>
     <div className="pv-avatar-frame" style={frameStyle}>
-      {avatar.url ? <img className="pv-avatar-image" src={avatar.url} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} /> : <span className="pv-avatar-fallback" aria-label="Foto de perfil ainda não definida">{initials}</span>}
+      {avatar.url && failedUrl !== avatar.url ? <img className="pv-avatar-image" src={avatar.url} onError={() => setFailedUrl(avatar.url)} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} /> : <span className="pv-avatar-fallback" aria-label="Foto de perfil ainda não definida">{initials}</span>}
     </div>
   </div>;
 }
@@ -443,7 +444,7 @@ function PublicBlocks({ config, utmSource }: { config: PresellConfig; utmSource?
     switch (block.type) {
       case "separator": return <hr key={block.id} className="pv-block-separator" />;
       case "spacer": return <div key={block.id} className={`pv-block-spacer pv-spacer-${block.size}`} aria-hidden="true" />;
-      case "text": return <div key={block.id} className={`pv-block pv-block-text pv-size-${block.size}`} style={{ textAlign: block.alignment }}>{head}{block.text && <p>{block.text}</p>}</div>;
+      case "text": return <div key={block.id} className={`pv-block pv-block-text pv-size-${block.size}`} style={{ textAlign: block.alignment }}>{head}{block.text && <p>{block.text}</p>}{cta}</div>;
       case "presence": return <div key={block.id} className="pv-block pv-presence">
         {block.imageUrl && <img src={block.imageUrl} alt="" width={48} height={48} />}
         <div><strong><span className="pv-online-dot" aria-hidden="true" />{block.title || "Online agora"}</strong>

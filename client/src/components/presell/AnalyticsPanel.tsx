@@ -200,7 +200,7 @@ export function PageAnalytics({ pageId }: { pageId: string }) {
   const leadCount = leads.data?.length ?? 0;
   const topOrigin = data?.sources[0]?.source ?? (data?.trafficSources[0]?.events ? TRAFFIC_LABELS[data.trafficSources[0].key] : undefined);
   const topOriginEvents = data?.sources[0]?.events ?? data?.trafficSources[0]?.events ?? 0;
-  const labelMap = new Map((data?.topLinks ?? []).map(link => [link.elementId, link.label]));
+  const labelMap = new Map((data?.topLinks ?? []).map(link => [`${link.type}:${link.elementId}`, link.label]));
   return <section className="analytics-section analytics-page" aria-label="Analytics desta página">
     <div className="pages-section-heading">
       <div><h2>Analytics desta página</h2><p>Views e cliques da versão publicada — só contagens, sem dados de visitantes.</p></div>
@@ -242,9 +242,9 @@ export function PageAnalytics({ pageId }: { pageId: string }) {
         </div>
         <p className="analytics-note">Leads capturados nesta página no período: <strong>{leads.isLoading ? "—" : leadCount}</strong></p>
         <div className="analytics-tops">
-          <TopList title="Top botões" items={data.topButtons} empty="Nenhum clique em botão no período." labels={labelMap} />
-          <TopList title="Top redes sociais" items={data.topSocials} empty="Nenhum clique em rede social no período." labels={labelMap} />
-          <TopList title="Top destaques" items={data.topHighlights} empty="Nenhum clique em destaque no período." labels={labelMap} />
+          <TopList title="Top botões" items={data.topButtons} empty="Nenhum clique em botão no período." labels={new Map([...labelMap].filter(([k]) => k.startsWith("button:")).map(([k,v]) => [k.slice(7), v]))} />
+          <TopList title="Top redes sociais" items={data.topSocials} empty="Nenhum clique em rede social no período." labels={new Map([...labelMap].filter(([k]) => k.startsWith("social:")).map(([k,v]) => [k.slice(7), v]))} />
+          <TopList title="Top destaques" items={data.topHighlights} empty="Nenhum clique em destaque no período." labels={new Map([...labelMap].filter(([k]) => k.startsWith("highlight:")).map(([k,v]) => [k.slice(10), v]))} />
         </div>
         {(data.ab.a.views + data.ab.b.views > 0) && <div className="analytics-ab">
           <h3 className="analytics-daily-title">Teste A/B do botão principal</h3>

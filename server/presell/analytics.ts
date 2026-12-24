@@ -208,7 +208,14 @@ export type AnalyticsSummary = {
   ab: { a: AnalyticsAbVariant; b: AnalyticsAbVariant };
 };
 
+const ANALYTICS_TIME_ZONE = "America/Sao_Paulo";
+const dayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: ANALYTICS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 function dayKey(date: Date): string {
+  return dayFormatter.format(date);
+}
+function shiftDayKey(key: string, offset: number): string {
+  const date = new Date(`${key}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
 }
 
@@ -226,7 +233,9 @@ export async function getAnalyticsSummary(
   const page = await getOwnedPage(pageId, ownerId);
   const db = await getDb();
   if (!db) throw new Error("O banco de dados está indisponível no momento.");
-  const from = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const todayKey = dayKey(now);
+  const firstDayKey = shiftDayKey(todayKey, -(days - 1));
+  const from = new Date(`${firstDayKey}T03:00:00.000Z`); // meia-noite em São Paulo (UTC-3)
   const rows = await db.select().from(presellAnalyticsEvents).where(eq(presellAnalyticsEvents.pageId, pageId));
   const events = rows.filter(row => {
     const createdAt = row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt as string);
@@ -255,8 +264,7 @@ export async function getAnalyticsSummary(
   };
   const daily: AnalyticsDay[] = [];
   for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const day = new Date(now.getTime() - offset * 24 * 60 * 60 * 1000);
-    const key = dayKey(day);
+    const key = shiftDayKey(todayKey, -offset);
     daily.push({
       date: key,
       views: events.filter(event => event.eventType === "view" && dayKey(new Date(event.createdAt as Date)) === key).length,
@@ -312,7 +320,7 @@ export async function getAnalyticsSummary(
   const labelFor = (type: AnalyticsTopLink["type"], elementId: string): string => {
     if (type === "button") return config.buttons.find(b => b.id === elementId)?.title?.trim() || elementId;
     if (type === "social") return config.socials.find(s => s.id === elementId)?.label?.trim() || elementId;
-    return config.highlights.find(h => h.id === elementId)?.title?.trim() || elementId;
+    const highlight = config.highlights.find(h => h.id === elementId); return highlight?.title?.trim() || highlight?.internalName?.trim() || elementId;
   };
   const topLinks: AnalyticsTopLink[] = (
     [
