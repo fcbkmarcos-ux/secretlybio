@@ -70,23 +70,23 @@ const presets = MODEL_ROWS.map(([name, backgroundColor, accent, accent2, textCol
 }));
 
 
-// Paletas prontas (print Orion): nome, fundo, texto, texto secundário, botão.
-type PaletteRow = [string,string,string,string,string];
+// Paletas prontas (cores amostradas do print Orion): nome, fundo, nome, bio, botão, barra interna.
+type PaletteRow = [string,string,string,string,string,string];
 const DARK_PALETTES: PaletteRow[] = [
-["Meia-noite","#0b1020","#ffffff","#94a3b8","#ffffff"],["Vinho","#2a0a14","#ffffff","#f9a8d4","#ec4899"],
-["Oceano","#041e2e","#ffffff","#7dd3fc","#38bdf8"],["Âmbar","#241a02","#ffffff","#fcd34d","#f59e0b"],
-["Grafite","#18181b","#ffffff","#a1a1aa","#ffffff"],["Violeta","#1e1033","#ffffff","#c4b5fd","#8b5cf6"],
-["Rosa","#2b0a1e","#ffffff","#f9a8d4","#f43f5e"],["Esmeralda","#022c22","#ffffff","#6ee7b7","#10b981"],
-["Preto e branco","#000000","#ffffff","#a3a3a3","#ffffff"],["Floresta","#0a1f0e","#ffffff","#86efac","#22c55e"],
-["Safira","#020b2b","#ffffff","#93c5fd","#2563eb"],["Rubi","#2b0208","#ffffff","#fda4af","#e11d48"],
-["Neon noturno","#050510","#ffffff","#00f5d4","#f15bb5"],["Café","#1c1008","#ffffff","#fbbf24","#d97706"]];
+["Meia-noite","#0b0b0f","#f5f5f7","#83838b","#ffffff","#17171f"],["Vinho","#1a0714","#fdf2f8","#b187a1","#ec4899","#2b0f22"],
+["Oceano","#06121f","#eff8ff","#7fa6c9","#3b82f6","#0e2136"],["Âmbar","#140f04","#fffbeb","#b8a06a","#f59e0b","#241b0a"],
+["Grafite","#16181d","#f3f4f6","#8b9099","#e5e7eb","#22252c"],["Violeta","#120b1f","#f5f3ff","#a78bca","#a855f7","#1e1233"],
+["Rosa","#170a10","#fff1f2","#c48a9b","#f43f5e","#26111c"],["Esmeralda","#04140f","#ecfdf5","#6fae97","#10b981","#0b221a"],
+["Preto e branco","#000000","#ffffff","#8a8a8a","#ffffff","#141414"],["Floresta","#0b1a12","#f0fdf4","#7fb08c","#4ade80","#13291d"],
+["Safira","#020b2b","#eff6ff","#7d9cc9","#2563eb","#0b1a3d"],["Rubi","#1c050c","#fff1f2","#c47d8d","#e11d48","#2b0a14"],
+["Neon noturno","#050510","#ffffff","#67c7bd","#f15bb5","#111126"],["Café","#170d06","#fffbeb","#b89a6a","#d97706","#26180b"]];
 const LIGHT_PALETTES: PaletteRow[] = [
-["Branco puro","#ffffff","#111111","#737373","#111111"],["Bege areia","#f5efe4","#292524","#78716c","#92400e"],
-["Lilás suave","#f3efff","#2e1065","#8b5cf6","#7c3aed"],["Azul céu","#e8f4ff","#082f49","#0284c7","#0284c7"],
-["Verde menta","#e6fff4","#022c22","#059669","#059669"],["Pêssego","#fff1e6","#431407","#ea580c","#ea580c"],
-["Lavanda","#efeaff","#2e1065","#7c3aed","#7c3aed"],["Coral","#fff0ec","#4c0519","#f43f5e","#e11d48"],
-["Turquesa","#e0fffa","#042f2e","#0d9488","#0d9488"],["Pastel","#fdf6ec","#374151","#f472b6","#f472b6"],
-["Gelo","#eaf6ff","#082f49","#38bdf8","#0284c7"]];
+["Branco puro","#ffffff","#111111","#8a8a8a","#111111","#f0f0f0"],["Bege areia","#f5efe4","#292524","#9a8b7a","#92400e","#e9dfcd"],
+["Lilás suave","#f3efff","#2e1065","#9b8ac9","#7c3aed","#e3d9ff"],["Azul céu","#e8f4ff","#082f49","#6f9fc4","#0284c7","#cfe8ff"],
+["Verde menta","#e6fff4","#022c22","#5da88f","#059669","#c8f5e2"],["Pêssego","#fff1e6","#431407","#c48a6a","#ea580c","#ffe0c7"],
+["Lavanda","#efeaff","#2e1065","#9b8ac9","#7c3aed","#ddd0ff"],["Coral","#fff0ec","#4c0519","#c47d8d","#e11d48","#ffd9d2"],
+["Turquesa","#e0fffa","#042f2e","#5da8a0","#0d9488","#bff5ec"],["Pastel","#fdf6ec","#374151","#b89a8a","#f472b6","#f5e6d3"],
+["Gelo","#eaf6ff","#082f49","#6f9fc4","#0284c7","#d3ecff"]];
 
 function DragHandle({ index }: { index: number }) {
   return <button type="button" draggable className="drag-handle" aria-label="Arraste para reordenar" onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)); }}><GripVertical size={15} /></button>;
@@ -152,13 +152,13 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       <div className="palette-carousel-wrap">
         <div className="palette-carousel" ref={paletteCarousel}>
           {(paletteTab === "dark" ? DARK_PALETTES : LIGHT_PALETTES).map(row => {
-            const [name, bg, text, muted, button] = row;
+            const [name, bg, text, muted, button, bar] = row;
             const selected = appearance.modelName === `Paleta ${name}`;
             return <button key={name} type="button" className={`palette-card ${selected ? "selected" : ""}`} aria-pressed={selected} onClick={() => applyPalette(row)}>
               <span className="palette-mini" style={{ backgroundColor: bg }} aria-hidden="true">
                 <i className="palette-line palette-line-name" style={{ backgroundColor: text }} />
                 <i className="palette-line palette-line-bio" style={{ backgroundColor: muted }} />
-                <i className="palette-bar" style={{ backgroundColor: paletteTab === "dark" ? "#ffffff26" : "#00000014" }} />
+                <i className="palette-bar" style={{ backgroundColor: bar }} />
                 <i className="palette-button" style={{ backgroundColor: button }} />
               </span>
               <span className="palette-name">{name}{selected && <Check size={15} aria-label="Selecionada" />}</span>
