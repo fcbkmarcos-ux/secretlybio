@@ -167,7 +167,6 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
   const [search, setSearch] = useState("");
   const [paletteTab, setPaletteTab] = useState<"dark" | "light">("dark");
   const paletteCarousel = useRef<HTMLDivElement>(null);
-  const modelCarousel = useRef<HTMLDivElement>(null);
   const appearance = config.appearance;
   const update = <K extends keyof PresellConfig["appearance"]>(key: K, value: PresellConfig["appearance"][K]) => setConfig(current => ({ ...current, appearance: { ...current.appearance, [key]: value } }));
   const applyPreset = async (preset: typeof presets[number]) => {
@@ -189,8 +188,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
     </div>
     {tab === "models" && <Group title="Modelos" description="48 pontos de partida completos: cores, fontes, botões, cabeçalho e fundo. Seu perfil e seus blocos não mudam.">
       <Field label="Buscar modelo" value={search} maxLength={80} placeholder="Buscar modelo..." onChange={setSearch} />
-      <div className="palette-carousel-wrap model-carousel-wrap">
-        <div className="model-carousel" ref={modelCarousel}>{visibleModels.map(preset => <button key={preset.name} type="button" className={`model-card ${appearance.modelName === preset.name ? "selected" : ""}`} aria-pressed={appearance.modelName === preset.name} onClick={() => applyPreset(preset)}>
+      <div className="model-grid-wrap">
+        <div className="model-grid">{visibleModels.map(preset => <button key={preset.name} type="button" className={`model-card ${appearance.modelName === preset.name ? "selected" : ""}`} aria-pressed={appearance.modelName === preset.name} onClick={() => applyPreset(preset)}>
           <span className="model-mini" style={{background:`linear-gradient(180deg, ${preset.preview.backgroundColor}, ${preset.preview.gradientEnd})`}} aria-hidden="true">
             <i className="model-avatar" style={{borderColor:preset.preview.textColor}} />
             <i className="model-name-line" style={{backgroundColor:preset.preview.textColor}} />
@@ -199,7 +198,6 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           </span>
           <span className="model-card-name">{preset.name}{appearance.modelName===preset.name && <Check size={15}/>}</span>
         </button>)}</div>
-        <button type="button" className="palette-next" aria-label="Próximos modelos" onClick={() => modelCarousel.current?.scrollBy({left:640,behavior:"smooth"})}><ChevronRight size={20}/></button>
       </div>
       {visibleModels.length === 0 && <p className="field-help">Nenhum modelo com esse nome.</p>}
     </Group>}
