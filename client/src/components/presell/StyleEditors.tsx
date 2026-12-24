@@ -117,7 +117,9 @@ function ButtonOptionGroup<T extends string | number>({ title, value, options, o
       {options.map(option => <button key={String(option.value)} type="button"
         className={`button-option-card ${value === option.value ? "selected" : ""}`}
         aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
-        <span className={`button-option-preview ${option.previewClass}`} aria-hidden="true"><i /></span>
+        {option.previewClass.startsWith("header-")
+          ? <span className={`header-mini ${option.previewClass}`} aria-hidden="true"><i className="hm-cover" /><i className="hm-avatar" /><i className="hm-name" /><i className="hm-bio" /><i className="hm-button" /></span>
+          : <span className={`button-option-preview ${option.previewClass}`} aria-hidden="true"><i /></span>}
         <strong>{option.label}</strong>{option.hint && <small>{option.hint}</small>}
       </button>)}
     </div>

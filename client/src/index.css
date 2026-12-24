@@ -689,3 +689,34 @@ body{background:var(--orion-bg);color:var(--orion-ink)}
 .type-pair-card strong{font-size:13px}
 .type-pair-card small{font-size:11px;color:var(--orion-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:1100px){.type-pairs{grid-template-columns:repeat(2,1fr)}}
+
+/* Cabeçalho: cards com miniatura da página (7 layouts, selecionado roxo) */
+.header-options-layout .button-option-card{min-height:118px;justify-content:flex-start;padding-top:12px}
+.header-mini{position:relative;width:76px;height:64px;border:1px solid #e7e2f2;border-radius:10px;background:#17141f;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:8px 8px 6px;box-sizing:border-box;gap:4px}
+.header-mini i{display:block;flex:none}
+.hm-cover{display:none}
+.hm-avatar{width:22px;height:22px;border-radius:50%;background:linear-gradient(140deg,#8b5cf6,#6d28d9);border:2px solid #fff3}
+.hm-name{width:42px;height:6px;border-radius:99px;background:#f5f5f7}
+.hm-bio{width:32px;height:4px;border-radius:99px;background:#8a8499}
+.hm-button{width:56px;height:10px;border-radius:99px;background:#7c3aed;margin-top:2px}
+.button-option-card.selected .header-mini{border-color:var(--orion-purple);box-shadow:0 0 0 1px var(--orion-purple)}
+.header-mini.header-inline-minimal{align-items:flex-start;padding-left:10px}
+.header-mini.header-inline-minimal .hm-avatar{position:absolute;left:9px;top:14px;width:24px;height:24px}
+.header-mini.header-inline-minimal .hm-name{margin:4px 0 0 32px;width:30px}
+.header-mini.header-inline-minimal .hm-bio{margin-left:32px;width:24px}
+.header-mini.header-inline-minimal .hm-button{align-self:center;margin-top:12px}
+.header-mini.header-cover-minimal{padding-top:0}
+.header-mini.header-cover-minimal .hm-cover{display:block;width:100%;height:24px;margin:0 -8px;background:linear-gradient(120deg,#7c3aed,#ec4899)}
+.header-mini.header-cover-minimal .hm-avatar{margin-top:-12px}
+.header-mini.header-band{padding-top:0}
+.header-mini.header-band .hm-cover{display:block;width:100%;height:30px;margin:0 -8px;background:linear-gradient(120deg,#312e81,#7c3aed)}
+.header-mini.header-band .hm-avatar{display:none}
+.header-mini.header-band .hm-name{margin-top:6px}
+.header-mini.header-portrait .hm-avatar{width:38px;height:44px;border-radius:10px}
+.header-mini.header-portrait .hm-name,.header-mini.header-portrait .hm-bio,.header-mini.header-portrait .hm-button{display:none}
+.header-mini.header-name-on-photo{padding:0}
+.header-mini.header-name-on-photo .hm-avatar{width:100%;height:64px;border:0;border-radius:0;background:linear-gradient(160deg,#4c1d95,#17141f)}
+.header-mini.header-name-on-photo .hm-name{position:absolute;left:14px;bottom:16px;width:46px;background:#fff}
+.header-mini.header-name-on-photo .hm-bio{position:absolute;left:14px;bottom:8px;width:34px}
+.header-mini.header-name-on-photo .hm-button{display:none}
+.header-mini.header-name-above .hm-name{order:-1;margin-top:2px}
