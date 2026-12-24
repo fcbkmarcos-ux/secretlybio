@@ -171,6 +171,9 @@ const buttonSchema = z.object({
   visible: z.boolean(),
   openInNewTab: z.boolean(),
   inheritGlobalBackground: z.boolean().default(false),
+  featured: z.boolean().default(false),
+  autoClick: z.boolean().default(false),
+  autoClickSeconds: z.number().int().min(1).max(60).default(5),
   style: z.object({
     backgroundType: z.enum(["solid", "gradient"]),
     backgroundColor: hexColorSchema,
@@ -186,7 +189,7 @@ const buttonSchema = z.object({
     borderWidth: z.number().min(0).max(8),
     shadow: z.number().min(0).max(40),
     glow: z.number().min(0).max(40),
-    animation: z.enum(["none", "pulse", "float", "shake", "glow", "bounce"]),
+    animation: z.enum(["none", "pulse", "heartbeat", "jump", "shake", "bounce", "glowPulse", "shine", "float", "glow"]).default("none"),
     marginTop: z.number().min(0).max(80),
     marginBottom: z.number().min(0).max(80),
   }),
@@ -645,7 +648,7 @@ export const PRESELL_TEMPLATES: Array<{ id: PresellTemplateId; title: string; de
 function templateButton(id: string, internalName: string, title: string, description: string, url: string): PresellButton {
   return {
     id, internalName, title, description, url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
-    enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
+    enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
     style: {
       backgroundType: "gradient", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6",
       textColor: "#FFFFFF", width: "full", height: 52, fontSize: 14, fontWeight: 700,
@@ -782,7 +785,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       enabled: Boolean(url),
       visible: true,
       openInNewTab: true,
-      inheritGlobalBackground: false,
+      inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
       style: {
         backgroundType: id === "primary" ? "gradient" : "solid",
         backgroundColor: "#d49cff",

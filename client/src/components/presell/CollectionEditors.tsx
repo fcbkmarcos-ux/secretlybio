@@ -93,7 +93,7 @@ export const createDefaultButton = (appearance: PresellConfig["appearance"]): Pr
     enabled: true,
     visible: true,
     openInNewTab: true,
-    inheritGlobalBackground: true,
+    inheritGlobalBackground: true, featured: false, autoClick: false, autoClickSeconds: 5,
     style: {
       backgroundType: "gradient",
       backgroundColor: appearance.buttonColor,
@@ -203,7 +203,10 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
               {[{ value: "line", label: "Linha", hint: "O botão de sempre", art: "line" }, { value: "card", label: "Card com foto", hint: "Foto grande em cima", art: "card" }, { value: "half", label: "Metade", hint: "Dois por linha", art: "half" }].map(option => <button type="button" key={option.value} aria-pressed={item.layout === option.value} className={item.layout === option.value ? "selected" : ""} onClick={() => update(item.id, { layout: option.value as PresellButton["layout"] })}><span className={`layout-art layout-art-${option.art}`} aria-hidden="true"><i /><i /></span><strong>{option.label}</strong><small>{option.hint}</small></button>)}
             </div>
             {item.layout === "card" && <Field label="URL da foto do card" value={item.imageUrl} maxLength={2048} placeholder="https://..." onChange={imageUrl => update(item.id, { imageUrl })} help="Foto grande em cima do texto." />}
-            <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Sem animação" }, { value: "pulse", label: "Pulsar" }, { value: "bounce", label: "Balançar" }, { value: "glow", label: "Brilhar" }, { value: "shake", label: "Tremer" }, { value: "float", label: "Flutuar" }]} onChange={animation => updateStyle(item.id, { animation })} />
+            <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "heartbeat", label: "Batida de coração" }, { value: "jump", label: "Pular" }, { value: "shake", label: "Tremer" }, { value: "bounce", label: "Balançar" }, { value: "glowPulse", label: "Brilho pulsando" }, { value: "shine", label: "Brilho passando" }]} onChange={animation => updateStyle(item.id, { animation })} />
+            <Toggle label="Destaque (mascara o estilo global)" checked={item.featured} onChange={featured => update(item.id, { featured })} />
+            <Toggle label="Clique automático" checked={item.autoClick} onChange={autoClick => update(item.id, { autoClick })} />
+            {item.autoClick && <RangeField label="Contador do clique automático" value={item.autoClickSeconds} min={1} max={60} unit="s" onChange={autoClickSeconds => update(item.id, { autoClickSeconds })} />}
             <small className="field-help">Um movimento que chama o olho, com pausa entre uma vez e outra.</small>
           </div>
           <SelectField label="Abertura do link" value={item.openInNewTab ? "new" : "same"} options={[{ value: "new", label: "Nova aba" }, { value: "same", label: "Mesma aba" }]} onChange={value => update(item.id, { openInNewTab: value === "new" })} />

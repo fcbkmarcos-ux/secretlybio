@@ -755,3 +755,29 @@ body{background:var(--orion-bg);color:var(--orion-ink)}
 .model-card.selected{border:2px solid var(--orion-purple)!important;box-shadow:0 8px 22px #7c3aed33}
 .model-card.selected .model-card-name{color:var(--orion-purple-dark)}
 @media(max-width:560px){.model-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}.model-mini{height:158px;padding:14px 10px 12px}.model-card-name{font-size:13px;padding:9px 10px}}
+
+/* Orion tema escuro premium: roxo nos controles, grafite nos painéis */
+.studio-layout{--studio-accent:#8b5cf6}
+.studio-nav a.active,.studio-nav button.active{background:#2a2138;color:#fff;box-shadow:inset 2px 0 0 #8b5cf6}
+.studio-nav .active svg{color:#a78bfa}
+.toolbar-save,.studio-primary{background:#7c3aed!important;border-color:#7c3aed!important;color:#fff!important}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:#8b5cf6}
+.toggle input:checked+span,.switch input:checked+span{background:#7c3aed!important}
+.segmented-control button.selected,.button-layout-cards button.selected{border-color:#8b5cf6!important;background:#2a2138!important;color:#fff!important}
+.collection-card,.editor-group,.group-card{background:#17141f;border:1px solid #2b2438}
+.field input,.field select,.field textarea{background:#100d16;border:1px solid #2b2438;color:#f4f0ff}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#8b5cf6;outline:2px solid #8b5cf655}
+/* Animações do botão (nomes do vídeo Orion) */
+.pv-animation-heartbeat{animation:pv-heartbeat 1.6s ease-in-out infinite}
+.pv-animation-jump{animation:pv-jump 1.4s ease-in-out infinite}
+.pv-animation-glowPulse{animation:pv-glow 1.8s ease-in-out infinite}
+.pv-animation-shine{position:relative;overflow:hidden}
+.pv-animation-shine::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff55 50%,transparent 70%);transform:translateX(-120%);animation:pv-shine 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes pv-heartbeat{0%,100%{transform:scale(1)}14%{transform:scale(1.07)}28%{transform:scale(1)}42%{transform:scale(1.07)}56%{transform:scale(1)}}
+@keyframes pv-jump{0%,100%{transform:translateY(0)}30%{transform:translateY(-8px)}55%{transform:translateY(0)}}
+@keyframes pv-shine{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
+.pv-button-featured{outline:2px solid #ffffff88;outline-offset:2px}
+.pv-featured-badge,.pv-auto-click{position:absolute;top:-9px;right:12px;background:#7c3aed;color:#fff;font-size:9px;font-weight:800;letter-spacing:.8px;padding:2px 8px;border-radius:99px}
+.pv-auto-click{right:auto;left:12px;background:#111}
+.pv-button{position:relative}
+@media (prefers-reduced-motion:reduce){.pv-animation-heartbeat,.pv-animation-jump,.pv-animation-glowPulse,.pv-animation-shine::after{animation:none}}

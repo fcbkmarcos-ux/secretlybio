@@ -200,7 +200,18 @@ function PublicSocials({ config, utmSource }: { config: PresellConfig; utmSource
   ><SocialLogo network={item.network} size={item.size} /></a>)}</nav>;
 }
 
-function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b" }) {
+function AutoClickBadge({ seconds, href, preview }: { seconds: number; href?: string; preview?: boolean }) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    if (preview || !href) return;
+    setLeft(seconds);
+    const tick = setInterval(() => setLeft(v => v - 1), 1000);
+    const go = setTimeout(() => { window.location.href = href; }, seconds * 1000);
+    return () => { clearInterval(tick); clearTimeout(go); };
+  }, [seconds, href, preview]);
+  return <span className="pv-auto-click" aria-label={`Abre automaticamente em ${Math.max(left,0)} segundos`}>{Math.max(left, 0)}s</span>;
+}
+function PublicButtons({ config, utmSource, abVariant, preview }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean }) {
   const now = Date.now();
   const items = config.buttons.filter(item => item.enabled && item.visible && item.title.trim() && safeHref(buttonDestination(item))
     && (item.visibleFrom === "any" || (item.visibleFrom === "direct" ? !utmSource : utmSource === item.visibleFrom))
@@ -221,7 +232,7 @@ function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig
       const style = item.style;
       const background = isMain
         ? ab.variantBBackgroundColor
-        : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
+        : item.featured ? (style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor) : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
       const textColor = isMain ? ab.variantBTextColor : style.textColor;
       const shape = config.appearance.buttonShape;
       // Compatibilidade: páginas antigas só tinham buttonShape/buttonShadow.
@@ -254,12 +265,12 @@ function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig
           : `0 ${Math.max(1, style.shadow / 3)}px ${style.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${style.borderColor}55, 0 0 ${style.glow}px ${style.gradientStart}55`,
       };
       return <a
-        className={`public-cta pv-button pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left`}
+        className={`public-cta pv-button ${item.featured ? "pv-button-featured" : ""} pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left`}
         key={item.id} href={taggedHref(buttonDestination(item), utmSource)} target={item.openInNewTab ? "_blank" : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
-      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span></a>;
+      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={taggedHref(buttonDestination(item), utmSource)} preview={preview} />}</a>;
     })}
     </div>
   </section>;
@@ -476,7 +487,7 @@ function PublicBlocks({ config, utmSource }: { config: PresellConfig; utmSource?
   })}</section>;
 }
 
-function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean }): ReactNode {
+function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }): ReactNode {
   const profile = config.profile;
   const independentBadge = id === "status" && profile.visibility.badge && Boolean(profile.badge.trim());
   if (!isSectionVisible(config, id) && id !== "name" && !independentBadge) return null;
@@ -505,7 +516,7 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
     case "subtitle": return profile.visibility.subtitle && profile.subtitle.trim() ? <p key={id} className="pv-subtitle" style={textStyle(config.textStyles.subtitle)}>{profile.subtitle}</p> : null;
     case "description": return profile.visibility.description && profile.description.trim() ? <p key={id} className="bio" style={textStyle(config.textStyles.description)}>{profile.description}</p> : null;
     case "socials": return profile.visibility.socials ? <PublicSocials key={id} config={config} utmSource={opts?.utmSource} /> : null;
-    case "buttons": return profile.visibility.buttons ? <PublicButtons key={id} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} /> : null;
+    case "buttons": return profile.visibility.buttons ? <PublicButtons key={id} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} /> : null;
     case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;
     case "highlights": return profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
     case "blocks": return profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
@@ -532,7 +543,7 @@ function MachBoxSeal() {
 export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
   const order = config.layout.sectionOrder.includes("blocks") ? config.layout.sectionOrder
     : [...config.layout.sectionOrder.filter(id => id !== "footer"), "blocks" as const, ...(config.layout.sectionOrder.includes("footer") ? ["footer" as const] : [])];
-  const orderedSections = order.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError }));
+  const orderedSections = order.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError, preview }));
   const whatsapp = whatsappTarget(config);
   const style: CSSProperties = {
     ...pageBackground(config),

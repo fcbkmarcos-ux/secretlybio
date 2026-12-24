@@ -19,7 +19,7 @@ const testButton: PresellButton = {
   enabled: true,
   visible: true,
   openInNewTab: true,
-  inheritGlobalBackground: true,
+  inheritGlobalBackground: true, featured: false, autoClick: false, autoClickSeconds: 5,
   style: {
     backgroundType: "gradient",
     backgroundColor: "#6366F1",

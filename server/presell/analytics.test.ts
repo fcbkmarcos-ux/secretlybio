@@ -478,7 +478,7 @@ describe("página pública e rota de beacon", () => {
     config.buttons = [{
       id: "btn-track", internalName: "Principal", title: "Fale comigo", description: "",
       url: "https://example.com/contato", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
-      enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
+      enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
       style: { backgroundType: "solid", backgroundColor: "#d49cff", gradientStart: "#d49cff", gradientEnd: "#ff7eb6", textColor: "#21132c", width: "full", height: 46, fontSize: 13, fontWeight: 700, borderRadius: 10, borderColor: "#59495f", borderWidth: 1, shadow: 16, glow: 12, animation: "none", marginTop: 0, marginBottom: 0 },
     }];
     config.socials = [{ id: "soc-track", network: "instagram", label: "Instagram", url: "https://instagram.com/exemplo", enabled: true, color: "#e8d8f2", size: 28 }];
