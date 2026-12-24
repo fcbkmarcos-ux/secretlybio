@@ -9,8 +9,21 @@ import { moveItem, sectionTitles, type ConfigSetter } from "./editor-utils";
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
 
-const FONT_OPTIONS = ["DM Sans","Manrope","Inter","Poppins","Montserrat","Roboto","Open Sans","Lato","Playfair Display","Merriweather","Bebas Neue","Oswald","Raleway","Nunito","Work Sans","Space Grotesk","Archivo","Sora","Outfit","Plus Jakarta Sans","Fraunces","Libre Baskerville","Dancing Script","system-ui","serif"] as const;
-const fontOptions = FONT_OPTIONS.map(value => ({ value, label: value === "system-ui" ? "Sistema" : value === "serif" ? "Serifada" : value }));
+const FONT_OPTIONS = ["DM Sans","Manrope","Inter","Poppins","Montserrat","Roboto","Open Sans","Lato","Playfair Display","Merriweather","Bebas Neue","Oswald","Raleway","Nunito","Work Sans","Space Grotesk","Archivo","Sora","Outfit","Plus Jakarta Sans","Fraunces","Libre Baskerville","Dancing Script","Space Mono","system-ui","serif"] as const;
+const fontOptions = FONT_OPTIONS.map(value => ({ value, label: value === "system-ui" ? "Do sistema · sem serifa" : value === "serif" ? "Serifada do sistema" : value }));
+// Pares prontos de tipografia (print Orion): nome, fonte do nome, fonte do texto, descrição.
+const TYPE_PAIRS: Array<{name:string;nameFont:typeof FONT_OPTIONS[number];textFont:typeof FONT_OPTIONS[number];hint:string;uppercase?:boolean;weight?:number}> = [
+  { name: "Clássico", nameFont: "system-ui", textFont: "system-ui", hint: "Neutro e legível, sem erro" },
+  { name: "Moderno", nameFont: "Poppins", textFont: "Inter", hint: "O dos modelos de hoje" },
+  { name: "Impacto", nameFont: "Bebas Neue", textFont: "Inter", hint: "Título alto e condensado", uppercase: true },
+  { name: "Editorial", nameFont: "Playfair Display", textFont: "Merriweather", hint: "Serifa de revista, elegante" },
+  { name: "Máquina de escrever", nameFont: "Space Mono", textFont: "Space Mono", hint: "Mono, de padaria antiga" },
+  { name: "Assinatura", nameFont: "Dancing Script", textFont: "Inter", hint: "Nome escrito à mão" },
+  { name: "Geométrico", nameFont: "Nunito", textFont: "Nunito", hint: "Redondo e amigável", weight: 800 },
+  { name: "Brutal", nameFont: "Archivo", textFont: "Inter", hint: "Pesado, de pôster", weight: 900 },
+];
+const fontStack = (font: string) => font === "system-ui" ? "system-ui, sans-serif" : font === "serif" ? "Georgia, serif" : `'${font}', sans-serif`;
+
 // 48 modelos (mesma grade da referência): nome, fundo, destaque, complementar, texto, botão, borda.
 const MODEL_ROWS: Array<[string,string,string,string,string,string,string]> = [
 ["Branco puro", "#ffffff", "#111111", "#525252", "#111111", "#111111", "#e5e5e5"],
@@ -262,6 +275,24 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           { value: "ring", label: "Anel", previewClass: "photo-ring" },
           { value: "portrait", label: "Retrato", previewClass: "photo-portrait" },
         ]} onChange={shape => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, shape } } }))} />
+      </div>
+      <div className="typography-block">
+        <h4>Tipografia</h4>
+        <p>A fonte do nome e a do texto.</p>
+        <h5>Pares prontos</h5>
+        <p>Cada um é a fonte do nome e a do texto. O visitante baixa só as que você escolher.</p>
+        <div className="type-pairs">
+          {TYPE_PAIRS.map(pair => {
+            const selected = appearance.nameFontFamily === pair.nameFont && appearance.fontFamily === pair.textFont;
+            return <button key={pair.name} type="button" className={`type-pair-card ${selected ? "selected" : ""}`} aria-pressed={selected}
+              onClick={() => setConfig(c => ({ ...c, appearance: { ...c.appearance, nameFontFamily: pair.nameFont, fontFamily: pair.textFont } }))}>
+              {selected && <Check className="type-pair-check" size={16} aria-label="Selecionado" />}
+              <span className="type-pair-name" style={{ fontFamily: fontStack(pair.nameFont), fontWeight: pair.weight ?? 700, textTransform: pair.uppercase ? "uppercase" : undefined }}>Seu nome aqui</span>
+              <span className="type-pair-text" style={{ fontFamily: fontStack(pair.textFont) }}>O texto da sua página</span>
+              <strong>{pair.name}</strong><small>{pair.hint}</small>
+            </button>;
+          })}
+        </div>
       </div>
       <div className="editor-fields-grid">
         {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
