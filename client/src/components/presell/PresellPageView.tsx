@@ -173,7 +173,8 @@ function Avatar({ config }: { config: PresellConfig }) {
   const alignSelf = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
   return <div className={`pv-avatar-area pv-avatar-shape-${avatar.shape}`} style={{ alignSelf }}>
     <div className="pv-avatar-frame" style={frameStyle}>
-      {avatar.url && failedUrl !== avatar.url ? <img className="pv-avatar-image" src={avatar.url} onError={() => setFailedUrl(avatar.url)} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} /> : <span className="pv-avatar-fallback" aria-label="Foto de perfil ainda não definida">{initials}</span>}
+      <span className="pv-avatar-fallback" aria-hidden={Boolean(avatar.url && failedUrl !== avatar.url)} aria-label={avatar.url && failedUrl !== avatar.url ? undefined : "Foto de perfil ainda não definida"}>{initials}</span>
+      {avatar.url && failedUrl !== avatar.url && <img className="pv-avatar-image" src={avatar.url} onError={() => setFailedUrl(avatar.url)} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} />}
     </div>
   </div>;
 }

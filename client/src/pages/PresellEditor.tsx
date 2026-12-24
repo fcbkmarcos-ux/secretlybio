@@ -132,17 +132,17 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
   const contentRef = useRef<HTMLDivElement>(null);
   const [fitZoom, setFitZoom] = useState(zoom);
   const [contentHeight, setContentHeight] = useState(height);
-  // No editor (compact) a prévia encolhe sozinha para o aparelho inteiro
-  // caber na altura visível do painel fixo; o zoom manual vira o teto.
+  // No editor (compact) a prévia é limpa igual à Orion: a página preenche
+  // a largura do painel (sem moldura de aparelho) e rola por dentro, então
+  // avatar, nome, bio e botão aparecem de cara, sem corte lateral.
   useEffect(() => {
     if (!compact) { setFitZoom(zoom); return; }
     const box = scrollRef.current;
     if (!box) return;
     const measure = () => {
-      const availW = box.clientWidth - 24;
-      const availH = box.clientHeight - 24;
-      if (availW <= 0 || availH <= 0) return;
-      const fit = Math.min(zoom, Math.floor(availW / width * 100), Math.floor(availH / height * 100));
+      const availW = box.clientWidth;
+      if (availW <= 0) return;
+      const fit = Math.min(100, Math.floor(availW / width * 100));
       setFitZoom(Math.max(30, fit));
     };
     measure();
@@ -207,7 +207,6 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [timelineVersion, setTimelineVersion] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("mobile");
-  const [previewZoom, setPreviewZoom] = useState(85);
   const [previewVersion, setPreviewVersion] = useState<"draft" | "published">("draft");
   const [showPreview, setShowPreview] = useState(true);
   const [publishing, setPublishing] = useState(false);
@@ -491,10 +490,8 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
         </section>
 
         {showPreview && <aside className="live-preview-pane" aria-label="Prévia ao vivo">
-          <div className="live-preview-heading"><div><span className="eyebrow">PRÉVIA AO VIVO</span><h2>{previewVersion === "draft" ? "Rascunho atual" : "Versão publicada"}</h2></div><button type="button" className="toolbar-icon" aria-label="Abrir prévia em nova aba" title="Abrir prévia em nova aba" onClick={openPreview}><ArrowUpRight size={15} /></button></div>
-          <div className="preview-browser-bar" aria-hidden="true"><i /><i /><i /><span>/p/{page.slug}</span><em>PREVIEW</em></div><div className="preview-version-tabs" role="tablist" aria-label="Versão a visualizar"><button type="button" role="tab" aria-selected={previewVersion === "draft"} className={previewVersion === "draft" ? "active" : ""} onClick={() => setPreviewVersion("draft")}>Rascunho</button><button type="button" role="tab" aria-selected={previewVersion === "published"} className={previewVersion === "published" ? "active" : ""} disabled={page.status !== "published" || !page.publishedConfig} onClick={() => setPreviewVersion("published")}>Publicada</button></div>
-          <PreviewFrame config={previewConfig} mode={previewMode} zoom={previewZoom} onMode={setPreviewMode} onZoom={setPreviewZoom} compact />
-          <div className="live-preview-foot"><span><i />Atualiza com cada edição</span>{page.status === "published" && <a href={`/p/${page.slug}`} target="_blank" rel="noopener noreferrer">Ver URL pública <ArrowUpRight size={12} /></a>}</div>
+          <div className="preview-browser-bar"><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /><span>/p/{page.slug}</span><em>PREVIEW DA PÁGINA</em><button type="button" className="toolbar-icon preview-open-icon" aria-label="Abrir prévia em nova aba" title="Abrir prévia em nova aba" onClick={openPreview}><ArrowUpRight size={15} /></button></div>
+          <PreviewFrame config={previewConfig} mode={previewMode} zoom={100} onMode={setPreviewMode} compact />
         </aside>}
       </div>
     </main>
