@@ -101,7 +101,7 @@ describe("Secret Ly page configuration", () => {
     config.buttons[0]!.url = "javascript:alert(1)";
     const html = renderToStaticMarkup(createElement(PresellPageView, { config, standalone: true }));
     expect(html).not.toContain("Não deve virar link");
-    expect(html).toContain("var(--pv-global-font-family)");
+    expect(html).toContain("--pv-global-font-family:");
   });
 
 

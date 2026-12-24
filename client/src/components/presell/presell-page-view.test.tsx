@@ -56,7 +56,7 @@ describe("formulário de lead na prévia do editor", () => {
 });
 
 describe("LinkMach: toques da página pública", () => {
-  it("1º destaque vira card principal, resto vira cards, selo MachBox aparece", async () => {
+  it("1º destaque vira card principal, resto vira cards, rodapé Criado com LinkMach aparece", async () => {
     const { migrateLegacyPresellConfig } = await import("@shared/presell");
     const config = migrateLegacyPresellConfig({
       name: "flagras00",
@@ -72,8 +72,8 @@ describe("LinkMach: toques da página pública", () => {
     expect(screen.getByText("DESTAQUE")).toBeTruthy();
     expect(screen.getByText("Ver agora →")).toBeTruthy();
     expect(container.querySelectorAll(".pv-highlight").length).toBe(2);
-    expect(screen.getByText(/feito com/)).toBeTruthy();
-    expect(screen.getByText("LinkMach")).toBeTruthy();
+    expect(screen.getByText(/Criado com LinkMach/)).toBeTruthy();
+    expect(screen.getByText("Privacidade")).toBeTruthy();
   });
 
   it("WhatsApp configurado vira botão fixo; sem WhatsApp, sem barra", () => {
@@ -89,7 +89,7 @@ describe("LinkMach: toques da página pública", () => {
 
   it("botão desativado continua fora da pública", () => {
     const base = createDefaultPresellConfig();
-    const config: PresellConfig = { ...base, buttons: [{ id: "b1", internalName: "Teste", title: "Teste", description: "", url: "https://example.com", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "none", iconMode: "none", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "left", enabled: false, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5, style: { backgroundType: "solid", backgroundColor: "#ffffff", gradientStart: "#ffffff", gradientEnd: "#ffffff", textColor: "#111111", width: "full", height: 56, fontSize: 15, fontWeight: 700, borderRadius: 14, borderColor: "#ffffff", borderWidth: 0, shadow: 0, glow: 0, animation: "none", marginTop: 0, marginBottom: 0 } }] };
+    const config: PresellConfig = { ...base, buttons: [{ id: "b1", internalName: "Teste", title: "Teste", description: "", url: "https://example.com", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "none", iconMode: "none", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "left", enabled: false, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5, style: { backgroundType: "solid", backgroundColor: "#ffffff", gradientStart: "#ffffff", gradientEnd: "#ffffff", textColor: "#111111", width: "full", height: 56, fontSize: 15, fontWeight: 700, borderRadius: 14, borderColor: "#ffffff", borderWidth: 0, shadow: 0, glow: 0, animation: "none", marginTop: 0, marginBottom: 0 } }] };
     render(<PresellPageView config={config} standalone slug="teste" />);
     expect(screen.queryByRole("link", { name: /Teste/ })).toBeNull();
   });

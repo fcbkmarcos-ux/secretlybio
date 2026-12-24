@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowUpRight, Check, ChevronDown, Copy, Eye, ExternalLink, FileImage, LayoutDashboard,
-  LogOut, Monitor, Pencil, Redo2, ShieldCheck, Smartphone, Tablet, Undo2,
-  Share2, UploadCloud, Users, X,
+  ArrowLeft, ArrowUpRight, Check, Copy, ExternalLink, Globe, LayoutDashboard, LayoutGrid,
+  LogOut, Monitor, MoreHorizontal, Palette, Redo2, ShieldCheck, Smartphone, Tablet, Undo2,
+  Share2, User, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation, useRoute } from "wouter";
@@ -21,6 +21,7 @@ import { AbTestEditor, LeadCaptureEditor, ProtectionEditor, SeoEditor } from "@/
 import { BlocksEditor } from "@/components/presell/BlocksEditor";
 
 const ProfileEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.ProfileEditor })));
+const ProfileAdvancedFields = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.ProfileAdvancedFields })));
 const PhotosEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.PhotosEditor })));
 const TextsEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.TextsEditor })));
 const SocialsEditor = lazy(() => import("@/components/presell/CollectionEditors").then(module => ({ default: module.SocialsEditor })));
@@ -38,11 +39,11 @@ type SaveState = "saved" | "pending" | "saving" | "error";
 
 const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutDashboard; summary: string }> = [
   { id: "overview", title: "Métricas", Icon: LayoutDashboard, summary: "Resumo e desempenho" },
-  { id: "profile", title: "Perfil", Icon: Pencil, summary: "Foto, nome, bio e redes sociais" },
-  { id: "content", title: "Blocos", Icon: ArrowUpRight, summary: "11 tipos de bloco, até 30 no total" },
-  { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Modelos, cores, fundo, cabeçalho e botões" },
+  { id: "profile", title: "Perfil", Icon: User, summary: "Foto, nome, bio e redes sociais" },
+  { id: "content", title: "Blocos", Icon: LayoutGrid, summary: "11 tipos de bloco, até 30 no total" },
+  { id: "appearance", title: "Aparência", Icon: Palette, summary: "Modelos, cores, fundo, cabeçalho e botões" },
   { id: "leads", title: "Leads", Icon: Users, summary: "Captura, contatos e teste A/B" },
-  { id: "settings", title: "Endereço e SEO", Icon: ShieldCheck, summary: "Endereço, QR, domínio, SEO e pixels" },
+  { id: "settings", title: "Endereço e SEO", Icon: Globe, summary: "Endereço, QR, domínio, SEO e pixels" },
   { id: "protection", title: "Proteção", Icon: ShieldCheck, summary: "+18, senha e filtros" },
 ];
 
@@ -198,7 +199,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const auth = useAuth();
   const confirm = useConfirm();
   const utils = trpc.useUtils();
-  const [section, setSection] = useState<SectionId>("overview");
+  const [section, setSection] = useState<SectionId>("profile");
   const [config, setConfigState] = useState<PresellConfig>(page.draftConfig);
   const configRef = useRef(config);
   const lastSavedRef = useRef(JSON.stringify(page.draftConfig));
@@ -210,9 +211,8 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   // forçava re-render. O bump abaixo garante o re-render a cada mudança.
   const [timelineVersion, setTimelineVersion] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [previewMode, setPreviewMode] = useState<PreviewMode>("mobile");
   const [previewVersion, setPreviewVersion] = useState<"draft" | "published">("draft");
-  const [showPreview, setShowPreview] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const saveDraft = trpc.presell.pages.saveDraft.useMutation();
@@ -426,7 +426,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const resetConfig = async () => {
     if (!await confirm("Redefinir todos os textos, estilos e conteúdos do rascunho para o padrão? A publicação atual e as versões do histórico serão preservadas.", { danger: true })) return;
     setConfig(createDefaultPresellConfig());
-    setSection("overview");
+    setSection("profile");
   };
 
   const openPreview = () => {
@@ -454,49 +454,86 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
 
   return <div className="studio-layout editor-studio-layout">
     {publishedUrl && <PublishSuccessDialog publicUrl={publishedUrl} onClose={() => setPublishedUrl(null)} />}
-    <aside className="studio-sidebar editor-sidebar">
-      <a className="studio-brand-link" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><div className="brand-mark brand-mark--li">Li</div><div><strong>LinkMach</strong><small>MACHBOX · MACH 1</small></div></a>
-      <button type="button" className="back-to-list" onClick={() => void returnToDashboard()}><ArrowLeft size={15} />Minhas presells</button>
-      <div className="edited-page-card"><span className="page-orb">✦</span><span><small>EDITANDO</small><strong>{page.name}</strong><small className="edited-slug">/p/{page.slug}</small></span></div>
-      <nav className="studio-nav editor-nav" aria-label="Seções do editor">{editorSections.filter(item => item.id === "overview" || item.id === "leads").map(item => <button type="button" key={item.id} className={section === item.id ? "active" : ""} aria-current={section === item.id ? "page" : undefined} title={item.summary} onClick={() => setSection(item.id)}><item.Icon size={16} /><span>{item.title}</span>{section === item.id && <i />}</button>)}</nav>
-      <div className="studio-sidebar-bottom"><Personalizacao /><p><ShieldCheck size={14} />Rascunhos privados da sua conta</p><button type="button" onClick={() => void logout()}><LogOut size={15} />Sair da conta</button></div>
+    <aside className="paridade-sidebar">
+      <a className="paridade-brand" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><span className="paridade-brand-mark">↗</span><span className="paridade-brand-name">LinkMach</span></a>
+      <nav className="paridade-sidebar-nav" aria-label="LinkMach">
+        <div className="paridade-sidebar-section">PLATAFORMA</div>
+        <button type="button" className="paridade-sidebar-item paridade-sidebar-item--active" onClick={() => void returnToDashboard()}>Link bio</button>
+        <div className="paridade-sidebar-section">CONFIGURAÇÕES</div>
+        <a className="paridade-sidebar-item" href="/configuracoes">Personalização</a>
+        {editorSections.filter(item => item.id === "overview" || item.id === "leads").map(item => <button type="button" key={item.id} className={`paridade-sidebar-item ${section === item.id ? "paridade-sidebar-item--active" : ""}`} onClick={() => setSection(item.id)}><item.Icon size={15} /><span>{item.title}</span></button>)}
+      </nav>
+      <div className="paridade-sidebar-bottom"><button type="button" className="paridade-sidebar-item" onClick={() => void logout()}><LogOut size={15} />Sair da conta</button></div>
     </aside>
 
-    <main className="studio-main editor-main">
-      <header className="studio-topbar editor-topbar">
-        <div className="editor-breadcrumb"><button type="button" onClick={() => void returnToDashboard()} aria-label="Voltar"><ArrowLeft size={15} /></button><span><strong>{page.name}</strong><small className="editor-public-url">/p/{page.slug}</small></span></div>
-        <div className="editor-toolbar"><span className={`editor-save-indicator ${saveState}`} aria-live="polite"><i />{stateMessage(saveState)}</span>
-          <button type="button" className="toolbar-icon" aria-label="Desfazer" title="Desfazer (Ctrl/⌘+Z)" disabled={!canUndo} onClick={undo}><Undo2 size={16} /></button>
-          <button type="button" className="toolbar-icon" aria-label="Refazer" title="Refazer (Ctrl/⌘+Shift+Z)" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
-          {/* O botão "Prévia" foi removido daqui: a prévia ao vivo já está ao
-              lado e o próprio painel tem o botão de abrir em nova aba. */}
-          <button type="button" className="toolbar-secondary" onClick={() => page.status === "published" ? window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer") : openPreview()}><Eye size={15} />{page.status === "published" ? "Ver no ar" : "Ver prévia"}</button><button type="button" className="toolbar-save" onClick={() => void manualSave()}>Salvar</button>{page.status === "published" ? <button type="button" className="toolbar-unpublish" disabled={publishing} onClick={() => void unpublish()}><X size={15} />Despublicar</button> : null}
-          <button type="button" className="toolbar-publish" disabled={publishing || publishPage.isPending} onClick={() => void publish()}><ArrowUpRight size={15} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
-        </div>
-      </header>
+    <main className="studio-main editor-main paridade-editor-main">
+      <div className="paridade-topbar"><div className="paridade-topbar-greeting"><strong className="paridade-topbar-hello">{(new Date().getHours() < 12 ? "Bom dia" : new Date().getHours() < 18 ? "Boa tarde" : "Boa noite")}{auth.user?.name ? `, ${auth.user.name.split(" ")[0]}` : ""}</strong><span className="paridade-topbar-date">{new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).replace(/(^|[\s-])(\p{L})/gu, (_m: string, sep: string, l: string) => sep + l.toLocaleUpperCase("pt-BR"))}</span></div></div>
+      <div className="editor-workspace with-preview paridade-workspace">
+        <section className="editor-pane paridade-editor-col" aria-label={`Editor: ${sectionTitle}`}>
+          <header className="paridade-editor-head">
+            <button type="button" className="paridade-back" aria-label="Voltar ao painel Link bio" onClick={() => void returnToDashboard()}>←</button>
+            <div className="paridade-head-titles">
+              <strong className="paridade-head-title">{page.name}</strong>
+              <small className="paridade-head-address">/p/{page.slug}</small>
+            </div>
+            <div className="paridade-head-actions">
+              <span className={`editor-save-indicator paridade-save-state ${saveState}`} aria-live="polite">{stateMessage(saveState)}</span>
+              <button type="button" className="paridade-btn-ghost"
+                title={page.status === "published" ? "Abrir a página pública" : "A página ainda é rascunho: abre a prévia privada"}
+                onClick={() => page.status === "published" ? window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer") : openPreview()}>↗ Ver no ar</button>
+              <button type="button" className="paridade-btn-primary paridade-save" onClick={() => void manualSave()}>
+                {saveState !== "saved" && <i className="paridade-dirty-dot" aria-label="Alterações não salvas" />}Salvar
+              </button>
+              <div className="paridade-menu-wrap">
+                <button type="button" className="paridade-mini-btn" aria-label="Mais ações da página" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(v => !v)}><MoreHorizontal size={17} /></button>
+                {menuOpen && <div className="paridade-menu" role="menu">
+                  <button type="button" role="menuitem" disabled={!canUndo} onClick={() => { setMenuOpen(false); undo(); }}><Undo2 size={14} />Desfazer</button>
+                  <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { setMenuOpen(false); redo(); }}><Redo2 size={14} />Refazer</button>
+                  <button type="button" role="menuitem" disabled={publishing || publishPage.isPending} onClick={() => { setMenuOpen(false); void publish(); }}><ArrowUpRight size={14} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
+                  {page.status === "published" && <button type="button" role="menuitem" disabled={publishing} onClick={() => { setMenuOpen(false); void unpublish(); }}><X size={14} />Despublicar</button>}
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("overview"); }}><LayoutDashboard size={14} />Métricas</button>
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("leads"); }}><Users size={14} />Leads</button>
+                </div>}
+              </div>
+            </div>
+          </header>
 
-      <div className={`editor-workspace ${showPreview ? "with-preview" : "preview-hidden"}`}>
-        <section className="editor-pane" aria-label={`Editor: ${sectionTitle}`}>
-          <div className="editor-page-heading"><div><p className="eyebrow">LINKMACH <span>•</span> {activeItems} ELEMENTOS ATIVOS</p><h1>{sectionTitle}</h1><p>{editorSections.find(item => item.id === section)?.summary}. As alterações aparecem na prévia ao vivo; use Salvar no topo para versionar.</p></div><button type="button" className="preview-collapse" aria-expanded={showPreview} onClick={() => setShowPreview(value => !value)}>{showPreview ? "Ocultar prévia" : "Mostrar prévia"}</button></div>
-
-          <nav className="orion-tabs" role="tablist" aria-label="Abas do editor">{editorSections.filter(item => !["overview","leads"].includes(item.id)).map(item => <button type="button" role="tab" key={item.id} aria-selected={section === item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}>{item.title}</button>)}</nav>
-          <div className="editor-section-content">
+          <nav className="orion-tabs paridade-tabs" role="tablist" aria-label="Abas do editor">{editorSections.filter(item => !["overview", "leads"].includes(item.id)).map(item =>
+            <button type="button" role="tab" key={item.id} aria-selected={section === item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}><item.Icon size={15} />{item.title}</button>)}</nav>
+          <div className="editor-section-content paridade-section-content">
             {section === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} />}
-            {section === "profile" && <LazyEditorSection><ProfileEditor config={config} setConfig={setConfig} /><PhotosEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><SocialsEditor config={config} setConfig={setConfig} /><details className="advanced-details"><summary>Estilo fino dos textos (avançado)</summary><TextsEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
-            {section === "content" && <LazyEditorSection><BlocksEditor config={config} setConfig={setConfig} /><ButtonsEditor config={config} setConfig={setConfig} hideAdd /><HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} hideAdd /></LazyEditorSection>}
+            {section === "profile" && <LazyEditorSection>
+              <ProfileEditor config={config} setConfig={setConfig} pageMeta={{ pageId: page.id, pageName: page.name, pageSlug: page.slug, customDomain: page.customDomain ?? null }} />
+              <SocialsEditor config={config} setConfig={setConfig} />
+              <details className="advanced-details paridade-advanced"><summary>Mais do perfil (avançado)</summary>
+                <ProfileAdvancedFields config={config} setConfig={setConfig} />
+                <PhotosEditor pageId={page.id} config={config} setConfig={setConfig} images={images} />
+                <TextsEditor config={config} setConfig={setConfig} />
+              </details>
+            </LazyEditorSection>}
+            {section === "content" && <LazyEditorSection>
+              <BlocksEditor config={config} setConfig={setConfig}>
+                <ButtonsEditor config={config} setConfig={setConfig} hideAdd />
+                <HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} hideAdd indexOffset={config.buttons.length} />
+              </BlocksEditor>
+            </LazyEditorSection>}
             {section === "appearance" && <LazyEditorSection><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><details className="advanced-details"><summary>Ordem e medidas da página (avançado)</summary><LayoutEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
             {section === "leads" && <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /></>}
             {section === "protection" && <ProtectionEditor config={config} setConfig={setConfig} />}
-            {section === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /><SeoEditor config={config} setConfig={setConfig} /></LazyEditorSection>}
+            {section === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /><SeoEditor config={config} setConfig={setConfig} pageId={page.id} slug={page.slug} /></LazyEditorSection>}
           </div>
           {imagesQuery.error && <p role="alert" className="form-error">Não foi possível carregar o acervo: {imagesQuery.error.message}</p>}
-          <div className="editor-footer-status"><span>Último salvamento · {dateText(page.updatedAt)}</span></div>
         </section>
 
-        {showPreview && <aside className="live-preview-pane" aria-label="Prévia ao vivo">
-          <div className="preview-browser-bar"><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /><span>/p/{page.slug}</span><em>PREVIEW DA PÁGINA</em><button type="button" className="toolbar-icon preview-open-icon" aria-label="Abrir prévia em nova aba" title="Abrir prévia em nova aba" onClick={openPreview}><ArrowUpRight size={15} /></button></div>
-          <PreviewFrame config={previewConfig} mode={previewMode} zoom={100} onMode={setPreviewMode} compact />
-        </aside>}
+        <aside className="live-preview-pane paridade-preview" aria-label="Prévia ao vivo">
+          <div className="preview-browser-bar paridade-preview-bar">
+            <span className="paridade-preview-dots" aria-hidden="true"><i /><i /><i /></span>
+            <em>PREVIEW DA PÁGINA</em>
+            <button type="button" className="paridade-mini-btn" aria-label="Abrir página pública" title="Abrir página pública"
+              onClick={() => page.status === "published" ? window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer") : openPreview()}>◎</button>
+          </div>
+          <PreviewFrame config={previewConfig} mode="mobile" zoom={100} compact />
+        </aside>
       </div>
     </main>
   </div>;

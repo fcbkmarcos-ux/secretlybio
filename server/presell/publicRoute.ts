@@ -131,7 +131,7 @@ function previewDemoPage() {
   ];
   config.buttons = [
     {
-      id: "demo-contact", internalName: "Contato", title: "Vamos conversar", description: "Agende uma conversa sobre seu próximo projeto", url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right", enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
+      id: "demo-contact", internalName: "Contato", title: "Vamos conversar", description: "Agende uma conversa sobre seu próximo projeto", url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right", enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
       style: { backgroundType: "gradient", backgroundColor: "#d49cff", gradientStart: "#d49cff", gradientEnd: "#ff7eb6", textColor: "#21132c", width: "full", height: 52, fontSize: 13, fontWeight: 700, borderRadius: 12, borderColor: "#59495f", borderWidth: 1, shadow: 16, glow: 12, animation: "none", marginTop: 0, marginBottom: 0 },
     },
   ];
@@ -143,23 +143,23 @@ function previewDemoPage() {
 }
 
 const COUNTRY_LANGS: Record<string, string[]> = { BR:["pt"], PT:["pt"], AO:["pt"], MZ:["pt"], CV:["pt"], US:["en"], GB:["en"], CA:["en","fr"], AU:["en"], NZ:["en"], ES:["es"], MX:["es"], AR:["es"], CO:["es"], CL:["es"], PE:["es"], FR:["fr"], DE:["de"], IT:["it"], NL:["nl"], JP:["ja"], KR:["ko"], CN:["zh"], IN:["hi","en"] };
-function protectionBlock(req: Request, config: { protection: { botFilter: string; allowedCountries: string; blockedCountries: string; countryFilterEnabled?: boolean; countryMode?: string; checkBrowserLanguage?: boolean; blockDestination?: string; blockRedirectUrl?: string; botDestination?: string; scheduleEnabled: boolean; scheduleDays: string; scheduleStart: string; scheduleEnd: string; expiresAt: string } }): { message: string; destination: string } | null {
+function protectionBlock(req: Request, config: { protection: { botFilter: string; allowedCountries: string; blockedCountries: string; countryFilterEnabled?: boolean; countryMode?: string; checkBrowserLanguage?: boolean; blockDestination?: string; blockRedirectUrl?: string; botDestination?: string; botRedirectUrl?: string; scheduleEnabled: boolean; scheduleDays: string; scheduleStart: string; scheduleEnd: string; expiresAt: string } }): { message: string; destination: string; redirectUrl?: string } | null {
   const p = config.protection; const ua = String(req.headers["user-agent"] || "");
   if (p.expiresAt && Date.now() > new Date(p.expiresAt).getTime()) return { message: "Esta página expirou.", destination: "block-page" };
   const bot = /bot|crawler|spider|headless|curl|wget|python-requests/i.test(ua);
   const searchBot = /googlebot|bingbot|duckduckbot/i.test(ua);
-  if (bot && (p.botFilter === "strict" || (p.botFilter === "normal" && !searchBot) || (p.botFilter === "light" && /headless|curl|wget/i.test(ua)))) return { message: "Acesso bloqueado.", destination: p.botDestination ?? "not-found" };
+  if (bot && (p.botFilter === "strict" || (p.botFilter === "normal" && !searchBot) || (p.botFilter === "light" && /headless|curl|wget/i.test(ua)))) return { message: "Acesso bloqueado.", destination: p.botDestination ?? "not-found", redirectUrl: p.botRedirectUrl };
   const country = String(req.headers["cf-ipcountry"] || req.headers["x-vercel-ip-country"] || "").toUpperCase();
   const list = (v: string) => v.split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
   const filterOn = p.countryFilterEnabled ?? Boolean(list(p.allowedCountries).length || list(p.blockedCountries).length);
   if (filterOn) {
     const mode = p.countryMode ?? (list(p.allowedCountries).length ? "allow" : "block");
     const codes = list(mode === "allow" ? p.allowedCountries : p.blockedCountries);
-    if (country && codes.length && (mode === "allow" ? !codes.includes(country) : codes.includes(country))) return { message: "Página indisponível no seu país.", destination: p.blockDestination ?? "block-page" };
+    if (country && codes.length && (mode === "allow" ? !codes.includes(country) : codes.includes(country))) return { message: "Página indisponível no seu país.", destination: p.blockDestination ?? "block-page", redirectUrl: p.blockRedirectUrl };
     if (p.checkBrowserLanguage && codes.length) {
       const lang = String(req.headers["accept-language"] || "").split(",")[0]?.trim().slice(0,2).toLowerCase();
       const expected = new Set(codes.flatMap(c => COUNTRY_LANGS[c] ?? []));
-      if (lang && expected.size && (mode === "allow" ? !expected.has(lang) : expected.has(lang) && country && codes.includes(country))) return { message: "Página indisponível no seu país.", destination: p.blockDestination ?? "block-page" };
+      if (lang && expected.size && (mode === "allow" ? !expected.has(lang) : expected.has(lang) && country && codes.includes(country))) return { message: "Página indisponível no seu país.", destination: p.blockDestination ?? "block-page", redirectUrl: p.blockRedirectUrl };
     }
   }
   if (p.scheduleEnabled) {
@@ -271,7 +271,7 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       }
       const blocked = protectionBlock(req, page.publishedConfig);
       if (blocked) {
-        const redirectUrl = page.publishedConfig.protection.blockRedirectUrl;
+        const redirectUrl = blocked.redirectUrl;
         if (blocked.destination === "redirect" && redirectUrl && /^https:\/\//i.test(redirectUrl)) {
           res.status(302).set({ "Cache-Control": "no-store", Location: redirectUrl }).send();
         } else if (blocked.destination === "not-found") {

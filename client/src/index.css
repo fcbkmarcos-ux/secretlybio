@@ -924,3 +924,223 @@ html.light .appearance-tabs button.active,html.light .style-tabs button.active,h
 .country-option:hover{background:var(--orion-purple-soft)}
 .country-option.selected{color:var(--orion-purple-dark);font-weight:700}
 .country-empty{margin:0;padding:12px;color:var(--orion-muted);font-size:13px}
+
+/* ===== Paridade ZIP aprovado (roupa do index.html, escopo presell) ===== */
+:root{--orion-purple:#5b3df5;--orion-purple-dark:#5b3df5;--orion-purple-soft:#efeaff;--orion-ink:#17171c;--orion-muted:#6b6b76;--orion-line:#e6e6ec;--orion-bg:#f4f4f7}
+html.dark{--orion-purple:#5b3df5;--orion-purple-dark:#a78bfa;--orion-purple-soft:#241b45;--orion-ink:#f4f4f6;--orion-muted:#a1a1ad;--orion-line:#1e1e26;--orion-bg:#08080a}
+html.dark,html.dark body,html.dark #root{background:#08080a!important}
+html.dark .studio-sidebar,html.dark .sidebar,html.dark .editor-sidebar{background:#0a0a0d!important;border-right:1px solid #1e1e26!important}
+html.dark .studio-topbar,html.dark .topbar,html.dark .editor-topbar{background:rgba(7,7,8,.92)!important}
+html.dark .metric-card,html.dark .pages-section,html.dark .editor-group,html.dark .collection-card,html.dark .analytics-card,html.dark .panel,html.dark .overview-card,html.dark .stat-card{background:#101014!important;border:1px solid #1e1e26!important;box-shadow:none!important}
+.paridade-shell{display:flex;min-height:100vh;background:var(--orion-bg);color:var(--orion-ink);font-family:var(--paridade-font-family,Inter,system-ui,sans-serif)}
+.paridade-sidebar{width:202px;flex:none;position:sticky;top:0;height:100vh;padding:18px 12px;background:#fbfbfc;border-right:1px solid var(--orion-line);display:flex;flex-direction:column;gap:4px}
+html.dark .paridade-sidebar{background:#0a0a0d}
+.paridade-brand{display:flex;align-items:center;gap:9px;padding:2px 8px 20px;color:var(--orion-ink);text-decoration:none;font-weight:800;font-size:16px}
+.paridade-brand-mark{width:28px;height:28px;border-radius:8px;background:var(--paridade-accent,#5b3df5);color:#fff;display:grid;place-items:center;font-size:15px}
+.paridade-sidebar-section{font-size:10px;letter-spacing:1.4px;font-weight:700;color:var(--orion-muted);padding:14px 8px 6px}
+.paridade-sidebar-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--orion-muted);text-decoration:none;font-size:13.5px;font-weight:550;border:0;background:transparent;text-align:left;cursor:pointer;width:100%}
+.paridade-sidebar-item:hover{background:var(--orion-purple-soft);color:var(--orion-ink)}
+.paridade-sidebar-item--active{background:var(--orion-purple-soft)!important;color:var(--orion-purple-dark)!important;font-weight:700}
+.paridade-main{flex:1;min-width:0}
+.paridade-topbar{height:64px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 26px;background:rgba(255,255,255,.92);border-bottom:1px solid var(--orion-line);backdrop-filter:blur(12px)}
+html.dark .paridade-topbar{background:rgba(7,7,8,.92)}
+.paridade-topbar-hello{font-weight:700;font-size:14.5px}.paridade-topbar-date{font-size:12px;color:var(--orion-muted);margin-top:1px}
+.paridade-topbar-actions{display:flex;align-items:center;gap:14px}
+.paridade-theme-toggle{width:34px;height:34px;border:0;background:transparent;color:var(--orion-muted);display:grid;place-items:center;cursor:pointer;border-radius:50%}
+.paridade-account{position:relative}
+.paridade-account-avatar{width:36px;height:36px;border-radius:50%;border:0;background:var(--paridade-accent,#5b3df5);color:#fff;font-weight:800;font-size:12px;cursor:pointer;position:relative}
+.paridade-account-dot{position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:#22c55e;border:2px solid var(--orion-bg)}
+.paridade-account-menu,.paridade-menu,.paridade-page-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:210px;background:#fff;border:1px solid var(--orion-line);border-radius:14px;padding:6px;box-shadow:0 18px 44px #0003;z-index:40;display:flex;flex-direction:column}
+html.dark .paridade-account-menu,html.dark .paridade-menu,html.dark .paridade-page-menu{background:#14141a}
+.paridade-menu-item{display:flex;align-items:center;gap:9px;padding:10px 12px;border:0;background:transparent;color:var(--orion-ink);font-size:13.5px;text-align:left;border-radius:9px;cursor:pointer;text-decoration:none}
+.paridade-menu-item:hover{background:var(--orion-purple-soft)}
+.paridade-menu-item--danger{color:#e11d48}
+.paridade-content{padding:26px;max-width:1240px;margin:0 auto}
+.paridade-dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.paridade-dashboard-title{margin:0;font-size:22px;font-weight:800}
+.paridade-dashboard-subtitle{margin:5px 0 0;color:var(--orion-muted);font-size:13.5px}
+.paridade-dashboard-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.paridade-select{min-height:40px;padding:0 34px 0 14px;border-radius:10px;border:1px solid var(--orion-line);background:transparent;color:var(--orion-ink);font-size:13.5px;font-weight:600}
+html.dark .paridade-select{background:#101014}
+.paridade-create-button,.paridade-pages-create{min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--paridade-accent,#5b3df5);background:var(--orion-purple-soft);color:var(--orion-purple-dark);font-weight:700;font-size:13.5px;cursor:pointer}
+.paridade-metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0 14px}
+.paridade-metric-card{background:#fff;border:1px solid var(--orion-line);border-radius:14px;padding:18px;position:relative}
+html.dark .paridade-metric-card{background:#101014}
+.paridade-metric-label{font-size:11px;letter-spacing:1.2px;font-weight:700;color:var(--orion-muted)}
+.paridade-metric-value-row{display:flex;align-items:center;gap:9px;margin-top:10px}
+.paridade-metric-value{font-size:26px;font-weight:800}
+.paridade-metric-badge{font-size:11px;font-weight:700;color:var(--orion-muted);background:var(--orion-purple-soft);padding:2px 8px;border-radius:99px}
+.paridade-metric-sub{margin-top:6px;font-size:12.5px;color:var(--orion-muted)}
+.paridade-traffic-card,.paridade-pages{background:#fff;border:1px solid var(--orion-line);border-radius:14px;padding:20px;margin-top:14px}
+html.dark .paridade-traffic-card,html.dark .paridade-pages{background:#101014}
+.paridade-traffic-header,.paridade-pages-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.paridade-traffic-title,.paridade-pages-title{font-size:15px;font-weight:750;margin:0}
+.paridade-traffic-legend{display:flex;gap:16px;font-size:12.5px;color:var(--orion-muted)}
+.paridade-traffic-legend-item{display:inline-flex;align-items:center;gap:6px}
+.paridade-traffic-legend-dot{width:8px;height:8px;border-radius:50%}
+.paridade-traffic-legend-dot--visitas{background:var(--paridade-accent,#5b3df5)}
+.paridade-traffic-legend-dot--cliques{background:#22c55e}
+.paridade-traffic-chart{width:100%;height:210px;margin-top:12px}
+.paridade-traffic-gridline{stroke:var(--orion-line)}
+.paridade-traffic-axis-label{fill:var(--orion-muted);font-size:11px}
+.paridade-traffic-line{fill:none;stroke-width:2.5}
+.paridade-traffic-line--visitas{stroke:var(--paridade-accent,#5b3df5)}
+.paridade-traffic-line--cliques{stroke:#22c55e}
+.paridade-traffic-dot--visitas{fill:var(--paridade-accent,#5b3df5)}
+.paridade-traffic-dot--cliques{fill:#22c55e}
+.paridade-pages-count{color:var(--orion-muted);font-size:13px}
+.paridade-page-list{display:flex;flex-direction:column;margin-top:8px}
+.paridade-page-row{display:flex;align-items:center;gap:14px;padding:14px 2px;border-top:1px solid var(--orion-line)}
+.paridade-page-avatar{width:42px;height:42px;border-radius:50%;background:var(--paridade-accent,#5b3df5);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.paridade-page-main{flex:1;min-width:0}
+.paridade-page-name{font-weight:700;font-size:14.5px;display:flex;gap:8px;align-items:center}
+.paridade-page-meta{color:var(--orion-muted);font-size:12.5px;margin-top:2px}
+.paridade-page-status{font-size:11px;font-weight:700;color:#16a34a;background:#dcfce7;padding:2px 8px;border-radius:99px}
+html.dark .paridade-page-status{background:#052e16}
+.paridade-page-actions{display:flex;gap:10px;align-items:center}
+.paridade-page-open{min-height:38px;padding:0 16px;border:0;border-radius:10px;background:var(--orion-purple-soft);color:var(--orion-purple-dark);font-weight:700;cursor:pointer}
+.paridade-page-live{min-height:38px;padding:0 10px;border:0;background:transparent;color:var(--orion-ink);font-weight:650;cursor:pointer}
+.paridade-page-menu-wrap{position:relative}
+.paridade-page-menu-button{width:34px;height:34px;border:0;background:transparent;color:var(--orion-muted);cursor:pointer;border-radius:9px}
+.paridade-modal-backdrop,.paridade-modal-fundo{position:fixed;inset:0;z-index:60;background:#000a;display:grid;place-items:center;padding:20px}
+.paridade-modal{background:#fff;border:1px solid var(--orion-line);border-radius:18px;padding:26px;width:min(440px,100%);color:var(--orion-ink);box-shadow:0 28px 80px #0007}
+html.dark .paridade-modal{background:#14141a}
+.paridade-modal-title{margin:0 0 8px;font-size:19px;font-weight:800}
+.paridade-modal-help{color:var(--orion-muted);font-size:13px;line-height:1.55}
+.paridade-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.paridade-field{display:block;margin-top:16px}
+.paridade-field-label,.paridade-campo-rotulo{display:block;font-size:12.5px;font-weight:650;margin-bottom:7px;color:var(--orion-ink)}
+.paridade-field-input,.paridade-slug-input input{width:100%;min-height:44px;padding:11px 13px;border-radius:10px;border:1px solid var(--orion-line);background:transparent;color:var(--orion-ink);font-size:13.5px}
+html.dark .paridade-field-input,html.dark .paridade-slug-input input{background:#0d0d11}
+.paridade-slug-field{display:flex;align-items:center;gap:0;border:1px solid var(--orion-line);border-radius:10px;overflow:hidden}
+.paridade-slug-prefix{padding:0 4px 0 13px;color:var(--orion-muted);font-size:13.5px;white-space:nowrap}
+.paridade-slug-input{flex:1}.paridade-slug-input input{border:0}
+.paridade-primary-button,.paridade-btn-primary{min-height:42px;padding:0 20px;border:0;border-radius:10px;background:var(--paridade-accent,#5b3df5);color:#fff;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.paridade-secondary-button,.paridade-btn-ghost{min-height:42px;padding:0 16px;border:1px solid var(--orion-line);border-radius:10px;background:transparent;color:var(--orion-ink);font-weight:650;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.paridade-btn-soft{min-height:40px;padding:0 16px;border:0;border-radius:10px;background:var(--orion-purple-soft);color:var(--orion-purple-dark);font-weight:700;cursor:pointer}
+.paridade-personalizacao{max-width:760px}
+.paridade-personalizacao-card{background:#fff;border:1px solid var(--orion-line);border-radius:16px;padding:24px;margin-top:18px}
+html.dark .paridade-personalizacao-card{background:#101014}
+.paridade-personalizacao-group{padding:18px 0;border-top:1px solid var(--orion-line)}
+.paridade-personalizacao-group:first-of-type{border-top:0}
+.paridade-personalizacao-label{font-weight:700;font-size:14px;display:block;margin-bottom:12px}
+.paridade-personalizacao-help{color:var(--orion-muted);font-size:12.5px;margin-top:10px}
+.paridade-segmented{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--orion-line);border-radius:12px}
+.paridade-segmented-option{border:0;background:transparent;color:var(--orion-muted);padding:9px 18px;border-radius:9px;font-weight:650;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+.paridade-segmented-option--selected{background:var(--orion-purple-soft);color:var(--orion-purple-dark)}
+.paridade-palette-options{display:flex;gap:10px;flex-wrap:wrap}
+.paridade-palette-option{display:inline-flex;align-items:center;gap:9px;padding:10px 16px;border-radius:12px;border:1px solid var(--orion-line);background:transparent;color:var(--orion-ink);font-weight:650;cursor:pointer}
+.paridade-palette-option--selected{border-color:var(--paridade-accent,#5b3df5);background:var(--orion-purple-soft)}
+.paridade-palette-swatch{width:18px;height:18px;border-radius:50%}
+/* Editor */
+.paridade-workspace{display:grid;grid-template-columns:648px 356px;gap:24px;align-items:start;justify-content:center;padding:22px}
+.paridade-editor-col{min-width:0}
+.paridade-editor-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.paridade-head-titles{display:flex;gap:12px;align-items:flex-start}
+.paridade-back{width:34px;height:34px;border:0;background:transparent;color:var(--orion-ink);font-size:19px;cursor:pointer}
+.paridade-head-title{margin:0;font-size:20px;font-weight:800}
+.paridade-head-address{color:var(--orion-muted);font-size:12.5px;margin-top:2px}
+.paridade-head-actions{display:flex;gap:10px;align-items:center}
+.paridade-dirty-dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block}
+.paridade-save-state{font-size:12px;color:var(--orion-muted)}
+.paridade-menu-wrap{position:relative}
+.paridade-tabs{display:flex;gap:22px;margin:20px 0 18px;border-bottom:1px solid var(--orion-line);overflow-x:auto}
+.paridade-tabs button{border:0;background:transparent;color:var(--orion-muted);font-size:13.5px;font-weight:650;padding:10px 2px;display:inline-flex;gap:7px;align-items:center;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.paridade-tabs button.active{color:var(--orion-ink);border-bottom-color:var(--paridade-accent,#5b3df5)}
+.paridade-preview{width:356px;position:sticky;top:86px;border:1px solid var(--orion-line);border-radius:16px;overflow:hidden;background:#0d0d11}
+.paridade-preview-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;background:#14141a;color:#a1a1ad;font-size:10.5px;letter-spacing:1.4px;font-weight:700}
+.paridade-preview-dots{display:flex;gap:7px}
+.paridade-preview-dots i{width:11px;height:11px;border-radius:50%;display:block}
+.paridade-preview .public-page{min-height:440px}
+.paridade-section-head h3,.paridade-section-content h3{font-size:15px}
+.paridade-two-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.paridade-avatar-row{display:flex;align-items:center;gap:16px}
+.paridade-avatar{width:64px;height:64px;border-radius:50%;background:var(--paridade-accent,#5b3df5);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;overflow:hidden;flex:none}
+.paridade-avatar img{width:100%;height:100%;object-fit:cover}
+.paridade-field-group{margin-top:16px}
+.paridade-field-help{color:var(--orion-muted);font-size:12.5px;margin-top:7px;display:block}
+.paridade-emoji-field{position:relative}
+.paridade-emoji-input{display:flex;align-items:center}
+.paridade-emoji-btn{position:absolute;right:8px;border:0;background:transparent;cursor:pointer;font-size:16px}
+.paridade-emoji-picker{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:#fff;border:1px solid var(--orion-line);border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(5,38px);gap:4px;box-shadow:0 18px 44px #0004}
+html.dark .paridade-emoji-picker{background:#17171f}
+.paridade-emoji-picker button{border:0;background:transparent;font-size:19px;padding:7px;border-radius:9px;cursor:pointer}
+.paridade-switch-card,.paridade-switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid var(--orion-line);border-radius:14px;padding:17px 19px;margin-top:14px}
+html.dark .paridade-switch-card,html.dark .paridade-switch-row{background:#101014}
+.paridade-switch-text strong{display:block;font-size:14px}
+.paridade-switch-text small{display:block;color:var(--orion-muted);font-size:12.5px;margin-top:3px;line-height:1.5}
+.paridade-advanced,.paridade-avancado{margin-top:16px;border:1px solid var(--orion-line);border-radius:14px;padding:14px 18px}
+.paridade-advanced>summary,.paridade-avancado>summary{cursor:pointer;font-weight:650;font-size:13.5px;color:var(--orion-muted)}
+.paridade-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.paridade-type-card{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:15px;border:1px solid var(--orion-line);border-radius:14px;background:transparent;color:var(--orion-ink);cursor:pointer}
+.paridade-type-card:hover{border-color:var(--paridade-accent,#5b3df5)}
+.paridade-type-icon{font-size:19px}
+.paridade-type-text strong{display:block;font-size:13.5px}
+.paridade-type-text small{color:var(--orion-muted);font-size:12px}
+.paridade-block-card{background:#fff;border:1px solid var(--orion-line);border-radius:14px;margin-top:14px;overflow:hidden}
+html.dark .paridade-block-card{background:#101014}
+.paridade-block-head{display:flex;align-items:center;gap:9px;padding:13px 15px}
+.paridade-block-title{flex:1;font-weight:700;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paridade-block-num{color:var(--orion-muted);font-size:12px;font-weight:700}
+.paridade-block-body{padding:4px 18px 18px;border-top:1px solid var(--orion-line)}
+.paridade-mini-btn{width:30px;height:30px;border:0;background:transparent;color:var(--orion-muted);cursor:pointer;border-radius:8px;display:grid;place-items:center}
+.paridade-danger{color:#e11d48!important}
+.paridade-dest-grid,.paridade-layout-grid,.paridade-icon-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.paridade-layout-grid{grid-template-columns:repeat(3,1fr)}
+.paridade-dest,.paridade-layout-card,.paridade-icon-pick,.paridade-opcao{padding:14px 10px;border:1px solid var(--orion-line);border-radius:12px;background:transparent;color:var(--orion-ink);font-size:13px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
+.paridade-dest.active,.paridade-layout-card.active,.paridade-icon-pick.active,.paridade-opcao.selected,.paridade-selecionado{border-color:var(--paridade-accent,#5b3df5)!important;background:var(--orion-purple-soft)!important;color:var(--orion-purple-dark)!important}
+.paridade-segmented .active{background:var(--orion-purple-soft);color:var(--orion-purple-dark)}
+/* Aparência */
+.paridade-subabas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.paridade-subabas button{padding:10px 18px;border-radius:99px;border:1px solid var(--orion-line);background:transparent;color:var(--orion-muted);font-weight:650;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+.paridade-subabas button.active{border-color:var(--paridade-accent,#5b3df5);background:var(--orion-purple-soft);color:var(--orion-purple-dark)}
+.paridade-carrossel-cabecalho{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.paridade-proximos{border:1px solid var(--orion-line);background:transparent;color:var(--orion-ink);border-radius:10px;padding:9px 14px;font-weight:650;cursor:pointer;white-space:nowrap}
+.paridade-modelos-wrap{overflow-x:auto;scrollbar-width:none}
+.paridade-model-grid{display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:112px;gap:14px;width:max-content}
+.paridade-model-card{border:0;background:transparent;cursor:pointer;padding:0;text-align:left;color:var(--orion-ink)}
+.paridade-opcoes-fundo,.paridade-opcoes-entrada,.paridade-opcoes-nivel,.paridade-opcoes-destino{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.paridade-nota-contraste{color:var(--orion-muted);font-size:12.5px;line-height:1.55}
+.paridade-filtro{margin-top:22px}
+.paridade-filtro h4{letter-spacing:1.2px;font-size:12px;margin:0 0 6px}
+.paridade-como-fica{background:var(--orion-purple-soft);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.7;margin:12px 0}
+.paridade-zona-perigo{border:1px solid #e11d4855;border-radius:14px;padding:18px;margin-top:20px}
+.paridade-busca-card{border:1px solid var(--orion-line);border-radius:12px;padding:16px;margin-top:10px}
+.paridade-endereco{display:flex;gap:10px;align-items:center}
+.paridade-aviso-endereco{color:#d97706;font-size:12.5px;line-height:1.55;margin-top:10px}
+/* Pública */
+.paridade-rodape-publico{text-align:center;margin-top:26px;font-size:12.5px;opacity:.85;line-height:2}
+.paridade-rodape-publico button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:12.5px;padding:0 6px}
+.paridade-compartilhar-botao{position:absolute;top:16px;right:16px;z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff33;background:#18181de6;color:#fff;display:grid;place-items:center;cursor:pointer}
+.paridade-modal-compartilhar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.paridade-modal-acao{padding:14px;border:1px solid var(--orion-line);border-radius:12px;background:transparent;color:var(--orion-ink);font-weight:650;cursor:pointer;text-align:center;text-decoration:none}
+.paridade-modal-fechar{margin-top:14px;width:100%;padding:12px;border:0;border-radius:12px;background:var(--orion-purple-soft);color:var(--orion-purple-dark);font-weight:700;cursor:pointer}
+/* Entrada dos blocos */
+@keyframes pv-entry-down{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+@keyframes pv-entry-left{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes pv-entry-right{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes pv-entry-pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@keyframes pv-entry-grow{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.pv-entry-down .pv-buttons>*{animation:pv-entry-down .55s ease both}
+.pv-entry-left .pv-buttons>*{animation:pv-entry-left .55s ease both}
+.pv-entry-right .pv-buttons>*{animation:pv-entry-right .55s ease both}
+.pv-entry-pop .pv-buttons>*{animation:pv-entry-pop .45s ease both}
+.pv-entry-grow .pv-buttons>*{animation:pv-entry-grow .6s ease both}
+@media(max-width:1180px){.paridade-workspace{grid-template-columns:minmax(0,1fr) 356px}}
+@media(max-width:900px){.paridade-workspace{grid-template-columns:minmax(0,1fr)}.paridade-preview{width:100%;max-width:420px;margin:0 auto;position:static}.paridade-metric-grid{grid-template-columns:1fr 1fr}.paridade-sidebar{width:64px}.paridade-sidebar-item span,.paridade-sidebar-section,.paridade-brand-name{display:none}}
+.paridade-topbar-greeting{display:flex;flex-direction:column}
+.paridade-traffic-dot{display:none}
+.paridade-traffic-axis-label{display:none}
+.paridade-pages{background:transparent!important;border:0!important;padding:6px 0!important}
+.paridade-sidebar-bottom{margin-top:auto}
+.paridade-editor-main{margin-left:202px}
+.editor-studio-layout{display:block}
+.paridade-workspace{padding-top:18px}
+.paridade-preview{top:82px}
+.paridade-head-titles{flex-direction:column;gap:1px}
+.paridade-metric-card::after{content:"";position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:50%;background:var(--orion-purple-soft)}
+@media(max-width:900px){.paridade-editor-main{margin-left:64px}}
+.editor-studio-layout .paridade-sidebar{position:fixed;inset:0 auto 0 0;z-index:30}
+.paridade-model-grid{grid-auto-columns:100px;gap:12px}
+.paridade-carrossel-cabecalho{justify-content:flex-end;margin:-34px 0 12px}
+.paridade-subabas button{border-radius:10px;padding:10px 22px}

@@ -226,7 +226,7 @@ function clickRate(clicks: number, views: number): number {
 export async function getAnalyticsSummary(
   pageId: string,
   ownerId: number,
-  days: 7 | 30,
+  days: 7 | 30 | 90,
   now = new Date(),
 ): Promise<AnalyticsSummary> {
   // Ownership primeiro: página inexistente ou de outro dono dá NOT_FOUND.
@@ -364,7 +364,7 @@ export type AnalyticsOverviewPage = {
 
 export async function getAnalyticsOverview(
   ownerId: number,
-  days: 7 | 30,
+  days: 7 | 30 | 90,
   now = new Date(),
 ): Promise<{ days: number; totalViews: number; totalClicks: number; clickRate: number; daily: AnalyticsDay[]; topLinks: AnalyticsTopLink[]; pages: AnalyticsOverviewPage[] }> {
   const pages = await listOwnedPages(ownerId);

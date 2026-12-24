@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { trpc } from "@/lib/trpc";
+import { useConfirm } from "../ui/confirm-dialog";
 import { Check, Search, X } from "lucide-react";
 import type { PresellConfig } from "@shared/presell";
 import { countryName, formatCountryCodes, parseCountryCodes, searchCountries } from "@shared/countries";
@@ -42,23 +45,86 @@ export function AbTestEditor({ config, setConfig }: { config: PresellConfig; set
   </Group>;
 }
 
-export function SeoEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+
+export function SeoEditor({ config, setConfig, pageId, slug }: { config: PresellConfig; setConfig: ConfigSetter; pageId?: string; slug?: string }) {
   const seo = config.seo;
   const update = <K extends keyof typeof seo>(key: K, value: (typeof seo)[K]) =>
     setConfig(prev => ({ ...prev, seo: { ...prev.seo, [key]: value } }));
-  return <Group title="SEO desta página" description="Título e imagem ao compartilhar o link. Vazio, usa o perfil.">
+  const fileRef = useRef<HTMLInputElement>(null);
+  const upload = trpc.presell.images.upload.useMutation();
+  const deletePage = trpc.presell.pages.delete.useMutation();
+  const confirm = useConfirm();
+  const sendImage = async (file?: File) => {
+    if (!file || !pageId) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      toast.error("Escolha um arquivo JPG, PNG ou WebP de até 5 MB."); return;
+    }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const mimeType = file.type as "image/jpeg" | "image/png" | "image/webp";
+      const base = file.name.replace(/\.[^.]+$/, "") || "compartilhamento";
+      const result = await upload.mutateAsync({ pageId, fileName: `${base}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: window.btoa(binary) });
+      update("imageUrl", result.imageUrl);
+      toast.success("Imagem de compartilhamento enviada.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível enviar a imagem."); }
+    finally { if (fileRef.current) fileRef.current.value = ""; }
+  };
+  const previewTitle = seo.title.trim() || config.profile.name.trim() || "Sua página";
+  const previewDescription = seo.description.trim() || config.profile.description.trim();
+  return <>
+  <Group title="Como aparece no Google e ao compartilhar" description="O título, a descrição e a imagem que aparecem na busca e ao colar o link.">
     <div className="editor-fields-grid">
-      <Field label="Título da página" value={seo.title} maxLength={160} placeholder="Ex.: Maria Silva | Links e projetos" onChange={value => update("title", value)} help="Aparece na aba do navegador e no compartilhamento." />
-      <Field label="Descrição" value={seo.description} maxLength={300} multiline placeholder="Ex.: Conheça meus projetos e fale comigo no WhatsApp." onChange={value => update("description", value)} help="Texto do cartão de compartilhamento (WhatsApp, Instagram, Google)." />
-      <Field label="Imagem de compartilhamento (URL HTTPS)" value={seo.imageUrl} maxLength={2048} placeholder="https://…/imagem.jpg" onChange={value => update("imageUrl", value)} help="Vazia, usa a foto de perfil ou o primeiro destaque com imagem." />
-      <Field label="Favicon (URL HTTPS)" value={seo.faviconUrl} maxLength={2048} placeholder="https://…/favicon.png" onChange={value => update("faviconUrl", value)} />
-      <Field label="Pixel do LinkMach" value={seo.pixelId} maxLength={80} onChange={value => update("pixelId", value.trim())} help="Identificador do pixel próprio da página." />
-      <Field label="Google Analytics (G-...)" value={seo.gaId} maxLength={40} onChange={value => update("gaId", value.trim())} />
+      <Field label="Título" value={seo.title} maxLength={160} onChange={value => update("title", value)} help="Vazio usa o nome exibido do perfil." />
+      <Field label="Descrição" value={seo.description} maxLength={300} multiline onChange={value => update("description", value)} help="Vazio usa a bio." />
+    </div>
+    <div className="paridade-compartilhamento">
+      <span>Imagem de compartilhamento</span>
+      {seo.imageUrl && <img className="paridade-compartilhamento-img" src={seo.imageUrl} alt="Imagem de compartilhamento" />}
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden onChange={event => void sendImage(event.target.files?.[0])} />
+      <button type="button" className="paridade-enviar-imagem" disabled={!pageId || upload.isPending} title={pageId ? undefined : "Upload indisponível nesta tela"} onClick={() => fileRef.current?.click()}>⬆ {upload.isPending ? "Enviando…" : "Enviar imagem"}</button>
+      <small className="field-help">Aparece quando o link é colado no WhatsApp, no Telegram e nas redes.</small>
+      <details className="advanced-details paridade-avancado"><summary>Avançado — endereço da imagem</summary>
+        <Field label="Imagem de compartilhamento (URL HTTPS)" value={seo.imageUrl} maxLength={2048} placeholder="https://…/imagem.jpg" onChange={value => update("imageUrl", value)} help="Vazia, usa a foto de perfil ou o primeiro destaque com imagem." />
+      </details>
+    </div>
+    <div className="editor-fields-grid">
+      <Field label="Favicon" value={seo.faviconUrl} maxLength={2048} placeholder="https://…/favicon.png" onChange={value => update("faviconUrl", value)} />
+    </div>
+    <div className="paridade-busca-previa">
+      <span>Como aparece na busca</span>
+      <div className="paridade-busca-card">
+        <small>{slug ? `linkmach/b/${slug}` : "linkmach/b/…"}</small>
+        <strong>{previewTitle}</strong>
+        {previewDescription && <p>{previewDescription}</p>}
+      </div>
+    </div>
+  </Group>
+  <Group title="Privacidade">
+    <Toggle label="Aparecer no Google" checked={!seo.noindex} onChange={value => update("noindex", !value)}
+      help="Ligado, a página pode aparecer nas buscas. Desligado, ela some dos buscadores (meta robots noindex) e quem tem o link continua abrindo normalmente." />
+  </Group>
+  <Group title="Seus pixels" description="Os IDs ficam salvos nesta página e disparam na página publicada.">
+    <div className="editor-fields-grid">
       <Field label="Meta Pixel" value={seo.metaPixelId} maxLength={40} placeholder="123456789012345" onChange={value => update("metaPixelId", value.replace(/\D/g, ""))} help="ID do pixel da Meta. Os eventos de visualização e clique vão para ele." />
+      <Field label="Google Analytics" value={seo.gaId} maxLength={40} placeholder="G-..." onChange={value => update("gaId", value.trim())} />
       <Field label="TikTok Pixel" value={seo.tiktokPixelId} maxLength={80} placeholder="CXXXXXXXXXXXXXXXXXXX" onChange={value => update("tiktokPixelId", value.replace(/[^A-Za-z0-9]/g, ""))} help="ID do pixel do TikTok." />
     </div>
-    <Toggle label="Esconder dos buscadores (noindex)" checked={seo.noindex} onChange={value => update("noindex", value)} />
-  </Group>;
+    <details className="advanced-details paridade-avancado"><summary>Avançado</summary>
+      <Field label="Pixel do LinkMach" value={seo.pixelId} maxLength={80} onChange={value => update("pixelId", value.trim())} help="Identificador do pixel próprio da página." />
+    </details>
+  </Group>
+  <Group title="Zona de perigo" description="Excluir apaga esta página do painel e não volta." className="paridade-zona-perigo">
+    <button type="button" className="danger-action" disabled={!pageId || deletePage.isPending} title={pageId ? undefined : "Exclusão indisponível nesta tela"}
+      onClick={async () => {
+        if (!pageId) return;
+        if (!await confirm("Excluir esta página?\n\nExcluir apaga esta página do painel e não volta.", { danger: true, confirmLabel: "Excluir esta página" })) return;
+        try { await deletePage.mutateAsync({ pageId }); toast.success("Página excluída."); window.location.href = "/"; }
+        catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível excluir a página."); }
+      }}>Excluir esta página</button>
+  </Group>
+  </>;
 }
 
 const COUNTRY_SHORTCUTS: Array<[string, string]> = [
@@ -105,6 +171,14 @@ function CountryPicker({ value, onChange }: { value: string; onChange: (value: s
   </div>;
 }
 
+
+const BOT_LEVELS = [
+  { value: "off", label: "Desligado", help: "Sem verificação: todo mundo abre a página direto." },
+  { value: "light", label: "Leve", help: "Barra robô e acesso de servidor, sem tela extra para quem é pessoa." },
+  { value: "normal", label: "Normal (recomendado)", help: "Pede uma prova rápida a quem parece robô. É o equilíbrio recomendado." },
+  { value: "strict", label: "Rigoroso", help: "Todo visitante prova que é uma pessoa antes de abrir a página." },
+] as const;
+
 export function ProtectionEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
   const p = config.protection;
   const update = <K extends keyof typeof p>(key: K, value: (typeof p)[K]) =>
@@ -114,53 +188,79 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
     update("passwordHash", [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join(""));
   };
-  return <Group title="Proteção da página" description="Quem pode encontrar e abrir a sua página.">
-    <Toggle label="Pedir confirmação de idade (+18)" checked={p.ageGate} onChange={v => update("ageGate", v)} />
-    <div className="editor-fields-grid">
-      <Field label={p.passwordHash ? "Senha ativa — digite para trocar, vazio remove" : "Senha da página (opcional)"} type="password" value="" maxLength={128} onChange={v => void setPassword(v)} help="Guardada só como hash; quem abre digita a senha." />
-      <SelectField label="Filtro de robô" value={p.botFilter} options={[
-        { value: "off", label: "Desligado" },
-        { value: "light", label: "Básico: barra robô e acesso de servidor, sem tela extra" },
-        { value: "normal", label: "Intermediário: pede uma prova rápida a quem parece robô" },
-        { value: "strict", label: "Avançado: todo visitante prova que é uma pessoa" },
-      ]} onChange={v => update("botFilter", v)} />
-      <SelectField label="Quando for robô" value={p.botDestination} options={[
-        { value: "not-found", label: "Mostrar página não encontrada" },
-        { value: "block-page", label: "Mostrar página de bloqueio" },
-      ]} onChange={v => update("botDestination", v)} />
-      <Field label="Expira em" type="datetime-local" value={p.expiresAt} onChange={v => update("expiresAt", v)} />
-    </div>
-    <p className="field-help">A prova dura menos de um segundo e aparece uma vez a cada 12 horas. A prévia de link continua funcionando.</p>
-    <Toggle label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
-    {p.countryFilterEnabled && <>
-      <div className="country-mode" role="group" aria-label="Quem pode entrar">
-        <span>Quem pode entrar</span>
-        <div>
-          <button type="button" className={p.countryMode === "allow" ? "selected" : ""} aria-pressed={p.countryMode === "allow"} onClick={() => update("countryMode", "allow")}>Só estes países</button>
-          <button type="button" className={p.countryMode === "block" ? "selected" : ""} aria-pressed={p.countryMode === "block"} onClick={() => update("countryMode", "block")}>Todos, menos estes</button>
+  const selectedCodes = parseCountryCodes(p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries);
+  const selectedNames = selectedCodes.map(countryName);
+  const destinationLabel = p.blockDestination === "redirect" ? "Mandar para outro endereço" : p.blockDestination === "not-found" ? "Bloquear" : "Mostrar outra página";
+  return <Group title="Proteção" description="Quem pode encontrar e abrir sua página.">
+    <div className="paridade-filtro">
+      <h4>FILTRO DE ROBÔ</h4>
+      <p>Esconde sua página de buscador, de prévia de link e de verificador de rede social.</p>
+      <span className="paridade-campo-rotulo">Nível</span>
+      <div className="paridade-opcoes-nivel" role="group" aria-label="Nível">
+        {BOT_LEVELS.map(level => <button key={level.value} type="button" aria-pressed={p.botFilter === level.value}
+          className={`paridade-opcao ${p.botFilter === level.value ? "selected paridade-selecionado" : ""}`}
+          onClick={() => update("botFilter", level.value)}>{level.label}</button>)}
+      </div>
+      <p className="field-help">{BOT_LEVELS.find(level => level.value === p.botFilter)?.help}</p>
+      {p.botFilter !== "off" && <>
+        <span className="paridade-campo-rotulo">Quando for robô</span>
+        <div className="paridade-opcoes-destino" role="group" aria-label="Quando for robô">
+          <button type="button" aria-pressed={p.botDestination === "block-page"} className={`paridade-opcao ${p.botDestination === "block-page" ? "selected paridade-selecionado" : ""}`} onClick={() => update("botDestination", "block-page")}>Mostrar outra página</button>
+          <button type="button" aria-pressed={p.botDestination === "redirect"} className={`paridade-opcao ${p.botDestination === "redirect" ? "selected paridade-selecionado" : ""}`} onClick={() => update("botDestination", "redirect")}>Mandar para outro endereço</button>
+          <button type="button" aria-pressed={p.botDestination === "not-found"} className={`paridade-opcao ${p.botDestination === "not-found" ? "selected paridade-selecionado" : ""}`} onClick={() => update("botDestination", "not-found")}>Bloquear</button>
         </div>
-      </div>
-      <CountryPicker value={p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries}
-        onChange={v => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", v)} />
+        {p.botDestination === "redirect" && <Field label="Endereço" value={p.botRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("botRedirectUrl", v.trim())} help="Quem for robô vai para este endereço." />}
+        <p className="field-help">Com o filtro ligado, o link para de mostrar foto e título quando é colado no WhatsApp ou no Telegram. Quem clica abre a página normalmente.</p>
+        <p className="field-help">A prova dura menos de um segundo e aparece uma vez a cada 12 horas. A prévia de link continua funcionando.</p>
+      </>}
+    </div>
+    <div className="paridade-filtro">
+      <h4>FILTRO POR PAÍS</h4>
+      <p>Escolha de quais países as pessoas podem abrir a sua página.</p>
+      <Toggle label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
+      {p.countryFilterEnabled && <>
+        <div className="paridade-como-fica">
+          <span>Como fica</span>
+          <p>{selectedNames.length ? selectedNames.join(", ") : "Nenhum país escolhido"} → {p.countryMode === "allow" ? "Abrem a sua página" : "Não abrem a sua página"}</p>
+          <p>Qualquer outro país → {p.countryMode === "allow" ? destinationLabel : "Abrem a sua página"}</p>
+        </div>
+        <div className="country-mode" role="group" aria-label="Quem pode entrar">
+          <span>Quem pode entrar</span>
+          <div>
+            <button type="button" className={p.countryMode === "allow" ? "selected paridade-selecionado" : ""} aria-pressed={p.countryMode === "allow"} onClick={() => update("countryMode", "allow")}>Só estes países</button>
+            <button type="button" className={p.countryMode === "block" ? "selected paridade-selecionado" : ""} aria-pressed={p.countryMode === "block"} onClick={() => update("countryMode", "block")}>Todos, menos estes</button>
+          </div>
+        </div>
+        <CountryPicker value={p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries}
+          onChange={v => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", v)} />
+        <div className="country-shortcuts" role="group" aria-label="Atalhos de países">
+          {COUNTRY_SHORTCUTS.map(([label, codes]) => <button key={label} type="button" className="subtle-action" onClick={() => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", codes)}>{label}</button>)}
+        </div>
+        <div className="editor-fields-grid">
+          <SelectField label="Quem for de outro país" value={p.blockDestination} options={[
+            { value: "block-page", label: "Mostrar outra página" },
+            { value: "redirect", label: "Mandar para outro endereço" },
+            { value: "not-found", label: "Bloquear" },
+          ]} onChange={v => update("blockDestination", v)} />
+          {p.blockDestination === "redirect" && <Field label="Endereço" value={p.blockRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("blockRedirectUrl", v.trim())} help="Quem for de outro país vai para este endereço." />}
+        </div>
+        <Toggle label="Conferir também o idioma do navegador" checked={p.checkBrowserLanguage} onChange={v => update("checkBrowserLanguage", v)}
+          help="Pode pegar gente de verdade que usa o celular em outro idioma, como um brasileiro morando fora. Quem o filtro de robô barrar continua recebendo o que está configurado nele." />
+      </>}
+    </div>
+    <details className="advanced-details paridade-avancado"><summary>Avançado</summary>
+      <Toggle label="Pedir confirmação de idade (+18)" checked={p.ageGate} onChange={v => update("ageGate", v)} />
       <div className="editor-fields-grid">
-        <SelectField label="Quem for de outro país" value={p.blockDestination} options={[
-          { value: "block-page", label: "Mostrar outra página" },
-          { value: "redirect", label: "Mandar para outro endereço" },
-          { value: "not-found", label: "Bloquear" },
-        ]} onChange={v => update("blockDestination", v)} />
-        {p.blockDestination === "redirect" && <Field label="Endereço" value={p.blockRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("blockRedirectUrl", v.trim())} help="Quem for de outro país vai para este endereço." />}
+        <Field label={p.passwordHash ? "Senha ativa — digite para trocar, vazio remove" : "Senha da página (opcional)"} type="password" value="" maxLength={128} onChange={v => void setPassword(v)} help="Guardada só como hash; quem abre digita a senha." />
+        <Field label="Expira em" type="datetime-local" value={p.expiresAt} onChange={v => update("expiresAt", v)} />
       </div>
-      <div className="country-shortcuts" role="group" aria-label="Atalhos de países">
-        {COUNTRY_SHORTCUTS.map(([label, codes]) => <button key={label} type="button" className="subtle-action" onClick={() => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", codes)}>{label}</button>)}
-      </div>
-      <Toggle label="Conferir também o idioma do navegador" checked={p.checkBrowserLanguage} onChange={v => update("checkBrowserLanguage", v)} help="Idioma incompatível com os países escolhidos também cai no bloqueio." />
-    </>}
-    <Toggle label="Horário de funcionamento" checked={p.scheduleEnabled} onChange={v => update("scheduleEnabled", v)} />
-    {p.scheduleEnabled && <div className="editor-fields-grid">
-      <Field label="Dias (0=dom … 6=sáb)" value={p.scheduleDays} maxLength={40} onChange={v => update("scheduleDays", v)} />
-      <Field label="Abre às" type="time" value={p.scheduleStart} onChange={v => update("scheduleStart", v)} />
-      <Field label="Fecha às" type="time" value={p.scheduleEnd} onChange={v => update("scheduleEnd", v)} />
-    </div>}
-    <Toggle label="Proteção contra cópia (clique direito/seleção)" checked={p.copyProtection} onChange={v => update("copyProtection", v)} />
+      <Toggle label="Horário de funcionamento" checked={p.scheduleEnabled} onChange={v => update("scheduleEnabled", v)} />
+      {p.scheduleEnabled && <div className="editor-fields-grid">
+        <Field label="Dias (0=dom … 6=sáb)" value={p.scheduleDays} maxLength={40} onChange={v => update("scheduleDays", v)} />
+        <Field label="Abre às" type="time" value={p.scheduleStart} onChange={v => update("scheduleStart", v)} />
+        <Field label="Fecha às" type="time" value={p.scheduleEnd} onChange={v => update("scheduleEnd", v)} />
+      </div>}
+      <Toggle label="Proteção contra cópia (clique direito/seleção)" checked={p.copyProtection} onChange={v => update("copyProtection", v)} />
+    </details>
   </Group>;
 }

@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowDownRight, ArrowUpRight, Copy, ExternalLink, FilePlus2, LayoutDashboard,
-  LogOut, Pencil, Plus, Search, ShieldCheck, Sparkles, Trash2,
+  ArrowUpRight, Copy, Link2, LogOut, Moon, MoreHorizontal, Settings, ShieldCheck, Sun, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { PRESELL_TEMPLATES, type PresellTemplateId } from "@shared/presell";
-import { AnalyticsOverview } from "@/components/presell/AnalyticsPanel";
+import { useTheme } from "@/contexts/ThemeContext";
 import { Personalizacao } from "@/components/presell/Personalizacao";
 
-type PageStatus = "draft" | "published";
+const PAGE_LIMIT = 10;
+
+type Days = 7 | 30 | 90;
 
 function Brand() {
-  return <div className="studio-brand"><div className="brand-mark brand-mark--li">Li</div><div><strong>Link<em>Mach</em></strong><small>MACHBOX · MACH 1</small></div></div>;
+  return (
+    <div className="paridade-brand">
+      <span className="paridade-brand-mark" aria-hidden="true">↗</span>
+      <strong className="paridade-brand-name">LinkMach</strong>
+    </div>
+  );
 }
 
 export function LoginScreen() {
@@ -80,50 +85,116 @@ function initials(name?: string | null) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("");
 }
 
-function dateLabel(value: Date | string | null | undefined) {
-  if (!value) return "Ainda não";
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+function greeting(now = new Date()) {
+  const hour = now.getHours();
+  return hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
 }
 
-function Status({ status }: { status: PageStatus }) {
-  return <span className={`status-pill ${status}`}><i />{status === "published" ? "Publicada" : "Rascunho"}</span>;
+/** "Quinta-Feira, 24 De Dezembro De 2026" — cada palavra capitalizada, como na referência. */
+function capitalizedDate(now = new Date()) {
+  const raw = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+  return raw.replace(/(^|[\s-])(\p{L})/gu, (_match, sep: string, letter: string) => sep + letter.toLocaleUpperCase("pt-BR"));
+}
+
+function percent(value: number): string {
+  return `${(value * 100).toFixed(1).replace(".", ",")}%`;
+}
+
+type DailyPoint = { date: string; views: number; clicks: number };
+
+/** Completa os dias sem evento com zero, para a linha cobrir o período inteiro. */
+function fillDaily(daily: DailyPoint[], days: Days): DailyPoint[] {
+  const byDate = new Map(daily.map(day => [day.date, day]));
+  const points: DailyPoint[] = [];
+  const today = new Date();
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    points.push(byDate.get(key) ?? { date: key, views: 0, clicks: 0 });
+  }
+  return points;
+}
+
+function TrafficChart({ daily }: { daily: DailyPoint[] }) {
+  const width = 720;
+  const height = 220;
+  const padX = 36;
+  const padTop = 14;
+  const baseY = height - 30;
+  const max = Math.max(1, ...daily.map(day => Math.max(day.views, day.clicks)));
+  const xAt = (index: number) => padX + (daily.length <= 1 ? 0 : (index * (width - padX - 14)) / (daily.length - 1));
+  const yAt = (value: number) => baseY - (value / max) * (baseY - padTop);
+  const points = (key: "views" | "clicks") => daily.map((day, index) => `${xAt(index)},${yAt(day[key])}`).join(" ");
+  const labelEvery = Math.max(1, Math.ceil(daily.length / 6));
+  const formatDay = (isoDate: string) => {
+    const date = new Date(`${isoDate}T12:00:00`);
+    return Number.isNaN(date.getTime()) ? isoDate : new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(date);
+  };
+  return (
+    <svg className="paridade-traffic-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de visitas e cliques por dia. Máximo de ${max} por dia.`}>
+      {[0, 0.5, 1].map(fraction => (
+        <g key={fraction}>
+          <line className="paridade-traffic-gridline" x1={padX} x2={width - 14} y1={yAt(max * fraction)} y2={yAt(max * fraction)} />
+          <text className="paridade-traffic-axis-label" x={padX - 8} y={yAt(max * fraction) + 4} textAnchor="end">{Math.round(max * fraction)}</text>
+        </g>
+      ))}
+      <polyline className="paridade-traffic-line paridade-traffic-line--visitas" points={points("views")} fill="none" />
+      <polyline className="paridade-traffic-line paridade-traffic-line--cliques" points={points("clicks")} fill="none" />
+      {daily.map((day, index) => (
+        <g key={day.date}>
+          <circle className="paridade-traffic-dot paridade-traffic-dot--visitas" cx={xAt(index)} cy={yAt(day.views)} r="3.5" />
+          <circle className="paridade-traffic-dot paridade-traffic-dot--cliques" cx={xAt(index)} cy={yAt(day.clicks)} r="3.5" />
+          {index % labelEvery === 0 && (
+            <text className="paridade-traffic-axis-label" x={xAt(index)} y={height - 8} textAnchor="middle">{formatDay(day.date)}</text>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
 }
 
 export default function Home() {
   const auth = useAuth();
   const confirm = useConfirm();
-  const [, setLocation] = useLocation();
-  const [query, setQuery] = useState("");
+  const { theme, setMode } = useTheme();
+  const [pathname, setLocation] = useLocation();
+  const view = pathname === "/configuracoes" ? "personalizacao" : "dashboard";
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
+  const [days, setDays] = useState<Days>(30);
+  const [pageFilter, setPageFilter] = useState<string>("all");
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const utils = trpc.useUtils();
   const pagesQuery = trpc.presell.pages.list.useQuery(undefined, { enabled: auth.isAuthenticated, refetchOnWindowFocus: false });
-  const storageQuery = trpc.presell.storage.status.useQuery(undefined, { enabled: auth.isAuthenticated, refetchOnWindowFocus: false });
-  const [createTemplate, setCreateTemplate] = useState<PresellTemplateId | "blank">("blank");
-  const createPage = trpc.presell.pages.create.useMutation({
-    onSuccess: async page => {
-      await utils.presell.pages.list.invalidate();
-      toast.success("Página criada. Agora é só montar.");
-      setShowCreate(false);
-      setNewName(""); setNewSlug("");
-      setCreateTemplate("blank");
-      setLocation(`/editor/${page.id}`);
-    },
-    onError: error => toast.error(error.message),
-  });
-  const createFromTemplate = trpc.presell.pages.createFromTemplate.useMutation({
-    onSuccess: async page => {
-      await utils.presell.pages.list.invalidate();
-      toast.success("Presell criada a partir do modelo.");
-      setShowCreate(false);
-      setNewName("");
-      setCreateTemplate("blank");
-      setLocation(`/editor/${page.id}`);
-    },
-    onError: error => toast.error(error.message),
-  });
+  const pages = useMemo(() => pagesQuery.data ?? [], [pagesQuery.data]);
+
+  // N blocos de cada linha: a lista não traz a contagem, então lê a config de cada página (máx. 10).
+  const pageDetails = trpc.useQueries(t => pages.map(page => t.presell.pages.get(
+    { pageId: page.id },
+    { enabled: auth.isAuthenticated, refetchOnWindowFocus: false, staleTime: 60_000 },
+  )));
+  const blockCountById = useMemo(() => {
+    const map = new Map<string, number>();
+    pages.forEach((page, index) => {
+      const config = pageDetails[index]?.data?.draftConfig;
+      // Itens de conteúdo da página: blocos + botões + destaques (páginas antigas têm botões fora da lista de blocos).
+      if (config) map.set(page.id, (config.blocks?.length ?? 0) + (config.buttons?.length ?? 0) + (config.highlights?.length ?? 0));
+    });
+    return map;
+  }, [pages, pageDetails]);
+
+  // O servidor hoje aceita 7 ou 30 dias; 90 é enviado como está e volta erro até o servidor aceitar.
+  const overview = trpc.presell.analytics.overview.useQuery(
+    { days: days as 7 | 30 },
+    { enabled: auth.isAuthenticated && pageFilter === "all", refetchOnWindowFocus: false },
+  );
+  const summary = trpc.presell.analytics.summary.useQuery(
+    { pageId: pageFilter, days: days as 7 | 30 },
+    { enabled: auth.isAuthenticated && pageFilter !== "all", refetchOnWindowFocus: false },
+  );
+
+  const createPage = trpc.presell.pages.create.useMutation();
   const [duplicateTarget, setDuplicateTarget] = useState<{ id: string; name: string } | null>(null);
   const [duplicateCopyAnalytics, setDuplicateCopyAnalytics] = useState(false);
   const duplicatePage = trpc.presell.pages.duplicate.useMutation({
@@ -143,78 +214,399 @@ export default function Home() {
     },
     onError: error => toast.error(error.message),
   });
-  const pages = pagesQuery.data ?? [];
-  // Duplicate/delete em andamento desabilitam só a linha clicada, não todas:
-  // cada mutação expõe a pageId que a disparou em `variables`.
-  const isRowBusy = (pageId: string) =>
-    (duplicatePage.isPending && duplicatePage.variables?.pageId === pageId) ||
-    (deletePage.isPending && deletePage.variables?.pageId === pageId);
-  const filteredPages = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase("pt-BR");
-    return term ? pages.filter(page => `${page.name} ${page.slug}`.toLocaleLowerCase("pt-BR").includes(term)) : pages;
-  }, [pages, query]);
-  const publishedCount = pages.filter(page => page.status === "published").length;
-  const draftCount = pages.length - publishedCount;
-  const lastUpdated = pages.reduce<Date | string | null>((latest, page) => !latest || new Date(page.updatedAt).getTime() > new Date(latest).getTime() ? page.updatedAt : latest, null);
-  const lastPublished = pages.reduce<Date | string | null>((latest, page) => page.publishedAt && (!latest || new Date(page.publishedAt).getTime() > new Date(latest).getTime()) ? page.publishedAt : latest, null);
-  const storageLabel = storageQuery.isLoading ? "—" : storageQuery.error ? "Não verificado" : storageQuery.data?.configured ? "Configurado" : "Ausente";
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = () => setOpenMenu(null);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [openMenu]);
 
   if (auth.loading) return <main className="login-shell"><div className="loading-card"><span className="loading-spinner" />Verificando sessão segura…</div></main>;
   if (!auth.isAuthenticated) return <LoginScreen />;
 
-  const create = () => {
-    if (!newName.trim()) return toast.error("Dê um nome à sua nova presell.");
-    if (createTemplate === "blank") createPage.mutate({ name: newName.trim(), slug: newSlug.trim() || undefined });
-    else createFromTemplate.mutate({ name: newName.trim(), template: createTemplate });
+  const publishedCount = pages.filter(page => page.status === "published").length;
+  const firstPublished = pages.find(page => page.status === "published");
+  const atLimit = pages.length >= PAGE_LIMIT;
+  const firstName = (auth.user?.name?.trim().split(/\s+/)[0]) || auth.user?.email?.split("@")[0] || "";
+
+  const analytics = pageFilter === "all" ? overview : summary;
+  const totalViews = analytics.data?.totalViews ?? 0;
+  const totalClicks = analytics.data?.totalClicks ?? 0;
+  const daily = fillDaily(analytics.data?.daily ?? [], days);
+
+  const openCreate = () => {
+    if (atLimit) return toast.error(`Você já tem ${PAGE_LIMIT} páginas, o limite da conta.`);
+    setShowCreate(true);
   };
-  const creating = createPage.isPending || createFromTemplate.isPending;
+
+  const create = async () => {
+    const name = newName.trim();
+    if (!name) return toast.error("Dê um nome à sua nova página.");
+    if (atLimit) return toast.error(`Você já tem ${PAGE_LIMIT} páginas, o limite da conta.`);
+    const slug = newSlug.trim();
+    // Endereço ocupado: completa com um número (-2, -3, …), como diz a ajuda do modal.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      try {
+        const page = await createPage.mutateAsync({
+          name,
+          slug: slug ? (attempt === 0 ? slug : `${slug}-${attempt + 1}`) : undefined,
+        });
+        await utils.presell.pages.list.invalidate();
+        toast.success("Página criada. Agora é só montar.");
+        setShowCreate(false);
+        setNewName(""); setNewSlug("");
+        setLocation(`/editor/${page.id}`);
+        return;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        if (!slug || !message.includes("já está em uso")) {
+          toast.error(message || "Não foi possível criar a página.");
+          return;
+        }
+      }
+    }
+    toast.error("Esse endereço e as variações com número já estão em uso. Tente outro.");
+  };
+
   const signOut = async () => {
     try { await auth.logout(); setLocation("/login"); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível encerrar a sessão."); }
   };
 
-  return <div className="studio-layout">
-    <aside className="studio-sidebar">
-      <Brand />
-      <div className="studio-space-label">LINK BIO</div>
-      <div className="studio-account"><div className="account-avatar">{initials(auth.user?.name)}</div><span><strong>{auth.user?.name || "Sua conta"}</strong><small>{auth.user?.email || "Workspace pessoal"}</small></span></div>
-      <nav className="studio-nav" aria-label="Navegação do workspace">
-        <a className="active" href="/" aria-current="page"><LayoutDashboard size={17} />Link bio</a>
-        <a href="#my-pages"><FilePlus2 size={17} />Páginas <span>{pagesQuery.data === undefined ? "—" : pages.length}</span></a>
-      </nav>
-      <div className="studio-sidebar-bottom"><Personalizacao /><p><Sparkles size={15} />Páginas suas, configuração independente.</p><button type="button" onClick={() => void signOut()}><LogOut size={16} />Sair da conta</button></div>
-    </aside>
+  const toggleMenu = (id: string) => (event: React.MouseEvent) => {
+    event.stopPropagation();
+    setOpenMenu(current => (current === id ? null : id));
+  };
 
-    <main className="studio-main">
-      <header className="studio-topbar">
-        <div className="crumb"><span>Link bio</span><b>/</b><strong>Páginas</strong></div>
-        <div className="studio-top-actions"><span className="secure-label"><ShieldCheck size={14} />Sessão segura</span><button type="button" className="studio-primary" onClick={() => setShowCreate(true)}><Plus size={16} />Nova presell</button></div>
-      </header>
+  return (
+    <div className="paridade-shell">
+      <aside className="paridade-sidebar">
+        <Brand />
+        <nav className="paridade-sidebar-nav" aria-label="Navegação do LinkMach">
+          <span className="paridade-sidebar-section">PLATAFORMA</span>
+          <button
+            type="button"
+            className={`paridade-sidebar-item${view === "dashboard" ? " paridade-sidebar-item--active" : ""}`}
+            aria-current={view === "dashboard" ? "page" : undefined}
+            onClick={() => setLocation("/")}
+          >
+            <Link2 size={16} />Link bio
+          </button>
+          <span className="paridade-sidebar-section">CONFIGURAÇÕES</span>
+          <button
+            type="button"
+            className={`paridade-sidebar-item${view === "personalizacao" ? " paridade-sidebar-item--active" : ""}`}
+            aria-current={view === "personalizacao" ? "page" : undefined}
+            onClick={() => setLocation("/configuracoes")}
+          >
+            <Settings size={16} />Personalização
+          </button>
+        </nav>
+      </aside>
 
-      <div className="dashboard-content">
-        <div className="dashboard-title-row"><div><p className="eyebrow">LINKMACH · MACHBOX</p><h1>{new Date().getHours() < 12 ? "Bom dia" : new Date().getHours() < 18 ? "Boa tarde" : "Boa noite"}, {(auth.user?.name || "dex").split(" ")[0]}</h1><p className="dashboard-subtitle">{new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date())} · Suas páginas de links num lugar só.</p></div><div className="dashboard-user-mark"><span>{initials(auth.user?.name)}</span><strong>{auth.user?.name || "Sua conta"}</strong></div></div>
+      <main className="paridade-main">
+        <header className="paridade-topbar">
+          <div className="paridade-topbar-greeting">
+            <strong className="paridade-topbar-hello">{greeting()}{firstName ? `, ${firstName}` : ""}</strong>
+            <span className="paridade-topbar-date">{capitalizedDate()}</span>
+          </div>
+          <div className="paridade-topbar-actions">
+            <button
+              type="button"
+              className="paridade-theme-toggle"
+              aria-label={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
+              title={theme === "dark" ? "Tema claro" : "Tema escuro"}
+              onClick={() => setMode(theme === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <div className="paridade-account">
+              <button
+                type="button"
+                className="paridade-account-avatar"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === "account"}
+                aria-label="Menu da conta"
+                onClick={toggleMenu("account")}
+              >
+                {initials(auth.user?.name)}
+                <span className="paridade-account-dot" aria-hidden="true" />
+              </button>
+              {openMenu === "account" && (
+                <div className="paridade-menu paridade-account-menu" role="menu" onClick={event => event.stopPropagation()}>
+                  <button type="button" role="menuitem" className="paridade-menu-item" onClick={() => { setOpenMenu(null); setLocation("/configuracoes"); }}>
+                    <Settings size={15} />Configurações
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="paridade-menu-item"
+                    disabled={!firstPublished}
+                    title={firstPublished ? undefined : "Nenhuma página publicada ainda"}
+                    onClick={() => { setOpenMenu(null); if (firstPublished) window.open(`/p/${firstPublished.slug}`, "_blank", "noopener,noreferrer"); }}
+                  >
+                    <ArrowUpRight size={15} />Ver página pública
+                  </button>
+                  <button type="button" role="menuitem" className="paridade-menu-item" onClick={() => { setOpenMenu(null); void signOut(); }}>
+                    <LogOut size={15} />Sair
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
 
+        {view === "personalizacao" ? (
+          <div className="paridade-content">
+            <Personalizacao variant="page" />
+          </div>
+        ) : (
+          <div className="paridade-content">
+            <div className="paridade-dashboard-heading">
+              <div className="paridade-dashboard-heading-text">
+                <h1 className="paridade-dashboard-title">Link bio</h1>
+                <p className="paridade-dashboard-subtitle">Uma página só sua, com seus links e seus destaques.</p>
+              </div>
+              <div className="paridade-dashboard-actions">
+                <select
+                  className="paridade-select"
+                  aria-label="Filtrar por página"
+                  value={pageFilter}
+                  onChange={event => setPageFilter(event.target.value)}
+                >
+                  <option value="all">Todas as páginas</option>
+                  {pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}
+                </select>
+                <select
+                  className="paridade-select"
+                  aria-label="Período"
+                  value={days}
+                  onChange={event => setDays(Number(event.target.value) as Days)}
+                >
+                  <option value={7}>7 dias</option>
+                  <option value={30}>30 dias</option>
+                  <option value={90}>90 dias</option>
+                </select>
+                <button type="button" className="paridade-create-button" disabled={atLimit} title={atLimit ? `Limite de ${PAGE_LIMIT} páginas atingido` : undefined} onClick={openCreate}>
+                  + Criar página ({pages.length}/{PAGE_LIMIT})
+                </button>
+              </div>
+            </div>
 
-        <AnalyticsOverview pageCount={pages.length} onCreate={() => setShowCreate(true)} />
+            {analytics.error ? (
+              <div className="paridade-error" role="alert">
+                <strong>Não foi possível carregar o analytics.</strong>
+                <p>{analytics.error.message}</p>
+                <button type="button" className="paridade-secondary-button" onClick={() => void analytics.refetch()}>Tentar novamente</button>
+              </div>
+            ) : (
+              <>
+                <div className="paridade-metric-grid" aria-label="Totais do período">
+                  <article className="paridade-metric-card">
+                    <span className="paridade-metric-label">VISUALIZAÇÕES</span>
+                    <div className="paridade-metric-value-row">
+                      <strong className="paridade-metric-value">{analytics.isLoading ? "—" : totalViews}</strong>
+                      <span className="paridade-metric-badge">novo</span>
+                    </div>
+                    <small className="paridade-metric-sub">{totalViews === 0 ? "0 pessoas diferentes" : "pessoas diferentes sem medição"}</small>
+                  </article>
+                  <article className="paridade-metric-card">
+                    <span className="paridade-metric-label">CLIQUES</span>
+                    <div className="paridade-metric-value-row">
+                      <strong className="paridade-metric-value">{analytics.isLoading ? "—" : totalClicks}</strong>
+                      {totalClicks === 0 && <span className="paridade-metric-badge">↑ 0,0%</span>}
+                    </div>
+                    <small className="paridade-metric-sub">em botões e destaques</small>
+                  </article>
+                  <article className="paridade-metric-card">
+                    <span className="paridade-metric-label">CONVERSÃO</span>
+                    <div className="paridade-metric-value-row">
+                      <strong className="paridade-metric-value">{analytics.isLoading ? "—" : percent(totalViews > 0 ? totalClicks / totalViews : 0)}</strong>
+                      <span className="paridade-metric-badge">novo</span>
+                    </div>
+                    <small className="paridade-metric-sub">de cada 100 que chegam</small>
+                  </article>
+                  <article className="paridade-metric-card">
+                    <span className="paridade-metric-label">PÁGINAS</span>
+                    <div className="paridade-metric-value-row">
+                      <strong className="paridade-metric-value">{pagesQuery.isLoading ? "—" : pages.length}</strong>
+                      <span className="paridade-metric-badge">novo</span>
+                    </div>
+                    <small className="paridade-metric-sub">{publishedCount} no ar</small>
+                  </article>
+                </div>
 
-        <section id="my-pages" className="pages-section">
-          <div className="pages-section-heading"><div><h2>Suas páginas</h2><p>Edite rascunhos sem alterar uma publicação ativa.</p></div><button type="button" className="studio-secondary" onClick={() => void pagesQuery.refetch()} disabled={pagesQuery.isFetching}><ArrowDownRight size={15} />Atualizar lista</button></div>
-          <div className="pages-toolbar"><label className="page-search"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por nome ou endereço" aria-label="Buscar presells" /></label><span>{pagesQuery.isLoading ? "Carregando…" : pagesQuery.error ? "—" : `${filteredPages.length} ${filteredPages.length === 1 ? "página" : "páginas"}`}</span></div>
-          {pagesQuery.isLoading ? <div className="dashboard-empty"><span className="loading-spinner" />Carregando as páginas da sua conta…</div> : pagesQuery.error ? <div className="dashboard-error" role="alert"><strong>Não foi possível abrir suas presells.</strong><p>{pagesQuery.error.message}</p><button type="button" className="studio-secondary" onClick={() => void pagesQuery.refetch()}>Tentar novamente</button></div> : filteredPages.length === 0 ? <div className="dashboard-empty"><div className="empty-sparkle"><FilePlus2 size={21} /></div><strong>{query ? "Nenhum resultado" : "Seu studio começa com uma página"}</strong><p>{query ? "Ajuste a busca ou remova o filtro." : "Crie uma presell e personalize perfil, links, projetos e identidade visual."}</p>{!query && <button type="button" className="studio-primary" onClick={() => setShowCreate(true)}><Plus size={16} />Criar primeira presell</button>}</div> : <div className="page-list">
-            {filteredPages.map(page => <article className="managed-page-row" key={page.id}>
-              <div className="managed-page-mark"><span>✦</span></div>
-              <div className="managed-page-main"><div className="managed-page-name"><h3>{page.name}</h3><Status status={page.status} /></div><p><span>/p/{page.slug}</span><i />Atualizada {dateLabel(page.updatedAt)}</p>{page.publishedAt && <small>Última publicação: {dateLabel(page.publishedAt)}</small>}</div>
-              <div className="managed-page-actions"><button type="button" className="row-action-primary" onClick={() => setLocation(`/editor/${page.id}`)}><Pencil size={15} />Editar</button><button type="button" className="row-icon-action" title="Copiar URL pública" aria-label={`Copiar a URL pública de ${page.name}`} disabled={page.status !== "published"} onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/p/${page.slug}`); toast.success("URL pública copiada."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={15} /></button><button type="button" className="row-icon-action" title="Abrir página pública" aria-label={`Abrir a presell pública ${page.name}`} disabled={page.status !== "published"} onClick={() => window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer")}><ExternalLink size={15} /></button><button type="button" className="row-icon-action" title="Criar cópia independente" aria-label={`Duplicar ${page.name}`} disabled={isRowBusy(page.id)} onClick={() => setDuplicateTarget({ id: page.id, name: page.name })}><Copy size={15} /></button><button type="button" className="row-icon-action danger" title="Excluir presell" aria-label={`Excluir ${page.name}`} disabled={isRowBusy(page.id)} onClick={async () => { if (await confirm(`Excluir “${page.name}” e todo o histórico desta presell?\n\nA versão pública deixará de responder. Objetos de imagem permanecem no armazenamento local.`, { danger: true })) deletePage.mutate({ pageId: page.id }); }}><Trash2 size={15} /></button></div>
-            </article>)}
-          </div>}
-        </section>
+                <section className="paridade-traffic-card" aria-label="Tráfego das páginas">
+                  <div className="paridade-traffic-header">
+                    <h2 className="paridade-traffic-title">Tráfego das páginas</h2>
+                    <div className="paridade-traffic-legend">
+                      <span className="paridade-traffic-legend-item"><i className="paridade-traffic-legend-dot paridade-traffic-legend-dot--visitas" />Visitas</span>
+                      <span className="paridade-traffic-legend-item"><i className="paridade-traffic-legend-dot paridade-traffic-legend-dot--cliques" />Cliques</span>
+                    </div>
+                  </div>
+                  <TrafficChart daily={daily} />
+                </section>
+              </>
+            )}
 
-        <div className="dashboard-footnote"><ShieldCheck size={15} /><span>Seus rascunhos pertencem à sua conta. Só páginas publicadas ficam visíveis sem login.</span></div>
-      </div>
-    </main>
+            <section className="paridade-pages" aria-label="Páginas">
+              <div className="paridade-pages-header">
+                <h2 className="paridade-pages-title">Páginas</h2>
+                <span className="paridade-pages-count">{pages.length} de {PAGE_LIMIT} páginas</span>
+                <button type="button" className="paridade-create-button paridade-pages-create" disabled={atLimit} title={atLimit ? `Limite de ${PAGE_LIMIT} páginas atingido` : undefined} onClick={openCreate}>
+                  + Criar página
+                </button>
+              </div>
 
-    {duplicateTarget && <div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDuplicateTarget(null); }}><section className="create-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-title"><button type="button" className="dialog-close" aria-label="Fechar" onClick={() => setDuplicateTarget(null)}>×</button><div className="dialog-icon"><Copy size={19} /></div><p className="eyebrow">DUPLICAR PRESELL</p><h2 id="duplicate-title">Copiar “{duplicateTarget.name}”?</h2><p>A cópia nasce como rascunho, independente da original. Os leads nunca são copiados.</p><label className="toggle-field"><div><strong>Levar os dados de analytics junto</strong><small>Desligado, a cópia começa com analytics zerado.</small></div><button type="button" role="switch" aria-checked={duplicateCopyAnalytics} aria-label="Levar os dados de analytics junto" className={`toggle ${duplicateCopyAnalytics ? "on" : ""}`} onClick={() => setDuplicateCopyAnalytics(value => !value)}><i /></button></label><div className="dialog-actions"><button type="button" className="studio-secondary" onClick={() => setDuplicateTarget(null)}>Cancelar</button><button type="button" className="studio-primary" disabled={duplicatePage.isPending} onClick={() => duplicatePage.mutate({ pageId: duplicateTarget.id, copyAnalytics: duplicateCopyAnalytics })}>{duplicatePage.isPending ? "Copiando…" : "Criar cópia"}<ArrowUpRight size={15} /></button></div></section></div>}
+              {pagesQuery.isLoading ? (
+                <div className="paridade-empty"><span className="loading-spinner" />Carregando as páginas da sua conta…</div>
+              ) : pagesQuery.error ? (
+                <div className="paridade-error" role="alert">
+                  <strong>Não foi possível abrir suas páginas.</strong>
+                  <p>{pagesQuery.error.message}</p>
+                  <button type="button" className="paridade-secondary-button" onClick={() => void pagesQuery.refetch()}>Tentar novamente</button>
+                </div>
+              ) : pages.length === 0 ? (
+                <div className="paridade-empty">
+                  <strong>Seu LinkMach começa com uma página</strong>
+                  <p>Crie sua página de links e monte do seu jeito.</p>
+                  <button type="button" className="paridade-create-button" onClick={openCreate}>+ Criar página</button>
+                </div>
+              ) : (
+                <div className="paridade-page-list">
+                  {pages.map(page => {
+                    const blockCount = blockCountById.get(page.id);
+                    const menuId = `page-${page.id}`;
+                    const rowBusy = (duplicatePage.isPending && duplicatePage.variables?.pageId === page.id)
+                      || (deletePage.isPending && deletePage.variables?.pageId === page.id);
+                    return (
+                      <article className="paridade-page-row" key={page.id}>
+                        <span className="paridade-page-avatar" aria-hidden="true">{initials(page.name)}</span>
+                        <div className="paridade-page-main">
+                          <strong className="paridade-page-name">
+                            {page.name}
+                            {page.status === "draft" && <span className="paridade-page-status">Rascunho</span>}
+                          </strong>
+                          <small className="paridade-page-meta">{page.slug} · {blockCount === undefined ? "—" : blockCount} blocos</small>
+                        </div>
+                        <div className="paridade-page-actions">
+                          <button type="button" className="paridade-page-open" onClick={() => setLocation(`/editor/${page.id}`)}>Abrir no editor</button>
+                          <button
+                            type="button"
+                            className="paridade-page-live"
+                            disabled={page.status !== "published"}
+                            title={page.status !== "published" ? "Publique a página para ver no ar" : undefined}
+                            onClick={() => window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer")}
+                          >
+                            ↗ Ver no ar
+                          </button>
+                          <div className="paridade-page-menu-wrap">
+                            <button
+                              type="button"
+                              className="paridade-page-menu-button"
+                              aria-haspopup="menu"
+                              aria-expanded={openMenu === menuId}
+                              aria-label={`Mais ações de ${page.name}`}
+                              disabled={rowBusy}
+                              onClick={toggleMenu(menuId)}
+                            >
+                              <MoreHorizontal size={16} />
+                            </button>
+                            {openMenu === menuId && (
+                              <div className="paridade-menu paridade-page-menu" role="menu" onClick={event => event.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="paridade-menu-item"
+                                  disabled={page.status !== "published"}
+                                  onClick={async () => {
+                                    setOpenMenu(null);
+                                    try { await navigator.clipboard.writeText(`${window.location.origin}/p/${page.slug}`); toast.success("URL pública copiada."); }
+                                    catch { toast.error("Não foi possível copiar automaticamente."); }
+                                  }}
+                                >
+                                  <Copy size={15} />Copiar URL pública
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="paridade-menu-item"
+                                  disabled={atLimit}
+                                  title={atLimit ? `Limite de ${PAGE_LIMIT} páginas atingido` : undefined}
+                                  onClick={() => { setOpenMenu(null); setDuplicateTarget({ id: page.id, name: page.name }); }}
+                                >
+                                  <Copy size={15} />Duplicar
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="paridade-menu-item paridade-menu-item--danger"
+                                  onClick={async () => {
+                                    setOpenMenu(null);
+                                    if (await confirm(`Excluir “${page.name}” e todo o histórico desta presell?\n\nA versão pública deixará de responder. Objetos de imagem permanecem no armazenamento local.`, { danger: true })) {
+                                      deletePage.mutate({ pageId: page.id });
+                                    }
+                                  }}
+                                >
+                                  <Trash2 size={15} />Excluir
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
 
-    {showCreate && <div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowCreate(false); }}><section className="create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-page-title"><button type="button" className="dialog-close" aria-label="Fechar" onClick={() => setShowCreate(false)}>×</button><div className="dialog-icon"><Plus size={19} /></div><p className="eyebrow">NOVA PÁGINA</p><h2 id="create-page-title">Criar página de bio</h2><p>Ela começa como rascunho privado. O endereço pode ser ajustado antes de publicar.</p><label className="field"><span>Nome</span><input autoFocus value={newName} maxLength={160} onChange={event => setNewName(event.target.value)} onKeyDown={event => { if (event.key === "Enter") create(); }} placeholder="Ex.: secreto free" /></label><label className="field"><span>Endereço</span><span className="slug-prefix">secretlybio.vercel.app/p/</span><input value={newSlug} maxLength={120} onChange={event => setNewSlug(event.target.value)} onKeyDown={event => { if (event.key === "Enter") create(); }} placeholder="seu-endereco" /></label><div className="dialog-actions"><button type="button" className="studio-secondary" onClick={() => setShowCreate(false)}>Cancelar</button><button type="button" className="studio-primary" disabled={createPage.isPending || !newName.trim()} onClick={create}>{creating ? "Criando…" : "Criar e montar"}<ArrowUpRight size={15} /></button></div></section></div>}
-  </div>;
+      {duplicateTarget && <div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDuplicateTarget(null); }}><section className="create-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-title"><button type="button" className="dialog-close" aria-label="Fechar" onClick={() => setDuplicateTarget(null)}>×</button><div className="dialog-icon"><Copy size={19} /></div><p className="eyebrow">DUPLICAR PRESELL</p><h2 id="duplicate-title">Copiar “{duplicateTarget.name}”?</h2><p>A cópia nasce como rascunho, independente da original. Os leads nunca são copiados.</p><label className="toggle-field"><div><strong>Levar os dados de analytics junto</strong><small>Desligado, a cópia começa com analytics zerado.</small></div><button type="button" role="switch" aria-checked={duplicateCopyAnalytics} aria-label="Levar os dados de analytics junto" className={`toggle ${duplicateCopyAnalytics ? "on" : ""}`} onClick={() => setDuplicateCopyAnalytics(value => !value)}><i /></button></label><div className="dialog-actions"><button type="button" className="studio-secondary" onClick={() => setDuplicateTarget(null)}>Cancelar</button><button type="button" className="studio-primary" disabled={duplicatePage.isPending} onClick={() => duplicatePage.mutate({ pageId: duplicateTarget.id, copyAnalytics: duplicateCopyAnalytics })}>{duplicatePage.isPending ? "Copiando…" : "Criar cópia"}<ArrowUpRight size={15} /></button></div></section></div>}
+
+      {showCreate && (
+        <div className="paridade-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowCreate(false); }}>
+          <section className="paridade-modal" role="dialog" aria-modal="true" aria-labelledby="paridade-create-title">
+            <h2 id="paridade-create-title" className="paridade-modal-title">Criar página</h2>
+            <label className="paridade-field">
+              <span className="paridade-field-label">Nome da página</span>
+              <input
+                className="paridade-field-input"
+                autoFocus
+                value={newName}
+                maxLength={160}
+                onChange={event => setNewName(event.target.value)}
+                onKeyDown={event => { if (event.key === "Enter") void create(); }}
+                placeholder="Ex: minha página"
+              />
+            </label>
+            <label className="paridade-field">
+              <span className="paridade-field-label">Endereço</span>
+              <span className="paridade-slug-field">
+                <span className="paridade-slug-prefix">{window.location.host}/p/</span>
+                <input
+                  className="paridade-slug-input"
+                  value={newSlug}
+                  maxLength={120}
+                  onChange={event => setNewSlug(event.target.value)}
+                  onKeyDown={event => { if (event.key === "Enter") void create(); }}
+                  placeholder="minha-pagina"
+                />
+              </span>
+            </label>
+            <p className="paridade-modal-help">O endereço precisa ser único. Se já existir, a gente completa com um número.</p>
+            <div className="paridade-modal-actions">
+              <button type="button" className="paridade-secondary-button" onClick={() => setShowCreate(false)}>Cancelar</button>
+              <button type="button" className="paridade-primary-button" disabled={createPage.isPending || !newName.trim()} onClick={() => void create()}>
+                {createPage.isPending ? "Criando…" : "Criar página"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
 }

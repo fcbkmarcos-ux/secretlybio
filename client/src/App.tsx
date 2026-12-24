@@ -17,6 +17,7 @@ function Router() {
   return <Suspense fallback={<main className="login-shell route-loading" aria-live="polite"><div className="loading-card"><span className="loading-spinner" />Carregando a página…</div></main>}>
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/configuracoes" component={Home} />
       <Route path="/login" component={LoginPage} />
       <Route path="/editor/:pageId" component={PresellEditor} />
       <Route path="/preview" component={StandalonePreview} />

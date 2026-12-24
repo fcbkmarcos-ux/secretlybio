@@ -1,4 +1,4 @@
-import type { ChangeEvent, ReactNode } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { AlignCenter, AlignLeft, AlignRight, MoveDown, MoveUp } from "lucide-react";
 import type { PresellConfig, TextStyle } from "@shared/presell";
 
@@ -133,4 +133,63 @@ export function ReorderButtons({ onMoveUp, onMoveDown, canMoveUp, canMoveDown }:
     <button type="button" disabled={!canMoveUp} aria-label="Mover para cima" onClick={onMoveUp}><MoveUp size={14} /></button>
     <button type="button" disabled={!canMoveDown} aria-label="Mover para baixo" onClick={onMoveDown}><MoveDown size={14} /></button>
   </div>;
+}
+
+/* ---- Paridade ZIP aprovado (classes paridade-*, CSS do coordenador) ---- */
+
+const emojiChoices = ["🔥", "✨", "💬", "👉", "🎁", "⭐", "❤️", "🚀", "👀", "💎"];
+
+/** Campo de texto do ZIP: rótulo com contador "N/limite" e botão ☺ de emoji. */
+export function EmojiField({ label, value, maxLength, placeholder, help, multiline = false, showCount = false, onChange }: {
+  label: string; value: string; maxLength: number; placeholder?: string; help?: string;
+  multiline?: boolean; showCount?: boolean; onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return <label className="field paridade-emoji-field">
+    <span className="paridade-field-label">{label}{showCount && <em className="paridade-count">{value.length}/{maxLength}</em>}</span>
+    <div className="paridade-emoji-input">
+      {multiline
+        ? <textarea value={value} maxLength={maxLength} placeholder={placeholder} rows={3} onChange={event => onChange(event.target.value)} />
+        : <input value={value} maxLength={maxLength} placeholder={placeholder} onChange={event => onChange(event.target.value)} />}
+      <button type="button" className="paridade-emoji-btn" aria-label="Inserir emoji" aria-expanded={open} onClick={() => setOpen(v => !v)}>☺</button>
+    </div>
+    {open && <div className="paridade-emoji-picker">{emojiChoices.map(emoji =>
+      <button type="button" key={emoji} aria-label={`Inserir ${emoji}`} onClick={() => { onChange((value + emoji).slice(0, maxLength)); setOpen(false); }}>{emoji}</button>)}</div>}
+    {help && <small className="field-help paridade-field-help">{help}</small>}
+  </label>;
+}
+
+/** Card com switch do ZIP (selo, abrir no app, clique automático etc.). */
+export function SwitchCard({ title, help, extraHelp, checked, onChange, children }: {
+  title: string; help?: string; extraHelp?: string; checked: boolean;
+  onChange: (checked: boolean) => void; children?: ReactNode;
+}) {
+  return <div className="paridade-switch-card">
+    <div className="paridade-switch-row">
+      <div className="paridade-switch-text"><strong>{title}</strong>{help && <small>{help}</small>}{extraHelp && <small>{extraHelp}</small>}</div>
+      <button type="button" role="switch" aria-checked={checked} aria-label={title}
+        className={`toggle paridade-switch ${checked ? "on" : ""}`} onClick={() => onChange(!checked)}><i /></button>
+    </div>
+    {children}
+  </div>;
+}
+
+/** Cabeçalho de bloco do ZIP: ⠿ #N título ↑ ↓ ⌃/⌄ switch 🗑. */
+export function BlockCardHeader({ index, title, expanded, enabled, canMoveUp, canMoveDown, onToggleExpand, onMoveUp, onMoveDown, onToggleEnabled, onDelete }: {
+  index: number; title: string; expanded: boolean; enabled: boolean;
+  canMoveUp: boolean; canMoveDown: boolean;
+  onToggleExpand: () => void; onMoveUp: () => void; onMoveDown: () => void;
+  onToggleEnabled: (enabled: boolean) => void; onDelete: () => void;
+}) {
+  return <header className="paridade-block-head">
+    <span className="paridade-drag" aria-hidden="true">⠿</span>
+    <span className="paridade-block-num">#{index + 1}</span>
+    <strong className="paridade-block-title">{title}</strong>
+    <button type="button" className="paridade-mini-btn" aria-label="Mover para cima" disabled={!canMoveUp} onClick={onMoveUp}>↑</button>
+    <button type="button" className="paridade-mini-btn" aria-label="Mover para baixo" disabled={!canMoveDown} onClick={onMoveDown}>↓</button>
+    <button type="button" className="paridade-mini-btn" aria-label={expanded ? "Recolher bloco" : "Expandir bloco"} aria-expanded={expanded} onClick={onToggleExpand}>{expanded ? "⌃" : "⌄"}</button>
+    <button type="button" role="switch" aria-checked={enabled} aria-label="Mostrar bloco na página"
+      className={`toggle paridade-switch ${enabled ? "on" : ""}`} onClick={() => onToggleEnabled(!enabled)}><i /></button>
+    <button type="button" className="paridade-mini-btn paridade-danger" aria-label="Excluir bloco" onClick={onDelete}>🗑</button>
+  </header>;
 }

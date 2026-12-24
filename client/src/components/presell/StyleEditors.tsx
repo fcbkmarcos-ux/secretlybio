@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronRight, GripVertical } from "lucide-react";
+import { Check, GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import type { PresellConfig } from "@shared/presell";
 import { DARK_PALETTES, LIGHT_PALETTES, MODELS, NAME_FONTS, TEXT_FONTS, type PaletteRow } from "@shared/appearance-data";
@@ -77,7 +77,7 @@ function ButtonOptionGroup<T extends string | number>({ title, value, options, o
     <legend>{title}</legend>
     <div className="button-option-grid">
       {options.map(option => <button key={String(option.value)} type="button"
-        className={`button-option-card ${value === option.value ? "selected" : ""}`}
+        className={`button-option-card paridade-opcao ${value === option.value ? "selected paridade-selecionado" : ""}`}
         aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
         {option.previewClass.startsWith("header-")
           ? <span className={`header-mini ${option.previewClass}`} aria-hidden="true"><i className="hm-cover" /><i className="hm-avatar" /><i className="hm-name" /><i className="hm-bio" /><i className="hm-button" /></span>
@@ -91,13 +91,13 @@ function ButtonOptionGroup<T extends string | number>({ title, value, options, o
 export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
   const confirm = useConfirm();
   const [tab, setTab] = useState<"models" | "colors" | "header" | "buttons">("models");
-  const [search, setSearch] = useState("");
+  const modelCarousel = useRef<HTMLDivElement>(null);
   const [paletteTab, setPaletteTab] = useState<"dark" | "light">("dark");
   const paletteCarousel = useRef<HTMLDivElement>(null);
   const appearance = config.appearance;
   const update = <K extends keyof PresellConfig["appearance"]>(key: K, value: PresellConfig["appearance"][K]) => setConfig(current => ({ ...current, appearance: { ...current.appearance, [key]: value } }));
   const applyPreset = async (preset: typeof presets[number]) => {
-    if (!await confirm(`Aplicar o modelo ${preset.name}? A aparência atual (cores, fontes, botões, cabeçalho e fundo) é trocada pela do modelo. Seu perfil e seus blocos continuam como estão. Nada vai ao ar até você salvar.`)) return;
+    if (!await confirm(`Aplicar o modelo ${preset.name}?\n\nA aparência atual (cores, fontes, botões, cabeçalho e fundo) é trocada pela do modelo. Seu perfil e seus blocos continuam como estão. Nada vai ao ar até você salvar.`, { confirmLabel: "Aplicar" })) return;
     setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings, modelName: preset.name } }));
     toast.success(`Tema ${preset.name} aplicado.`);
   };
@@ -107,16 +107,16 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       backgroundType: "solid", backgroundColor, gradientStart: backgroundColor, gradientEnd: backgroundColor,
       textColor, secondaryTextColor, accent, accent2: secondaryTextColor, buttonColor,
       buttonTextColor, borderColor: secondaryTextColor, highlightColor } }));
-  const visibleModels = presets.filter(m => m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleModels = presets;
   return <>
-    <div className="appearance-tabs" role="tablist" aria-label="Aparência">
+    <div className="appearance-tabs paridade-subabas" role="tablist" aria-label="Aparência">
       {([["models", "Modelos"], ["colors", "Cores e fundo"], ["header", "Cabeçalho e texto"], ["buttons", "Botões"]] as const).map(([id, label]) =>
         <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
     </div>
     {tab === "models" && <Group title="Modelos" description="48 pontos de partida completos: cores, fontes, botões, cabeçalho e fundo. Seu perfil e seus blocos não mudam.">
-      <Field label="Buscar modelo" value={search} maxLength={80} placeholder="Buscar modelo..." onChange={setSearch} />
-      <div className="model-grid-wrap">
-        <div className="model-grid">{visibleModels.map(preset => <button key={preset.name} type="button" className={`model-card ${appearance.modelName === preset.name ? "selected" : ""}`} aria-pressed={appearance.modelName === preset.name} onClick={() => applyPreset(preset)}>
+      <div className="paridade-carrossel-cabecalho"><button type="button" className="paridade-proximos" onClick={() => modelCarousel.current?.scrollBy({ left: 560, behavior: "smooth" })}>Próximos ›</button></div>
+      <div className="model-grid-wrap paridade-modelos-wrap">
+        <div className="model-grid paridade-model-grid" ref={modelCarousel}>{visibleModels.map(preset => <button key={preset.name} type="button" className={`model-card paridade-model-card ${appearance.modelName === preset.name ? "selected paridade-selecionado" : ""}`} aria-label={`Aplicar o modelo ${preset.name}`} aria-pressed={appearance.modelName === preset.name} onClick={() => applyPreset(preset)}>
           <span className="model-mini" style={{background:`linear-gradient(180deg, ${preset.preview.backgroundColor}, ${preset.preview.gradientEnd})`}} aria-hidden="true">
             <i className="model-avatar" style={{borderColor:preset.preview.textColor}} />
             <i className="model-name-line" style={{backgroundColor:preset.preview.textColor}} />
@@ -126,7 +126,6 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           <span className="model-card-name">{preset.name}{appearance.modelName===preset.name && <Check size={15}/>}</span>
         </button>)}</div>
       </div>
-      {visibleModels.length === 0 && <p className="field-help">Nenhum modelo com esse nome.</p>}
     </Group>}
     {tab === "colors" && <Group title="Paleta" description="A base de cores da página. O que você ajustar em Ajuste fino fica por cima dela.">
       <div className="palette-tabs" role="tablist" aria-label="Paletas">
@@ -149,33 +148,49 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
             </button>;
           })}
         </div>
-        <button type="button" className="palette-next" aria-label="Próximos" onClick={() => paletteCarousel.current?.scrollBy({ left: 360, behavior: "smooth" })}><ChevronRight size={20} /></button>
+        <p className="field-help paridade-nota-contraste">O contraste entre texto e fundo é conferido em cada paleta: abaixo de 4,5:1 muita gente não consegue ler.</p>
+        <button type="button" className="palette-next paridade-proximos" onClick={() => paletteCarousel.current?.scrollBy({ left: 360, behavior: "smooth" })}>Próximos ›</button>
       </div>
     </Group>}
-    {tab === "colors" && <><Group title="Ajuste fino — cores e fundo" description="Defina um fundo sólido, gradiente, radial ou uma imagem sua.">
-      <div className="editor-fields-grid">
-        <SelectField label="Tipo de fundo" value={appearance.backgroundType} options={[
-          { value: "solid", label: "Cor sólida" }, { value: "linear", label: "Gradiente linear" }, { value: "radial", label: "Gradiente radial" }, { value: "image", label: "Imagem de fundo" }, { value: "video", label: "Vídeo de fundo" },
-        ]} onChange={backgroundType => update("backgroundType", backgroundType)} />
-        <ColorField label="Cor de fundo" value={appearance.backgroundColor} onChange={backgroundColor => update("backgroundColor", backgroundColor)} />
-        {(appearance.backgroundType === "linear" || appearance.backgroundType === "radial") && <>
-          <ColorField label="Início do gradiente" value={appearance.gradientStart} onChange={gradientStart => update("gradientStart", gradientStart)} />
-          <ColorField label="Fim do gradiente" value={appearance.gradientEnd} onChange={gradientEnd => update("gradientEnd", gradientEnd)} />
-          {/* Direção só no linear: no radial o ângulo é ignorado (o centro é
-              fixo em 50% 50% na página pública), então o slider confundia. */}
-          {appearance.backgroundType === "linear" && <RangeField label="Direção do gradiente" value={appearance.gradientDirection} min={0} max={360} onChange={gradientDirection => update("gradientDirection", gradientDirection)} unit="°" />}
-        </>}
-        <ColorField label="Destaque" value={appearance.accent} onChange={accent => update("accent", accent)} />
-        <ColorField label="Sobre o destaque" value={appearance.accent2} onChange={accent2 => update("accent2", accent2)} />
+    {tab === "colors" && <><Group title="Ajuste fino das cores" description="Opcional. O que você não mexer segue a paleta escolhida.">
+      <div className="editor-fields-grid paridade-ajuste-fino">
         <ColorField label="Texto" value={appearance.textColor} onChange={textColor => update("textColor", textColor)} />
-        <ColorField label="Fundo do botão" value={appearance.buttonColor} onChange={buttonColor => update("buttonColor", buttonColor)} />
-        <ColorField label="Cor de borda" value={appearance.borderColor} onChange={borderColor => update("borderColor", borderColor)} />
-        <ColorField label="Cor global dos destaques" value={appearance.highlightColor} onChange={highlightColor => update("highlightColor", highlightColor)} />
         <ColorField label="Texto apagado" value={appearance.secondaryTextColor} onChange={secondaryTextColor => update("secondaryTextColor", secondaryTextColor)} />
+        <ColorField label="Destaque" value={appearance.accent} onChange={accent => update("accent", accent)} />
+        <ColorField label="Fundo do botão" value={appearance.buttonColor} onChange={buttonColor => update("buttonColor", buttonColor)} />
         <ColorField label="Texto do botão" value={appearance.buttonTextColor} onChange={buttonTextColor => update("buttonTextColor", buttonTextColor)} />
+        <ColorField label="Sobre o destaque" value={appearance.accent2} onChange={accent2 => update("accent2", accent2)} />
         <ColorField label="Selo de verificado" value={appearance.verifiedColor} onChange={verifiedColor => update("verifiedColor", verifiedColor)} />
       </div>
-      <p className="field-help">A cor global é aplicada aos botões e às bordas de destaque com herança ativada; os demais mantêm suas cores individuais.</p>
+      <div className="paridade-fundo">
+        <h4>Fundo</h4>
+        <p>Cor sólida, degradê, foto ou vídeo atrás de tudo.</p>
+        <div className="paridade-opcoes-fundo" role="group" aria-label="Fundo">
+          {([["solid", "Cor sólida"], ["linear", "Degradê"], ["image", "Imagem"], ["video", "Vídeo"]] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={appearance.backgroundType === value || (value === "linear" && appearance.backgroundType === "radial")}
+              className={`paridade-opcao ${appearance.backgroundType === value || (value === "linear" && appearance.backgroundType === "radial") ? "selected paridade-selecionado" : ""}`}
+              onClick={() => update("backgroundType", value)}>{label}</button>)}
+        </div>
+        <div className="editor-fields-grid">
+          {appearance.backgroundType === "solid" && <ColorField label="Cor do fundo" value={appearance.backgroundColor} onChange={backgroundColor => update("backgroundColor", backgroundColor)} />}
+          {(appearance.backgroundType === "linear" || appearance.backgroundType === "radial") && <>
+            <ColorField label="De" value={appearance.gradientStart} onChange={gradientStart => update("gradientStart", gradientStart)} />
+            <ColorField label="Para" value={appearance.gradientEnd} onChange={gradientEnd => update("gradientEnd", gradientEnd)} />
+            {appearance.backgroundType === "linear" && <RangeField label="Inclinação" value={appearance.gradientDirection} min={0} max={360} onChange={gradientDirection => update("gradientDirection", gradientDirection)} unit="°" />}
+          </>}
+        </div>
+        <details className="advanced-details paridade-avancado"><summary>Avançado</summary>
+          <div className="editor-fields-grid">
+            <SelectField label="Tipo de fundo" value={appearance.backgroundType} options={[
+              { value: "solid", label: "Cor sólida" }, { value: "linear", label: "Degradê" }, { value: "radial", label: "Degradê radial" }, { value: "image", label: "Imagem" }, { value: "video", label: "Vídeo" },
+            ]} onChange={backgroundType => update("backgroundType", backgroundType)} />
+            <ColorField label="Cor de fundo" value={appearance.backgroundColor} onChange={backgroundColor => update("backgroundColor", backgroundColor)} />
+            <ColorField label="Cor de borda" value={appearance.borderColor} onChange={borderColor => update("borderColor", borderColor)} />
+            <ColorField label="Cor global dos destaques" value={appearance.highlightColor} onChange={highlightColor => update("highlightColor", highlightColor)} />
+          </div>
+          <p className="field-help">A cor global é aplicada aos botões e às bordas de destaque com herança ativada; os demais mantêm suas cores individuais.</p>
+        </details>
+      </div>
       {appearance.backgroundType === "image" && <>
         <MediaPicker
           pageId={pageId}
@@ -216,7 +231,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <RangeField label="Escurecer" value={appearance.backgroundDarken} min={0} max={100} onChange={backgroundDarken => update("backgroundDarken", backgroundDarken)} unit="%" />
       </div>}
     </Group>
-    <Group title="Efeitos e superfícies" description="Ajustes leves que mantêm o texto legível em qualquer tema.">
+    <details className="advanced-details paridade-avancado"><summary>Avançado — efeitos e superfícies</summary><Group title="Efeitos e superfícies" description="Ajustes leves que mantêm o texto legível em qualquer tema.">
       <div className="editor-fields-grid">
         <SelectField label="Estilo dos painéis" value={appearance.cardStyle} options={[{ value: "glass", label: "Vidro suave" }, { value: "solid", label: "Sólido" }, { value: "outline", label: "Contorno" }]} onChange={cardStyle => update("cardStyle", cardStyle)} />
         <RangeField label="Brilho de fundo" value={appearance.glow} min={0} max={60} onChange={glow => update("glow", glow)} unit="px" />
@@ -228,27 +243,27 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <Toggle label="Transições suaves" checked={appearance.transitions} onChange={transitions => update("transitions", transitions)} />
       </div>
       <p className="field-help">A opacidade e a transparência são aplicadas às superfícies de fundo, sem reduzir a leitura do texto.</p>
-    </Group>
+    </Group></details>
     </>}
-    {tab === "header" && <Group title="Cabeçalho e texto" description="Layout do topo, capa, foto, fontes e tamanhos.">
+    {tab === "header" && <Group title="Cabeçalho" description="Onde a foto, o nome e as redes ficam no topo da página.">
       <div className="button-options-layout header-options-layout">
         <ButtonOptionGroup title="Layout" value={appearance.headerLayout} options={[
-          { value: "classic-minimal", label: "Clássico Minimal", previewClass: "header-classic-minimal" },
-          { value: "inline-minimal", label: "Em linha Minimal", previewClass: "header-inline-minimal" },
-          { value: "cover-minimal", label: "Capa Minimal", previewClass: "header-cover-minimal" },
+          { value: "classic-minimal", label: "Clássico", previewClass: "header-classic-minimal" },
+          { value: "inline-minimal", label: "Em linha", previewClass: "header-inline-minimal" },
+          { value: "cover-minimal", label: "Capa", previewClass: "header-cover-minimal" },
           { value: "band", label: "Faixa", previewClass: "header-band" },
           { value: "portrait", label: "Retrato", previewClass: "header-portrait" },
           { value: "name-on-photo", label: "Nome na foto", previewClass: "header-name-on-photo" },
           { value: "name-above", label: "Nome acima", previewClass: "header-name-above" },
         ]} onChange={headerLayout => update("headerLayout", headerLayout)} />
-        <ButtonOptionGroup title="Formato da foto" value={config.profile.avatar.shape} options={[
+        <details className="advanced-details paridade-avancado"><summary>Avançado — formato da foto</summary><ButtonOptionGroup title="Formato da foto" value={config.profile.avatar.shape} options={[
           { value: "circle", label: "Círculo", previewClass: "photo-circle" },
           { value: "square", label: "Quadrado", previewClass: "photo-square" },
           { value: "oval", label: "Oval", previewClass: "photo-oval" },
           { value: "arch", label: "Arco", previewClass: "photo-arch" },
           { value: "ring", label: "Anel", previewClass: "photo-ring" },
           { value: "portrait", label: "Retrato", previewClass: "photo-portrait" },
-        ]} onChange={shape => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, shape } } }))} />
+        ]} onChange={shape => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, shape } } }))} /></details>
       </div>
       <div className="typography-block">
         <h4>Tipografia</h4>
@@ -269,25 +284,26 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         </div>
       </div>
       <div className="editor-fields-grid">
-        {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
-        <RangeField label="Tamanho da foto de perfil" value={config.profile.avatar.size} min={48} max={220}
-          onChange={size => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, size } } }))} unit="px" />
         <SelectField label="Fonte do nome" value={(NAME_FONTS as readonly string[]).includes(appearance.nameFontFamily) ? appearance.nameFontFamily : "Do sistema"} options={nameFontOptions} onChange={nameFontFamily => update("nameFontFamily", nameFontFamily)} />
         <SelectField label="Fonte do texto" value={(TEXT_FONTS as readonly string[]).includes(appearance.fontFamily) ? appearance.fontFamily : "Do sistema"} options={textFontOptions} onChange={fontFamily => update("fontFamily", fontFamily)} />
         <SelectField label="Tamanho do nome" value={appearance.nameFontSize} options={[
           { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
         ]} onChange={nameFontSize => update("nameFontSize", nameFontSize)} />
+        <ColorField label="Cor do nome" value={config.textStyles.name.color} onChange={color => setConfig(c => ({ ...c, textStyles: { ...c.textStyles, name: { ...c.textStyles.name, color } } }))} />
+        <Toggle label="Nome em caixa alta" checked={appearance.nameUppercase} onChange={nameUppercase => update("nameUppercase", nameUppercase)} help="Combina com as fontes condensadas, como Bebas e Oswald" />
+      </div>
+      <details className="advanced-details paridade-avancado"><summary>Avançado</summary><div className="editor-fields-grid">
+        {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
+        <RangeField label="Tamanho da foto de perfil" value={config.profile.avatar.size} min={48} max={220}
+          onChange={size => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, size } } }))} unit="px" />
         <SelectField label="Tamanho do texto" value={appearance.textFontSize} options={[
           { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
         ]} onChange={textFontSize => update("textFontSize", textFontSize)} />
         <Toggle label="Nome em negrito" checked={appearance.nameBold} onChange={nameBold => update("nameBold", nameBold)} />
-        <Toggle label="Nome em caixa alta" checked={appearance.nameUppercase} onChange={nameUppercase => update("nameUppercase", nameUppercase)} />
-        <ColorField label="Cor do nome" value={config.textStyles.name.color} onChange={color => setConfig(c => ({ ...c, textStyles: { ...c.textStyles, name: { ...c.textStyles.name, color } } }))} />
         <Toggle label="Selo de verificado ao lado do nome" checked={config.profile.showVerified}
           onChange={showVerified => setConfig(c => ({ ...c, profile: { ...c.profile, showVerified } }))} />
         <Toggle label="Rodapé LinkMach · MachBox" checked={appearance.showMachBoxSeal} onChange={showMachBoxSeal => update("showMachBoxSeal", showMachBoxSeal)} />
-      </div>
-      <p className="field-help">Mostrar nome, bio e redes fica em Layout → Visibilidade das seções.</p>
+      </div><p className="field-help">Mostrar nome, bio e redes fica em Layout → Visibilidade das seções.</p></details>
     </Group>}
     {tab === "buttons" && <Group title="Botões" description="O estilo de todos os botões da página. Cada botão ainda tem layout e animação próprios.">
       <div className="button-options-layout">
@@ -319,27 +335,31 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           { value: 999, label: "Pílula", hint: "999px", previewClass: "corner-999" },
         ]} onChange={buttonCornerRadius => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonCornerRadius, buttonShape: current.appearance.buttonFill !== "solid" ? current.appearance.buttonShape : buttonCornerRadius === 999 ? "pill" : buttonCornerRadius === 0 ? "square" : "rounded" } }))} />
         <ButtonOptionGroup title="Texto do botão" value={appearance.buttonTextAlign} options={[
-          { value: "auto", label: "Automático", previewClass: "text-auto" },
-          { value: "center", label: "Centro", previewClass: "text-center" },
-          { value: "left", label: "Esquerda", previewClass: "text-left" },
+          { value: "auto", label: "Automático", hint: "à esquerda com ícone", previewClass: "text-auto" },
+          { value: "center", label: "Centro", hint: "sempre no meio", previewClass: "text-center" },
+          { value: "left", label: "Esquerda", hint: "sempre à esquerda", previewClass: "text-left" },
         ]} onChange={buttonTextAlign => update("buttonTextAlign", buttonTextAlign)} />
       </div>
       <div className="editor-fields-grid">
+        <div className="paridade-entrada"><span>Entrada dos blocos</span><div className="paridade-opcoes-entrada" role="group" aria-label="Entrada dos blocos">
+          {([["rise", "Subir"], ["none", "Nenhuma"], ["down", "Descer"], ["left", "Da esquerda"], ["right", "Da direita"], ["pop", "Surgir"], ["grow", "Crescer"]] as const).map(([value, label]) =>
+            <button key={label} type="button" aria-pressed={appearance.blockEntry === value}
+              className={`paridade-opcao ${appearance.blockEntry === value ? "selected paridade-selecionado" : ""}`}
+              onClick={() => update("blockEntry", value)}>{label}</button>)}
+        </div></div>
+        <ColorField label="Cor da sombra" value={appearance.buttonShadowColor} onChange={buttonShadowColor => update("buttonShadowColor", buttonShadowColor)} />
+        <Toggle label="Texto em caixa alta" checked={appearance.buttonUppercase} onChange={buttonUppercase => update("buttonUppercase", buttonUppercase)} />
+        <Toggle label="Brilho nos botões" checked={appearance.buttonShine} onChange={buttonShine => update("buttonShine", buttonShine)} help="Um halo na cor de destaque em volta de cada botão" />
+      </div>
+      <details className="advanced-details paridade-avancado"><summary>Avançado</summary><div className="editor-fields-grid">
         <SelectField label="Largura" value={appearance.buttonWidth} options={[
           { value: "full", label: "Total" }, { value: "auto", label: "Ajustada ao texto" },
         ]} onChange={buttonWidth => update("buttonWidth", buttonWidth)} />
         <SelectField label="Espaçamento entre blocos" value={appearance.blockSpacing} options={[
           { value: "compact", label: "Compacto" }, { value: "normal", label: "Normal" }, { value: "wide", label: "Amplo" },
         ]} onChange={blockSpacing => update("blockSpacing", blockSpacing)} />
-        <SelectField label="Entrada dos blocos" value={appearance.blockEntry} options={[
-          { value: "none", label: "Sem animação" }, { value: "rise", label: "Subir suave" },
-          { value: "fade", label: "Aparecer" }, { value: "stagger", label: "Um a um" },
-        ]} onChange={blockEntry => update("blockEntry", blockEntry)} />
         <Toggle label="Seta no botão" checked={appearance.buttonArrow} onChange={buttonArrow => update("buttonArrow", buttonArrow)} />
-        <ColorField label="Cor da sombra" value={appearance.buttonShadowColor} onChange={buttonShadowColor => update("buttonShadowColor", buttonShadowColor)} />
-        <Toggle label="Texto em caixa alta" checked={appearance.buttonUppercase} onChange={buttonUppercase => update("buttonUppercase", buttonUppercase)} />
-        <Toggle label="Brilho nos botões" checked={appearance.buttonShine} onChange={buttonShine => update("buttonShine", buttonShine)} />
-      </div>
+      </div></details>
     </Group>}
     {/* "Restaurar tema padrão" foi removido: aplicar o preset Midnight Blue
         acima faz exatamente isso, sem um segundo botão para a mesma ação. */}

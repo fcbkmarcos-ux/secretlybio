@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { PresellConfig, TextStyle } from "@shared/presell";
 import { trpc } from "@/lib/trpc";
-import { ColorField, Field, Group, RangeField, SelectField, TextStyleEditor, Toggle } from "./EditorControls";
+import { ColorField, EmojiField, Field, Group, RangeField, SelectField, SwitchCard, TextStyleEditor, Toggle } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
 import type { ConfigSetter } from "./editor-utils";
@@ -19,34 +19,113 @@ function unlinkImageReferences(setConfig: ConfigSetter, imageUrl: string) {
   }));
 }
 
-export function ProfileEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+export type PageMeta = { pageId: string; pageName: string; pageSlug: string; customDomain: string | null };
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "") || "?";
+}
+
+/**
+ * Perfil igual ao ZIP aprovado: avatar + Enviar foto, Nome exibido /
+ * Nome interno lado a lado, Bio, card do selo. Redes sociais vêm logo
+ * depois (SocialsEditor) e os campos extras atuais ficam no avançado
+ * fechado (ProfileAdvancedFields), sem apagar função.
+ * Nome exibido = profile.name; Nome interno = nome da presell (page.name),
+ * salvo de verdade via updateMetadata ao sair do campo.
+ */
+export function ProfileEditor({ config, setConfig, pageMeta }: { config: PresellConfig; setConfig: ConfigSetter; pageMeta?: PageMeta }) {
   const update = <K extends keyof PresellConfig["profile"]>(key: K, value: PresellConfig["profile"][K]) => {
     setConfig(current => ({ ...current, profile: { ...current.profile, [key]: value } }));
   };
-  return <>
-    <Group title="Perfil público" description="Esses dados aparecem somente na presell que você está editando.">
-      <div className="editor-fields-grid">
-        <Field label="Nome" value={config.profile.name} maxLength={240} placeholder="Seu nome ou marca" onChange={name => update("name", name)} />
-        <Field label="Handle" value={config.profile.handle} maxLength={240} placeholder="@seuusuario" onChange={handle => update("handle", handle)} />
-        <Field label="Subtítulo" value={config.profile.subtitle} maxLength={240} placeholder="Uma frase curta sobre você" onChange={subtitle => update("subtitle", subtitle)} />
-        <Field label="Status" value={config.profile.status} maxLength={240} placeholder="Disponível para projetos" onChange={status => update("status", status)} />
-        <Field label="Selo" value={config.profile.badge} maxLength={240} placeholder="Ex.: verificado, especialista" onChange={badge => update("badge", badge)} />
-        <Field label="Texto auxiliar" value={config.profile.helper} maxLength={240} placeholder="Ex.: respondo em até 24h" onChange={helper => update("helper", helper)} />
-        <Field label="Descrição" value={config.profile.description} maxLength={4000} multiline placeholder="Conte o que você faz, em suas palavras." onChange={description => update("description", description)} />
-        <Field label="Rodapé" value={config.profile.footer} maxLength={240} onChange={footer => update("footer", footer)} />
+  const [internalName, setInternalName] = useState(pageMeta?.pageName ?? "");
+  useEffect(() => { setInternalName(pageMeta?.pageName ?? ""); }, [pageMeta?.pageName]);
+  const [uploading, setUploading] = useState(false);
+  const upload = trpc.presell.images.upload.useMutation();
+  const updateMetadata = trpc.presell.pages.updateMetadata.useMutation();
+  const utils = trpc.useUtils();
+  const avatarUrl = config.profile.avatar.url;
+
+  const sendPhoto = async (file?: File) => {
+    if (!file || !pageMeta) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      toast.error(file.size > 5 * 1024 * 1024 ? "O limite por imagem é 5 MB." : "Escolha um arquivo JPG, PNG ou WebP.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+      const mimeType = file.type as "image/jpeg" | "image/png" | "image/webp";
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "foto";
+      const result = await upload.mutateAsync({ pageId: pageMeta.pageId, fileName: `${baseName}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: window.btoa(binary) });
+      setConfig(current => ({ ...current, profile: { ...current.profile, avatar: { ...current.profile.avatar, url: result.imageUrl, zoom: 1, positionX: 50, positionY: 50, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill" } } }));
+      await utils.presell.images.list.invalidate({ pageId: pageMeta.pageId });
+      toast.success("Foto enviada.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar a foto.");
+    } finally { setUploading(false); }
+  };
+
+  const saveInternalName = async () => {
+    if (!pageMeta) return;
+    const name = internalName.trim();
+    if (!name || name === pageMeta.pageName) { setInternalName(pageMeta.pageName); return; }
+    try {
+      await updateMetadata.mutateAsync({ pageId: pageMeta.pageId, name, slug: pageMeta.pageSlug, customDomain: pageMeta.customDomain });
+      await Promise.all([utils.presell.pages.get.invalidate({ pageId: pageMeta.pageId }), utils.presell.pages.list.invalidate()]);
+      toast.success("Nome interno salvo.");
+    } catch (error) {
+      setInternalName(pageMeta.pageName);
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar o nome interno.");
+    }
+  };
+
+  return <div className="paridade-profile">
+    <div className="paridade-avatar-row">
+      <span className="paridade-avatar">{avatarUrl
+        ? <img src={avatarUrl} alt="" />
+        : <span className="paridade-avatar-initials">{initials(config.profile.name || pageMeta?.pageName || "")}</span>}</span>
+      <div className="paridade-avatar-actions">
+        <label className="paridade-btn-soft">{uploading ? "Enviando…" : "Enviar foto"}
+          <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden disabled={uploading || !pageMeta}
+            aria-label="Enviar foto de perfil" onChange={event => { void sendPhoto(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+        </label>
+        <small className="paridade-field-help">JPG, PNG ou WebP. Quadrada fica melhor.</small>
       </div>
-      {/*
-        Visibilidade: antes havia aqui um segundo conjunto de 12 interruptores
-        ("Visibilidade por campo") duplicando os de Layout ("Visibilidade das
-        seções") — a página pública exige os dois ligados, então eram dois
-        controles para o mesmo efeito. Agora a visibilidade das seções vive
-        só em Layout; aqui fica apenas o selo, que não existe em Layout.
-        Os campos antigos de profile.visibility continuam no schema por
-        compatibilidade e são sincronizados pelo controle de Layout.
-      */}
-      <Toggle label="Exibir selo" checked={config.profile.visibility.badge} onChange={checked => update("visibility", { ...config.profile.visibility, badge: checked })} />
-    </Group>
-  </>;
+    </div>
+    <div className="paridade-two-cols">
+      <EmojiField label="Nome exibido" value={config.profile.name} maxLength={240} onChange={name => update("name", name)} />
+      <label className="field paridade-emoji-field">
+        <span className="paridade-field-label">Nome interno</span>
+        <input value={internalName} maxLength={240} disabled={!pageMeta}
+          onChange={event => setInternalName(event.target.value)} onBlur={() => void saveInternalName()} />
+        <small className="field-help paridade-field-help">Só aparece na sua lista de páginas</small>
+      </label>
+    </div>
+    <EmojiField label="Bio" value={config.profile.description} maxLength={4000} multiline
+      help="Suas quebras de linha aparecem exatamente assim na página."
+      onChange={description => update("description", description)} />
+    <SwitchCard title="Selo de verificado" help="Um selo na cor do seu tema, ao lado do nome"
+      checked={config.profile.showVerified}
+      onChange={checked => setConfig(current => ({ ...current, profile: { ...current.profile, showVerified: checked, visibility: { ...current.profile.visibility, badge: checked } } }))} />
+  </div>;
+}
+
+/** Campos extras atuais do perfil, recolhidos no avançado (sem apagar função). */
+export function ProfileAdvancedFields({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+  const update = <K extends keyof PresellConfig["profile"]>(key: K, value: PresellConfig["profile"][K]) => {
+    setConfig(current => ({ ...current, profile: { ...current.profile, [key]: value } }));
+  };
+  return <div className="editor-fields-grid">
+    <Field label="Handle" value={config.profile.handle} maxLength={240} placeholder="@seuusuario" onChange={handle => update("handle", handle)} />
+    <Field label="Subtítulo" value={config.profile.subtitle} maxLength={240} placeholder="Uma frase curta sobre você" onChange={subtitle => update("subtitle", subtitle)} />
+    <Field label="Status" value={config.profile.status} maxLength={240} placeholder="Disponível para projetos" onChange={status => update("status", status)} />
+    <Field label="Selo (texto)" value={config.profile.badge} maxLength={240} placeholder="Ex.: verificado, especialista" onChange={badge => update("badge", badge)} />
+    <Field label="Texto auxiliar" value={config.profile.helper} maxLength={240} placeholder="Ex.: respondo em até 24h" onChange={helper => update("helper", helper)} />
+    <Field label="Rodapé" value={config.profile.footer} maxLength={240} onChange={footer => update("footer", footer)} />
+  </div>;
 }
 
 export function PhotosEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {

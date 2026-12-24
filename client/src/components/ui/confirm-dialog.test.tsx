@@ -13,7 +13,7 @@ const testButton: PresellButton = {
   internalName: "Botão de teste",
   title: "Fale comigo",
   description: "",
-  url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
+  url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
   icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
   iconPosition: "right",
   enabled: true,
@@ -51,14 +51,14 @@ function Harness() {
 }
 
 async function openDeleteDialog() {
-  fireEvent.click(screen.getByRole("button", { name: "Excluir botão" }));
+  fireEvent.click(screen.getByRole("button", { name: "Excluir bloco" }));
   return screen.findByRole("alertdialog");
 }
 
 describe("ConfirmProvider", () => {
   it("abre o diálogo embutido e exclui o botão ao confirmar", async () => {
     render(<Harness />);
-    expect(screen.getByText("Botão de teste")).toBeTruthy();
+    expect(screen.getByText("Fale comigo")).toBeTruthy();
 
     const dialog = await openDeleteDialog();
     expect(dialog.textContent).toContain("Excluir o botão “Botão de teste” desta presell?");
@@ -68,7 +68,7 @@ describe("ConfirmProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await screen.findByText("Não há botão nesta presell. Adicione apenas destinos que você configurou.");
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.queryByText("Botão de teste")).toBeNull();
+    expect(screen.queryByText("Fale comigo")).toBeNull();
   });
 
   it("mantém o botão ao cancelar", async () => {
@@ -76,7 +76,7 @@ describe("ConfirmProvider", () => {
     await openDeleteDialog();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByText("Botão de teste")).toBeTruthy();
+    expect(screen.getByText("Fale comigo")).toBeTruthy();
   });
 
   it("fecha com Escape sem excluir", async () => {
@@ -84,7 +84,7 @@ describe("ConfirmProvider", () => {
     await openDeleteDialog();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByText("Botão de teste")).toBeTruthy();
+    expect(screen.getByText("Fale comigo")).toBeTruthy();
   });
 
   it("useConfirm fora do provider lança erro", () => {

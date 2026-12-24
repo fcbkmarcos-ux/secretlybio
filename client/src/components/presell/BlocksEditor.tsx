@@ -1,15 +1,27 @@
-import { Plus, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { PresellBlock, PresellConfig } from "@shared/presell";
-import { Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
+import { BlockCardHeader, Field, RangeField, SelectField, SwitchCard } from "./EditorControls";
 import { duplicateId, moveItem, type ConfigSetter } from "./editor-utils";
 import { createDefaultButton, createDefaultHighlight } from "./CollectionEditors";
 
+// Grade "+ Adicionar" do ZIP aprovado: ícone, nome e descrição de cada tipo.
+// Botão adaptado ao escopo presell (sem robô/checkout).
 const types = [
-  ["button", "Botão"], ["highlights", "Destaques"], ["previews", "Prévias"], ["text", "Texto"], ["presence", "Presença online"],
-  ["countdown", "Contagem regressiva"], ["coupon", "Cupom"], ["testimonials", "Depoimentos"],
-  ["faq", "Perguntas frequentes"], ["separator", "Separador"], ["spacer", "Espaço"],
+  { value: "button", icon: "🔗", label: "Botão", description: "Um link, o WhatsApp ou o Telegram" },
+  { value: "highlights", icon: "🎁", label: "Destaques", description: "Carrossel estilo stories" },
+  { value: "previews", icon: "🖼", label: "Prévias", description: "Galeria, com desfoque se quiser" },
+  { value: "text", icon: "𝐀", label: "Texto", description: "Um recado entre os botões" },
+  { value: "separator", icon: "➖", label: "Separador", description: "Uma linha para dividir seções" },
+  { value: "presence", icon: "🟢", label: "Presença", description: "Online agora e a cidade de quem visita" },
+  { value: "countdown", icon: "⏳", label: "Contagem regressiva", description: "Urgência: o tempo da oferta correndo" },
+  { value: "coupon", icon: "🎟", label: "Cupom", description: "Código de desconto com botão de copiar" },
+  { value: "testimonials", icon: "⭐", label: "Depoimentos", description: "Avaliações com estrelas" },
+  { value: "faq", icon: "❓", label: "Perguntas frequentes", description: "Tira a dúvida antes da venda" },
+  { value: "spacer", icon: "↕", label: "Espaço", description: "Um respiro entre blocos" },
 ] as const;
+const typeLabel = (type: PresellBlock["type"]) => types.find(t => t.value === type)?.label ?? type;
 const defaults: Partial<Record<PresellBlock["type"], Partial<PresellBlock>>> = {
   previews: { title: "Prévias", buttonLabel: "Quero ver tudo" },
   text: { title: "Título", text: "Escreva seu texto aqui." },
@@ -29,11 +41,17 @@ const newBlock = (type: PresellBlock["type"]): PresellBlock => ({
 });
 const newItem = () => ({ id: duplicateId(), name: "", text: "", imageUrl: "", destination: "", badge: "", rating: 5, question: "", answer: "" });
 
-export function BlocksEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
+export function BlocksEditor({ config, setConfig, children }: { config: PresellConfig; setConfig: ConfigSetter; children?: ReactNode }) {
   const blocks = config.blocks ?? [];
   const total = config.buttons.length + config.highlights.length + blocks.length;
+  const [gridOpen, setGridOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const linkBehavior = config.linkBehavior ?? { openInApp: true, forceBrowser: false };
+  const setLinkBehavior = (patch: Partial<typeof linkBehavior>) =>
+    setConfig(c => ({ ...c, linkBehavior: { ...(c.linkBehavior ?? linkBehavior), ...patch } }));
   const add = (type: string) => {
     if (total >= 30) return toast.error("Limite de 30 blocos por página (botões + destaques + blocos).");
+    setGridOpen(false);
     if (type === "button") return setConfig(c => ({ ...c, buttons: [...c.buttons, createDefaultButton(c.appearance)] }));
     if (type === "highlights") return setConfig(c => ({ ...c, highlights: [...c.highlights, createDefaultHighlight(c)] }));
     setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), newBlock(type as PresellBlock["type"])] }));
@@ -42,16 +60,39 @@ export function BlocksEditor({ config, setConfig }: { config: PresellConfig; set
     setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(b => b.id === id ? { ...b, ...patch } : b) }));
   const updateItem = (id: string, itemId: string, patch: Partial<PresellBlock["items"][number]>) =>
     setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(b => b.id === id ? { ...b, items: b.items.map(i => i.id === itemId ? { ...i, ...patch } : i) } : b) }));
-  return <Group title="Blocos" description={`${total}/30 blocos no total — 11 tipos: botão, destaques, prévias, texto, presença, contagem, cupom, depoimentos, FAQ, separador e espaço.`}>
-    <div className="editor-fields-grid">{types.map(([value, label]) =>
-      <button key={value} type="button" className="small-add" onClick={() => add(value)}><Plus size={14} />{label}</button>)}</div>
-    <div className="collection-stack">{blocks.map((block, index) => <article key={block.id} className="collection-card">
-      <header className="collection-card-heading"><strong>{types.find(([v]) => v === block.type)?.[1]}</strong><span className="collection-count">{index + 1}</span>
-        <ReorderButtons canMoveUp={index > 0} canMoveDown={index < blocks.length - 1}
-          onMoveUp={() => setConfig(c => ({ ...c, blocks: moveItem(c.blocks ?? [], index, index - 1) }))}
-          onMoveDown={() => setConfig(c => ({ ...c, blocks: moveItem(c.blocks ?? [], index, index + 1) }))} />
-        <button type="button" className="delete-btn" aria-label="Excluir bloco" onClick={() => setConfig(c => ({ ...c, blocks: (c.blocks ?? []).filter(b => b.id !== block.id) }))}><Trash2 size={15} /></button>
-      </header>
+  return <div className="paridade-blocks">
+    <SwitchCard title="Abrir os botões direto no app"
+      help="Link de Telegram, Instagram, TikTok, YouTube ou Kwai abre no app."
+      checked={linkBehavior.openInApp} onChange={openInApp => setLinkBehavior({ openInApp })} />
+    <SwitchCard title="Levar a página para o navegador do celular"
+      help="Quem chega por outro app vê a sua bio no navegador do próprio celular."
+      extraHelp="Em alguns celulares a pessoa confirma com um toque antes de abrir."
+      checked={linkBehavior.forceBrowser} onChange={forceBrowser => setLinkBehavior({ forceBrowser })} />
+    <div className="paridade-section-head">
+      <div><h3>▦ Blocos da página</h3><p>Eles aparecem na ordem desta lista. {total}/30</p></div>
+      <button type="button" className="paridade-btn-primary" aria-expanded={gridOpen} onClick={() => setGridOpen(v => !v)}>+ Adicionar</button>
+    </div>
+    {gridOpen && <div className="paridade-type-grid">
+      {types.map(type =>
+        <button key={type.value} type="button" className="paridade-type-card" onClick={() => add(type.value)}>
+          <span className="paridade-type-icon" aria-hidden="true">{type.icon}</span>
+          <span className="paridade-type-text"><strong>{type.label}</strong><small>{type.description}</small></span>
+        </button>)}
+    </div>}
+    {children}
+    <div className="collection-stack">{blocks.map((block, index) => {
+      const expanded = !collapsed[block.id];
+      return <article key={block.id} className="collection-card paridade-block-card">
+      <BlockCardHeader index={config.buttons.length + config.highlights.length + index}
+        title={block.title ? `${typeLabel(block.type)} · ${block.title}` : typeLabel(block.type)}
+        expanded={expanded} enabled={block.enabled}
+        canMoveUp={index > 0} canMoveDown={index < blocks.length - 1}
+        onToggleExpand={() => setCollapsed(c => ({ ...c, [block.id]: expanded }))}
+        onMoveUp={() => setConfig(c => ({ ...c, blocks: moveItem(c.blocks ?? [], index, index - 1) }))}
+        onMoveDown={() => setConfig(c => ({ ...c, blocks: moveItem(c.blocks ?? [], index, index + 1) }))}
+        onToggleEnabled={enabled => update(block.id, { enabled, ...(enabled ? { visible: true } : {}) })}
+        onDelete={() => setConfig(c => ({ ...c, blocks: (c.blocks ?? []).filter(b => b.id !== block.id) }))} />
+      {expanded && <div className="paridade-block-body">
       <div className="editor-fields-grid compact-fields">
         {block.type !== "separator" && block.type !== "spacer" && <>
           <Field label="Título" value={block.title} maxLength={240} onChange={title => update(block.id, { title })} />
@@ -84,7 +125,7 @@ export function BlocksEditor({ config, setConfig }: { config: PresellConfig; set
         {block.type === "coupon" && <Field label="Código do cupom" value={block.code} maxLength={80} onChange={code => update(block.id, { code })} />}
         {(block.type === "previews" || block.type === "countdown" || block.type === "coupon" || block.type === "text") && <>
           <Field label="Texto do botão" value={block.buttonLabel} maxLength={240} onChange={buttonLabel => update(block.id, { buttonLabel })} />
-          <Field label="Destino do botão (URL)" value={block.destination} maxLength={2048} placeholder="https://t.me/seu_robo" onChange={destination => update(block.id, { destination })} />
+          <Field label="Destino do botão (URL)" value={block.destination} maxLength={2048} placeholder="https://t.me/seu_canal" onChange={destination => update(block.id, { destination })} />
         </>}
       </div>
       {(block.type === "previews" || block.type === "testimonials" || block.type === "faq") && <>
@@ -112,9 +153,10 @@ export function BlocksEditor({ config, setConfig }: { config: PresellConfig; set
         <button type="button" className="small-add" onClick={() => update(block.id, { items: [...block.items, newItem()] })}><Plus size={14} />Adicionar item</button>
       </>}
       <footer className="collection-card-footer">
-        <Toggle label="Ativo" checked={block.enabled} onChange={enabled => update(block.id, { enabled, ...(enabled ? { visible: true } : {}) })} />
-        <button type="button" className="subtle-action" disabled={total >= 30} onClick={() => setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false, items: block.items.map(item => ({ ...item, id: duplicateId() })) }] }))}>Duplicar</button>
+        <button type="button" className="subtle-action" disabled={total >= 30} onClick={() => setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false, items: block.items.map(item => ({ ...item, id: duplicateId() })) }] }))}>Duplicar bloco</button>
       </footer>
-    </article>)}</div>
-  </Group>;
+      </div>}
+    </article>;
+    })}</div>
+  </div>;
 }

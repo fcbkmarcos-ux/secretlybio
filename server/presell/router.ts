@@ -210,11 +210,11 @@ export const presellRouter = router({
     /** Agregados de uma página do dono, por período (7 ou 30 dias). */
     summary: protectedProcedure.input(z.object({
       pageId,
-      days: z.union([z.literal(7), z.literal(30)]).default(30),
+      days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30),
     })).query(({ ctx, input }) => getAnalyticsSummary(input.pageId, ctx.user.id, input.days)),
     /** Visão geral: views e cliques de todas as páginas do dono. */
     overview: protectedProcedure.input(z.object({
-      days: z.union([z.literal(7), z.literal(30)]).default(30),
+      days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30),
     })).query(({ ctx, input }) => getAnalyticsOverview(ctx.user.id, input.days)),
   }),
   leads: router({

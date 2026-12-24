@@ -138,7 +138,7 @@ const avatarSchema = z.object({
 
 const socialSchema = z.object({
   id: idSchema,
-  network: z.enum(["instagram", "telegram", "whatsapp", "tiktok", "youtube", "x", "facebook", "spotify", "twitch", "pinterest", "linkedin", "snapchat", "threads", "discord", "onlyfans", "privacy", "email", "website", "custom"]),
+  network: z.enum(["kwai", "instagram", "telegram", "whatsapp", "tiktok", "youtube", "x", "facebook", "spotify", "twitch", "pinterest", "linkedin", "snapchat", "threads", "discord", "onlyfans", "privacy", "email", "website", "custom"]),
   label: shortText,
   url: destinationSchema,
   enabled: z.boolean(),
@@ -162,6 +162,8 @@ const buttonSchema = z.object({
   whatsappMessage: z.string().max(500).default(""),
   checkoutUrl: destinationSchema.default(""),
   visibleFrom: z.enum(["any", "instagram", "tiktok", "google", "whatsapp", "telegram", "direct"]).default("any"),
+  // "Mostrar só para..." do editor: todo mundo ou só quem passou no filtro de robô.
+  audience: z.enum(["all", "botPassed"]).default("all"),
   showFrom: z.string().max(40).default(""),
   showUntil: z.string().max(40).default(""),
   icon: z.enum(["none", "arrow", "link", "message", "phone", "mail", "calendar", "download", "sparkles"]),
@@ -309,7 +311,8 @@ const protectionSchema = z.object({
   checkBrowserLanguage: z.boolean().default(false),
   blockDestination: z.enum(["block-page", "not-found", "redirect"]).default("block-page"),
   blockRedirectUrl: z.string().max(2048).default(""),
-  botDestination: z.enum(["not-found", "block-page"]).default("not-found"),
+  botDestination: z.enum(["not-found", "block-page", "redirect"]).default("not-found"),
+  botRedirectUrl: z.string().max(2048).default(""),
   scheduleEnabled: z.boolean().default(false),
   scheduleDays: z.string().max(40).default("0,1,2,3,4,5,6"),
   scheduleStart: z.string().max(5).default("00:00"), scheduleEnd: z.string().max(5).default("23:59"),
@@ -375,7 +378,13 @@ export const presellConfigSchema = z.object({
   abTest: abTestSchema.default({ enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" }),
   seo: seoSchema.default({ title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" }),
   blocks: z.array(blockSchema).max(30).default([]),
-  protection: protectionSchema.default({ ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", countryFilterEnabled: false, countryMode: "allow", checkBrowserLanguage: false, blockDestination: "block-page", blockRedirectUrl: "", botDestination: "not-found", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false }),
+  // Switches do topo da aba Blocos (ZIP aprovado). Aditivo com default:
+  // páginas antigas ganham os valores na leitura pelo schema.
+  linkBehavior: z.object({
+    openInApp: z.boolean().default(true),
+    forceBrowser: z.boolean().default(false),
+  }).default({ openInApp: true, forceBrowser: false }),
+  protection: protectionSchema.default({ ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", countryFilterEnabled: false, countryMode: "allow", checkBrowserLanguage: false, blockDestination: "block-page", blockRedirectUrl: "", botDestination: "not-found", botRedirectUrl: "", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false }),
   textStyles: textStylesSchema,
   socials: z.array(socialSchema).max(30),
   buttons: z.array(buttonSchema).max(50),
@@ -401,7 +410,7 @@ export const presellConfigSchema = z.object({
     buttonTextAlign: z.enum(["auto", "left", "center", "right"]).default("auto"),
     buttonWidth: z.enum(["full", "auto"]).default("full"),
     blockSpacing: z.enum(["compact", "normal", "wide"]).default("normal"),
-    blockEntry: z.enum(["none", "rise", "fade", "stagger"]).default("rise"),
+    blockEntry: z.enum(["none", "rise", "fade", "stagger", "down", "left", "right", "pop", "grow"]).default("rise"),
     buttonShadow: z.boolean().default(true),
     buttonArrow: z.boolean().default(true),
     buttonShadowColor: hexColorSchema.default("#000000"),
@@ -579,7 +588,8 @@ export function createDefaultPresellConfig(): PresellConfig {
     abTest: { enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" },
     seo: { title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" },
     blocks: [],
-    protection: { ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", countryFilterEnabled: false, countryMode: "allow", checkBrowserLanguage: false, blockDestination: "block-page", blockRedirectUrl: "", botDestination: "not-found", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false },
+    linkBehavior: { openInApp: true, forceBrowser: false },
+    protection: { ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", countryFilterEnabled: false, countryMode: "allow", checkBrowserLanguage: false, blockDestination: "block-page", blockRedirectUrl: "", botDestination: "not-found", botRedirectUrl: "", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false },
     textStyles: {
       name: makeTextStyle("#f8f3fb", 28, 750, 0, 0),
       handle: makeTextStyle("#c8adc9", 12, 500, 3, 0),
@@ -680,7 +690,7 @@ export const PRESELL_TEMPLATES: Array<{ id: PresellTemplateId; title: string; de
 
 function templateButton(id: string, internalName: string, title: string, description: string, url: string): PresellButton {
   return {
-    id, internalName, title, description, url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
+    id, internalName, title, description, url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
     enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
     style: {
       backgroundType: "gradient", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6",
@@ -812,7 +822,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       internalName: id === "primary" ? "Botão principal" : "Botão secundário",
       title: typeof raw[titleKey] === "string" ? raw[titleKey].slice(0, 240) : "",
       description: "",
-      url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
+      url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
       icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
       iconPosition: "right",
       enabled: Boolean(url),

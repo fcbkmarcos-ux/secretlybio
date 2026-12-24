@@ -550,7 +550,11 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
     case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;
     case "highlights": return profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
     case "blocks": return profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
-    case "footer": return profile.visibility.footer && profile.footer.trim() ? <footer key={id} className="public-footer" style={textStyle(config.textStyles.footer)}>{profile.footer.split("✦").map((part, i) => <span key={`${i}-${part}`}>{i > 0 && <b aria-hidden="true">✦</b>}{part}</span>)}</footer> : null;
+    case "footer": {
+      const footerText = profile.footer.trim();
+      const isDefault = !footerText || footerText === "Feito com intenção" || /feito com LinkMach|LinkMach · MachBox/i.test(footerText);
+      return profile.visibility.footer && !isDefault ? <footer key={id} className="public-footer" style={textStyle(config.textStyles.footer)}>{footerText.split("✦").map((part, i) => <span key={`${i}-${part}`}>{i > 0 && <b aria-hidden="true">✦</b>}{part}</span>)}</footer> : null;
+    }
   }
 }
 
@@ -563,16 +567,38 @@ function whatsappTarget(config: PresellConfig): { href: string; id: string; even
   return null;
 }
 
-function MachBoxSeal() {
-  return <footer className="pv-machbox-seal" aria-label="Feito com MachBox">
-    <svg width="14" height="14" viewBox="0 0 100 100" aria-hidden="true"><defs><mask id="lm-cut"><rect width="100" height="100" fill="#fff" /><polygon points="41,102 55,-2 61,-2 47,102" fill="#000" /><polygon points="63,102 77,-2 83,-2 69,102" fill="#000" /></mask></defs><polygon mask="url(#lm-cut)" fill="currentColor" points="12,88 12,12 30,12 50,42 70,12 88,12 88,88 69,88 69,40 50,66 31,40 31,88" /></svg>
-    <span>feito com <strong>LinkMach</strong> · MachBox</span>
+
+const FOOTER_TEXTS: Record<string, { title: string; body: string }> = {
+  privacidade: { title: "Privacidade", body: "Se esta página tiver formulário, ele guarda só o seu nome, o seu WhatsApp e a data do envio, para o dono da página entrar em contato. Não guardamos seu IP, localização, aparelho, foto, e-mail ou CPF. A página pode contar visualizações e cliques de forma agregada e, se o dono configurou, enviar eventos aos pixels dele (Meta, Google ou TikTok)." },
+  termos: { title: "Termos", body: "Esta página reúne links escolhidos pelo dono dela. Ao clicar, você sai daqui para sites de terceiros, que têm suas próprias regras. Não envie dados de outras pessoas no formulário e não use a página para conteúdo ilegal ou enganoso." },
+  denunciar: { title: "Denunciar", body: "Se esta página está usando sua imagem, sua marca ou um conteúdo ilegal ou enganoso, denuncie pelo e-mail abaixo informando o endereço desta página e o motivo. Ainda não há um endereço de denúncias configurado nesta página: preencha o destinatário no seu aplicativo de e-mail." },
+};
+
+function PublicFooter({ slug }: { slug?: string }) {
+  const [open, setOpen] = useState<keyof typeof FOOTER_TEXTS | null>(null);
+  const current = open ? FOOTER_TEXTS[open] : null;
+  return <footer className="paridade-rodape-publico">
+    <span>Criado com LinkMach</span>
+    <nav aria-label="Informações da página">
+      {(Object.keys(FOOTER_TEXTS) as Array<keyof typeof FOOTER_TEXTS>).map(key =>
+        <button key={key} type="button" onClick={() => setOpen(key)}>{FOOTER_TEXTS[key].title}</button>)}
+    </nav>
+    {current && <div className="paridade-modal-fundo" role="presentation" onClick={() => setOpen(null)}>
+      <section className="paridade-modal" role="dialog" aria-modal="true" aria-label={current.title} onClick={event => event.stopPropagation()}>
+        <h2>{current.title}</h2>
+        <p>{current.body}</p>
+        {open === "denunciar" && <a className="paridade-modal-acao" href={`mailto:?subject=${encodeURIComponent(`Denúncia de página${slug ? ` /p/${slug}` : ""}`)}`}>Denunciar por e-mail</a>}
+        <button type="button" className="paridade-modal-fechar" onClick={() => setOpen(null)}>Entendi</button>
+      </section>
+    </div>}
   </footer>;
 }
 
-function ShareSheet({ slug, name }: { slug: string; name: string }) {
+function ShareSheet({ slug, name }: { slug?: string; name: string }) {
   const [open, setOpen] = useState(false);
-  const url = typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : `/p/${slug}`;
+  const url = slug
+    ? (typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : `/p/${slug}`)
+    : (typeof window !== "undefined" ? window.location.href : "");
   const text = encodeURIComponent(name || "Minha página");
   const encoded = encodeURIComponent(url);
   const links: Array<[string, string]> = [
@@ -581,11 +607,16 @@ function ShareSheet({ slug, name }: { slug: string; name: string }) {
     ["X", `https://twitter.com/intent/tweet?url=${encoded}&text=${text}`],
     ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encoded}`],
   ];
-  return <div className="pv-share">
-    <button type="button" className="pv-share-fab" aria-label="Compartilhar página" aria-expanded={open} onClick={() => setOpen(v => !v)}><Share2 size={20} aria-hidden="true" /></button>
-    {open && <div className="pv-share-sheet" role="menu" aria-label="Compartilhar">
-      {links.map(([label, href]) => <a key={label} role="menuitem" href={href} target="_blank" rel="noopener noreferrer">{label}</a>)}
-      <button type="button" onClick={() => { void navigator.clipboard?.writeText(url); toast.success("Link copiado."); setOpen(false); }}>Copiar link</button>
+  return <div className="pv-share paridade-compartilhar">
+    <button type="button" className="pv-share-fab paridade-compartilhar-botao" aria-label="Compartilhar página" aria-expanded={open} onClick={() => setOpen(true)}><Share2 size={20} aria-hidden="true" /></button>
+    {open && <div className="paridade-modal-fundo" role="presentation" onClick={() => setOpen(false)}>
+      <section className="paridade-modal paridade-modal-compartilhar" role="dialog" aria-modal="true" aria-label="Compartilhar" onClick={event => event.stopPropagation()}>
+        <h2>Compartilhar</h2>
+        {name && <p>{name}</p>}
+        {links.map(([label, href]) => <a key={label} className="paridade-modal-acao" href={href} target="_blank" rel="noopener noreferrer">{label}</a>)}
+        <button type="button" className="paridade-modal-acao" onClick={() => { void navigator.clipboard?.writeText(url); toast.success("Link copiado."); setOpen(false); }}>🔗 Copiar link</button>
+        <button type="button" className="paridade-modal-fechar" onClick={() => setOpen(false)}>Fechar</button>
+      </section>
     </div>}
   </div>;
 }
@@ -613,13 +644,13 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
       <div className="pv-content" style={{ width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center", gap: `${config.layout.spacingVertical}px` }}>
         {orderedSections}
         {standalone && (slug || preview) && <LeadForm config={config} slug={slug} leadSubmitted={leadSubmitted} leadError={leadError} preview={preview} />}
-        {standalone && config.appearance.showMachBoxSeal && <MachBoxSeal />}
+        <PublicFooter slug={slug} />
         {standalone && config.protection.ageGate && !preview && <div className="pv-age-gate" data-age-gate role="dialog" aria-modal="true" aria-label="Conteúdo para maiores de 18 anos">
           <div><span className="pv-age-badge">+18</span><h2>Conteúdo para maiores de 18 anos</h2>
           <p>Confirme sua idade para continuar.</p>
           <button type="button" data-age-confirm>Tenho +18 anos</button></div></div>}
       </div>
-      {standalone && slug && <ShareSheet slug={slug} name={config.profile.name} />}
+      {(standalone || preview) && <ShareSheet slug={slug} name={config.profile.name} />}
       {standalone && whatsapp && <a className="pv-whatsapp-fixed" href={taggedHref(whatsapp.href, utmSource)} target="_blank" rel="noopener noreferrer" data-analytics-event={whatsapp.event} data-analytics-id={whatsapp.id} aria-label="Chamar no WhatsApp">
         <SiWhatsapp size={20} aria-hidden="true" />
         <span><strong>Chamar no WhatsApp</strong><small>resposta rápida · toca aqui</small></span>
