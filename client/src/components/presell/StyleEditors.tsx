@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { GripVertical } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, ChevronRight, GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import type { PresellConfig } from "@shared/presell";
 import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
@@ -69,6 +69,25 @@ const presets = MODEL_ROWS.map(([name, backgroundColor, accent, accent2, textCol
     highlightColor: accent2, transparency: 0.08, blur: 10, cardStyle: "glass" as const, fontFamily: "DM Sans" as const },
 }));
 
+
+// Paletas prontas (print Orion): nome, fundo, texto, texto secundário, botão.
+type PaletteRow = [string,string,string,string,string];
+const DARK_PALETTES: PaletteRow[] = [
+["Meia-noite","#0b1020","#ffffff","#94a3b8","#ffffff"],["Vinho","#2a0a14","#ffffff","#f9a8d4","#ec4899"],
+["Oceano","#041e2e","#ffffff","#7dd3fc","#38bdf8"],["Âmbar","#241a02","#ffffff","#fcd34d","#f59e0b"],
+["Grafite","#18181b","#ffffff","#a1a1aa","#ffffff"],["Violeta","#1e1033","#ffffff","#c4b5fd","#8b5cf6"],
+["Rosa","#2b0a1e","#ffffff","#f9a8d4","#f43f5e"],["Esmeralda","#022c22","#ffffff","#6ee7b7","#10b981"],
+["Preto e branco","#000000","#ffffff","#a3a3a3","#ffffff"],["Floresta","#0a1f0e","#ffffff","#86efac","#22c55e"],
+["Safira","#020b2b","#ffffff","#93c5fd","#2563eb"],["Rubi","#2b0208","#ffffff","#fda4af","#e11d48"],
+["Neon noturno","#050510","#ffffff","#00f5d4","#f15bb5"],["Café","#1c1008","#ffffff","#fbbf24","#d97706"]];
+const LIGHT_PALETTES: PaletteRow[] = [
+["Branco puro","#ffffff","#111111","#737373","#111111"],["Bege areia","#f5efe4","#292524","#78716c","#92400e"],
+["Lilás suave","#f3efff","#2e1065","#8b5cf6","#7c3aed"],["Azul céu","#e8f4ff","#082f49","#0284c7","#0284c7"],
+["Verde menta","#e6fff4","#022c22","#059669","#059669"],["Pêssego","#fff1e6","#431407","#ea580c","#ea580c"],
+["Lavanda","#efeaff","#2e1065","#7c3aed","#7c3aed"],["Coral","#fff0ec","#4c0519","#f43f5e","#e11d48"],
+["Turquesa","#e0fffa","#042f2e","#0d9488","#0d9488"],["Pastel","#fdf6ec","#374151","#f472b6","#f472b6"],
+["Gelo","#eaf6ff","#082f49","#38bdf8","#0284c7"]];
+
 function DragHandle({ index }: { index: number }) {
   return <button type="button" draggable className="drag-handle" aria-label="Arraste para reordenar" onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)); }}><GripVertical size={15} /></button>;
 }
@@ -96,6 +115,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
   const confirm = useConfirm();
   const [tab, setTab] = useState<"models" | "colors" | "header" | "buttons">("models");
   const [search, setSearch] = useState("");
+  const [paletteTab, setPaletteTab] = useState<"dark" | "light">("dark");
+  const paletteCarousel = useRef<HTMLDivElement>(null);
   const appearance = config.appearance;
   const update = <K extends keyof PresellConfig["appearance"]>(key: K, value: PresellConfig["appearance"][K]) => setConfig(current => ({ ...current, appearance: { ...current.appearance, [key]: value } }));
   const applyPreset = async (preset: typeof presets[number]) => {
@@ -103,6 +124,12 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
     setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings, modelName: preset.name, secondaryTextColor: preset.settings.accent2, buttonTextColor: "#FFFFFF" } }));
     toast.success(`Tema ${preset.name} aplicado.`);
   };
+
+  const applyPalette = ([name, backgroundColor, textColor, secondaryTextColor, buttonColor]: PaletteRow) =>
+    setConfig(current => ({ ...current, appearance: { ...current.appearance, modelName: `Paleta ${name}`,
+      backgroundType: "solid", backgroundColor, gradientStart: backgroundColor, gradientEnd: backgroundColor,
+      textColor, secondaryTextColor, accent: buttonColor, accent2: secondaryTextColor, buttonColor,
+      buttonTextColor: buttonColor === "#ffffff" ? "#111111" : "#ffffff", borderColor: secondaryTextColor, highlightColor: buttonColor } }));
   const visibleModels = presets.filter(m => m.name.toLowerCase().includes(search.trim().toLowerCase()));
   return <>
     <div className="appearance-tabs" role="tablist" aria-label="Aparência">
@@ -116,7 +143,32 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       </button>)}</div>
       {visibleModels.length === 0 && <p className="field-help">Nenhum modelo com esse nome.</p>}
     </Group>}
-    {tab === "colors" && <><Group title="Cores e fundo" description="Defina um fundo sólido, gradiente, radial ou uma imagem sua.">
+
+    {tab === "colors" && <Group title="Paleta" description="A base de cores da página. O que você ajustar em Ajuste fino fica por cima dela.">
+      <div className="palette-tabs" role="tablist" aria-label="Paletas">
+        <button type="button" role="tab" aria-selected={paletteTab === "dark"} className={paletteTab === "dark" ? "active" : ""} onClick={() => setPaletteTab("dark")}>Escuras (14)</button>
+        <button type="button" role="tab" aria-selected={paletteTab === "light"} className={paletteTab === "light" ? "active" : ""} onClick={() => setPaletteTab("light")}>Claras (11)</button>
+      </div>
+      <div className="palette-carousel-wrap">
+        <div className="palette-carousel" ref={paletteCarousel}>
+          {(paletteTab === "dark" ? DARK_PALETTES : LIGHT_PALETTES).map(row => {
+            const [name, bg, text, muted, button] = row;
+            const selected = appearance.modelName === `Paleta ${name}`;
+            return <button key={name} type="button" className={`palette-card ${selected ? "selected" : ""}`} aria-pressed={selected} onClick={() => applyPalette(row)}>
+              <span className="palette-mini" style={{ backgroundColor: bg }} aria-hidden="true">
+                <i className="palette-line palette-line-name" style={{ backgroundColor: text }} />
+                <i className="palette-line palette-line-bio" style={{ backgroundColor: muted }} />
+                <i className="palette-bar" style={{ backgroundColor: paletteTab === "dark" ? "#ffffff26" : "#00000014" }} />
+                <i className="palette-button" style={{ backgroundColor: button }} />
+              </span>
+              <span className="palette-name">{name}{selected && <Check size={15} aria-label="Selecionada" />}</span>
+            </button>;
+          })}
+        </div>
+        <button type="button" className="palette-next" aria-label="Próximos" onClick={() => paletteCarousel.current?.scrollBy({ left: 360, behavior: "smooth" })}><ChevronRight size={20} /></button>
+      </div>
+    </Group>}
+    {tab === "colors" && <><Group title="Ajuste fino — cores e fundo" description="Defina um fundo sólido, gradiente, radial ou uma imagem sua.">
       <div className="editor-fields-grid">
         <SelectField label="Tipo de fundo" value={appearance.backgroundType} options={[
           { value: "solid", label: "Cor sólida" }, { value: "linear", label: "Gradiente linear" }, { value: "radial", label: "Gradiente radial" }, { value: "image", label: "Imagem de fundo" }, { value: "video", label: "Vídeo de fundo" },
