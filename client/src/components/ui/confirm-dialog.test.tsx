@@ -14,7 +14,7 @@ const testButton: PresellButton = {
   title: "Fale comigo",
   description: "",
   url: "https://example.com/contato", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
-  icon: "arrow",
+  icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
   iconPosition: "right",
   enabled: true,
   visible: true,

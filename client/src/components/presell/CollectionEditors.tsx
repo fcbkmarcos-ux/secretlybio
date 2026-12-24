@@ -88,8 +88,8 @@ export const createDefaultButton = (appearance: PresellConfig["appearance"]): Pr
     title: "Novo botão",
     description: "",
     url: "", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
-    icon: "arrow",
-    iconPosition: "right",
+    icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
+    iconPosition: "left",
     enabled: true,
     visible: true,
     openInNewTab: true,
@@ -125,6 +125,27 @@ const buttonIconOptions = [
 ] as const;
 const buttonIcons = { arrow: ArrowUpRight, link: Link2, message: MessageCircle, phone: Phone, mail: Mail, calendar: CalendarDays, download: Download, sparkles: Sparkles };
 
+const emojiChoices = ["🔥","✨","💬","👉","🎁","⭐","❤️","🚀","👀","💎"];
+function EmojiField({ label, value, maxLength, placeholder, help, onChange }: { label: string; value: string; maxLength: number; placeholder?: string; help?: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return <label className="field emoji-field"><span>{label}</span><div className="emoji-input"><input value={value} maxLength={maxLength} placeholder={placeholder} onChange={e => onChange(e.target.value)} /><button type="button" aria-label={`Adicionar emoji em ${label}`} aria-expanded={open} onClick={() => setOpen(v => !v)}>☺</button></div>
+  {open && <div className="emoji-picker">{emojiChoices.map(emoji => <button type="button" key={emoji} aria-label={`Inserir ${emoji}`} onClick={() => { onChange((value + emoji).slice(0, maxLength)); setOpen(false); }}>{emoji}</button>)}</div>}
+  {help && <small className="field-help">{help}</small>}</label>;
+}
+const buttonNetworkIcons = [
+  { value: "facebook", label: "Facebook", Icon: SiFacebook, color: "#1877f2" },
+  { value: "instagram", label: "Instagram", Icon: SiInstagram, color: "#e4405f" },
+  { value: "kwai", label: "Kwai", Icon: Zap, color: "#ff6a00" },
+  { value: "pinterest", label: "Pinterest", Icon: SiPinterest, color: "#e60023" },
+  { value: "snapchat", label: "Snapchat", Icon: SiSnapchat, color: "#e8d800" },
+  { value: "spotify", label: "Spotify", Icon: SiSpotify, color: "#1db954" },
+  { value: "telegram", label: "Telegram", Icon: SiTelegram, color: "#229ed9" },
+  { value: "tiktok", label: "TikTok", Icon: SiTiktok, color: "#111111" },
+  { value: "whatsapp", label: "WhatsApp", Icon: SiWhatsapp, color: "#25d366" },
+  { value: "x", label: "X", Icon: SiX, color: "#111111" },
+  { value: "youtube", label: "YouTube", Icon: SiYoutube, color: "#ff0000" },
+] as const;
+
 export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -154,8 +175,8 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
         </header>
         <div className="editor-fields-grid compact-fields">
           <Field label="Nome interno" value={item.internalName} maxLength={240} placeholder="Ex.: Ação principal" onChange={internalName => update(item.id, { internalName })} />
-          <Field label="Título público" value={item.title} maxLength={240} placeholder="Ex.: Fale comigo" onChange={title => update(item.id, { title })} />
-          <Field label="Descrição auxiliar" value={item.description} maxLength={240} placeholder="Opcional" onChange={description => update(item.id, { description })} />
+          <EmojiField label="Texto" value={item.title} maxLength={60} placeholder="Ex.: Fale comigo" onChange={title => update(item.id, { title, internalName: item.internalName === "Novo botão" ? title : item.internalName })} />
+          <EmojiField label="Descrição" value={item.description} maxLength={80} placeholder="Opcional" help="A segunda linha, menorzinha. Opcional." onChange={description => update(item.id, { description })} />
           <SelectField label="Tipo de destino" value={item.destinationType} options={[{ value: "link", label: "Link" }, { value: "robot", label: "Meu robô (Telegram)" }, { value: "whatsapp", label: "WhatsApp" }, { value: "checkout", label: "Checkout" }]} onChange={destinationType => update(item.id, { destinationType })} />
           {item.destinationType === "link" && <Field label="URL de destino" value={item.url} maxLength={2048} placeholder="https://..." onChange={url => update(item.id, { url })} help={linkError || "Destino não preenchido automaticamente."} />}
           {item.destinationType === "robot" && <Field label="@ do robô no Telegram" value={item.robotUsername} maxLength={80} placeholder="@Acesso_topicos_bot" onChange={robotUsername => update(item.id, { robotUsername })} help="Abre direto no robô (t.me)." />}
@@ -164,12 +185,27 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
           <SelectField label="Mostrar só para quem vem de" value={item.visibleFrom} options={[{ value: "any", label: "Qualquer lugar" }, { value: "instagram", label: "Instagram" }, { value: "tiktok", label: "TikTok" }, { value: "google", label: "Google" }, { value: "whatsapp", label: "WhatsApp" }, { value: "telegram", label: "Telegram" }, { value: "direct", label: "Direto/sem origem" }]} onChange={visibleFrom => update(item.id, { visibleFrom })} />
           <Field label="Mostrar a partir de" type="datetime-local" value={item.showFrom} onChange={showFrom => update(item.id, { showFrom })} />
           <Field label="Mostrar até" type="datetime-local" value={item.showUntil} onChange={showUntil => update(item.id, { showUntil })} />
-          {/* A biblioteca visual de ícones abaixo já escolhe o ícone; o
-              select anterior repetia o mesmo campo. */}
-          <div className="button-icon-library" role="group" aria-label="Biblioteca visual de ícones para o botão">
-            {buttonIconOptions.map(option => { const OptionIcon = option.value === "none" ? null : buttonIcons[option.value]; return <button type="button" key={option.value} aria-label={option.label} aria-pressed={item.icon === option.value} title={option.label} className={item.icon === option.value ? "selected" : ""} onClick={() => update(item.id, { icon: option.value })}>{OptionIcon ? <OptionIcon size={17} /> : <span aria-hidden="true">—</span>}<small>{option.label}</small></button>; })}
+          <div className="button-icon-section">
+            <span className="button-section-label">Ícone</span>
+            <div className="segmented-control" role="group" aria-label="Modo do ícone">
+              <button type="button" className={item.iconMode === "none" ? "selected" : ""} onClick={() => update(item.id, { iconMode: "none" })}>⊘ Sem ícone</button>
+              <button type="button" className={item.iconMode === "library" ? "selected" : ""} onClick={() => update(item.id, { iconMode: "library" })}>▦ Escolher</button>
+              <button type="button" className={item.iconMode === "url" ? "selected" : ""} onClick={() => update(item.id, { iconMode: "url" })}>🔗 Por URL</button>
+            </div>
+            {item.iconMode === "library" && <div className="button-network-icons" role="group" aria-label="Ícones de redes">
+              {buttonNetworkIcons.map(({ value, label, Icon: NetIcon, color }) => <button type="button" key={value} aria-label={label} title={label} aria-pressed={item.iconNetwork === value} className={item.iconNetwork === value ? "selected" : ""} style={{ background: color }} onClick={() => update(item.id, { iconNetwork: value, iconPosition: "left" })}><NetIcon size={19} color="#fff" />{item.iconNetwork === value && <i>✓</i>}</button>)}
+            </div>}
+            {item.iconMode === "url" && <Field label="URL da imagem do ícone" value={item.iconUrl} maxLength={2048} placeholder="https://..." onChange={iconUrl => update(item.id, { iconUrl, iconPosition: "left" })} />}
           </div>
-          <SelectField label="Posição do ícone" value={item.iconPosition} options={[{ value: "left", label: "Esquerda" }, { value: "right", label: "Direita" }]} onChange={iconPosition => update(item.id, { iconPosition })} />
+          <div className="button-layout-section">
+            <span className="button-section-label">▦ Layout e movimento</span>
+            <div className="button-layout-cards" role="group" aria-label="Layout do botão">
+              {[{ value: "line", label: "Linha", hint: "O botão de sempre", art: "line" }, { value: "card", label: "Card com foto", hint: "Foto grande em cima", art: "card" }, { value: "half", label: "Metade", hint: "Dois por linha", art: "half" }].map(option => <button type="button" key={option.value} aria-pressed={item.layout === option.value} className={item.layout === option.value ? "selected" : ""} onClick={() => update(item.id, { layout: option.value as PresellButton["layout"] })}><span className={`layout-art layout-art-${option.art}`} aria-hidden="true"><i /><i /></span><strong>{option.label}</strong><small>{option.hint}</small></button>)}
+            </div>
+            {item.layout === "card" && <Field label="URL da foto do card" value={item.imageUrl} maxLength={2048} placeholder="https://..." onChange={imageUrl => update(item.id, { imageUrl })} help="Foto grande em cima do texto." />}
+            <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Sem animação" }, { value: "pulse", label: "Pulsar" }, { value: "bounce", label: "Balançar" }, { value: "glow", label: "Brilhar" }, { value: "shake", label: "Tremer" }, { value: "float", label: "Flutuar" }]} onChange={animation => updateStyle(item.id, { animation })} />
+            <small className="field-help">Um movimento que chama o olho, com pausa entre uma vez e outra.</small>
+          </div>
           <SelectField label="Abertura do link" value={item.openInNewTab ? "new" : "same"} options={[{ value: "new", label: "Nova aba" }, { value: "same", label: "Mesma aba" }]} onChange={value => update(item.id, { openInNewTab: value === "new" })} />
           <SelectField label="Largura" value={item.style.width} options={[{ value: "full", label: "100%" }, { value: "auto", label: "Automática" }]} onChange={width => updateStyle(item.id, { width })} />
         </div>
@@ -193,7 +229,6 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             <RangeField label="Brilho" value={item.style.glow} min={0} max={40} onChange={glow => updateStyle(item.id, { glow })} unit="px" />
             <RangeField label="Margem superior" value={item.style.marginTop} min={0} max={80} onChange={marginTop => updateStyle(item.id, { marginTop })} unit="px" />
             <RangeField label="Margem inferior" value={item.style.marginBottom} min={0} max={80} onChange={marginBottom => updateStyle(item.id, { marginBottom })} unit="px" />
-            <SelectField label="Animação discreta" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "float", label: "Flutuar" }, { value: "shake", label: "Tremer" }, { value: "glow", label: "Brilhar" }, { value: "bounce", label: "Balançar" }]} onChange={animation => updateStyle(item.id, { animation })} />
           </div>
         </details>
         <footer className="collection-card-footer"><Toggle label="Ativo" checked={item.enabled} onChange={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })} /><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar</button>

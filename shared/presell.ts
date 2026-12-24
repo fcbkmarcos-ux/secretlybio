@@ -161,6 +161,11 @@ const buttonSchema = z.object({
   showFrom: z.string().max(40).default(""),
   showUntil: z.string().max(40).default(""),
   icon: z.enum(["none", "arrow", "link", "message", "phone", "mail", "calendar", "download", "sparkles"]),
+  iconMode: z.enum(["none", "library", "url"]).default("library"),
+  iconNetwork: z.enum(["facebook", "instagram", "kwai", "pinterest", "snapchat", "spotify", "telegram", "tiktok", "whatsapp", "x", "youtube"]).default("telegram"),
+  iconUrl: imageUrlSchema.default(""),
+  layout: z.enum(["line", "card", "half"]).default("line"),
+  imageUrl: imageUrlSchema.default(""),
   iconPosition: z.enum(["left", "right"]),
   enabled: z.boolean(),
   visible: z.boolean(),
@@ -639,7 +644,7 @@ export const PRESELL_TEMPLATES: Array<{ id: PresellTemplateId; title: string; de
 
 function templateButton(id: string, internalName: string, title: string, description: string, url: string): PresellButton {
   return {
-    id, internalName, title, description, url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconPosition: "right",
+    id, internalName, title, description, url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
     enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
     style: {
       backgroundType: "gradient", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6",
@@ -772,7 +777,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       title: typeof raw[titleKey] === "string" ? raw[titleKey].slice(0, 240) : "",
       description: "",
       url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
-      icon: "arrow",
+      icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
       iconPosition: "right",
       enabled: Boolean(url),
       visible: true,

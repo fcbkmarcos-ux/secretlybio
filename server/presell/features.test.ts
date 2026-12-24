@@ -455,7 +455,7 @@ describe("rotas públicas: lead, prévia e domínio (sem login)", () => {
     config.leadCapture.enabled = true;
     config.buttons = [{
       id: "btn-main", internalName: "Principal", title: "Comprar agora", description: "",
-      url: "https://example.com/oferta", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconPosition: "right",
+      url: "https://example.com/oferta", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
       enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
       style: { backgroundType: "solid", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6", textColor: "#FFFFFF", width: "full", height: 46, fontSize: 13, fontWeight: 700, borderRadius: 10, borderColor: "#27272A", borderWidth: 1, shadow: 16, glow: 12, animation: "none", marginTop: 0, marginBottom: 0 },
     }];

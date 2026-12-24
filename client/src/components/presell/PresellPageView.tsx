@@ -1,7 +1,7 @@
 import {
   ArrowUpRight, CalendarDays, Download, Globe2, Link2, Mail, MessageCircle, Phone, Sparkles,
 } from "lucide-react";
-import { SiFacebook, SiInstagram, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
+import { SiFacebook, SiInstagram, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
 import React, { type CSSProperties, type ReactNode } from "react";
 import type { PresellBlock, PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
@@ -15,6 +15,8 @@ const socialBrands: Partial<Record<SocialBrand, IconType>> = {
   youtube: SiYoutube, x: SiX, facebook: SiFacebook,
 };
 
+const buttonNetworkIcons = { facebook: SiFacebook, instagram: SiInstagram, kwai: Sparkles, pinterest: SiPinterest, snapchat: SiSnapchat, spotify: SiSpotify, telegram: SiTelegram, tiktok: SiTiktok, whatsapp: SiWhatsapp, x: SiX, youtube: SiYoutube };
+const buttonNetworkColors = { facebook: "#1877f2", instagram: "#e4405f", kwai: "#ff6a00", pinterest: "#e60023", snapchat: "#e8d800", spotify: "#1db954", telegram: "#229ed9", tiktok: "#111111", whatsapp: "#25d366", x: "#111111", youtube: "#ff0000" };
 const actionIcons = {
   none: null, arrow: ArrowUpRight, link: Link2, message: MessageCircle, phone: Phone,
   mail: Mail, calendar: CalendarDays, download: Download, sparkles: Sparkles,
@@ -131,6 +133,7 @@ function SocialLogo({ network, size }: { network: SocialBrand; size: number }) {
 
 function ButtonContent({ config, item }: { config: PresellConfig; item: PresellConfig["buttons"][number] }) {
   const Icon = actionIcons[item.icon];
+  const NetworkIcon = buttonNetworkIcons[item.iconNetwork];
   const titleStyle: TextStyle = {
     ...config.textStyles.buttonTitle,
     color: item.style.textColor,
@@ -138,12 +141,14 @@ function ButtonContent({ config, item }: { config: PresellConfig; item: PresellC
     fontWeight: item.style.fontWeight,
   };
   return <>
-    {item.icon !== "none" && item.iconPosition === "left" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
+    {item.iconMode === "library" && <span className="pv-network-icon" style={{ background: buttonNetworkColors[item.iconNetwork] }}><NetworkIcon size={19} color="#fff" aria-hidden="true" /></span>}
+    {item.iconMode === "url" && item.iconUrl && <img className="pv-custom-icon" src={item.iconUrl} alt="" loading="lazy" />}
+    {item.iconMode !== "none" && item.iconMode !== "library" && item.iconMode !== "url" && item.icon !== "none" && item.iconPosition === "left" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
     <span className="pv-button-copy">
       <strong style={textStyle(titleStyle)}>{item.title}</strong>
       {item.description && <small style={textStyle(config.textStyles.buttonDescription)}>{item.description}</small>}
     </span>
-    {item.icon !== "none" && item.iconPosition === "right" && Icon && config.appearance.buttonArrow && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
+    {config.appearance.buttonArrow && <ArrowUpRight className="pv-action-icon" size={17} aria-hidden="true" />}
   </>;
 }
 
@@ -231,7 +236,7 @@ function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig
         : config.appearance.buttonTextAlign;
       const sizeScale = config.appearance.buttonSize === "small" ? 0.85 : config.appearance.buttonSize === "large" ? 1.2 : 1;
       const buttonStyle: CSSProperties = {
-        width: config.appearance.buttonWidth === "auto" || style.width === "auto" ? "auto" : "100%",
+        width: item.layout === "half" ? "calc(50% - 6px)" : config.appearance.buttonWidth === "auto" || style.width === "auto" ? "auto" : "100%",
         minHeight: `${Math.round(style.height * sizeScale)}px`, textAlign,
         marginTop: `${style.marginTop}px`, marginBottom: `${style.marginBottom}px`,
         borderRadius: `${cornerRadius}px`, border: `${Math.max(style.borderWidth, fill === "outline" ? 1.5 : 0)}px solid ${style.borderColor}`,
@@ -249,12 +254,12 @@ function PublicButtons({ config, utmSource, abVariant }: { config: PresellConfig
           : `0 ${Math.max(1, style.shadow / 3)}px ${style.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${style.borderColor}55, 0 0 ${style.glow}px ${style.gradientStart}55`,
       };
       return <a
-        className={`public-cta pv-button pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} ${item.iconPosition === "left" ? "pv-icon-left" : ""}`}
+        className={`public-cta pv-button pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left`}
         key={item.id} href={taggedHref(buttonDestination(item), utmSource)} target={item.openInNewTab ? "_blank" : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
-      ><ButtonContent config={config} item={displayItem} /></a>;
+      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span></a>;
     })}
     </div>
   </section>;
