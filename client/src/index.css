@@ -376,7 +376,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .pv-testimonial img{border-radius:50%;object-fit:cover}.pv-testimonial footer{opacity:.75;font-weight:700}
 .pv-faq{text-align:left;border:1px solid #ffffff22;border-radius:14px;padding:13px 15px;margin:8px 0}
 .pv-faq summary{font-weight:800;cursor:pointer}
-.pv-verified{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:7px;border-radius:50%;background:#1d9bf0;color:#fff;font-size:12px;vertical-align:middle}
+.pv-verified{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:7px;border-radius:50%;background:var(--pv-verified,#1d9bf0);color:#fff;font-size:12px;vertical-align:middle}
 .pv-bg-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;pointer-events:none}
 .public-page{position:relative;overflow:hidden}
 .pv-content{position:relative;z-index:1}
@@ -786,3 +786,15 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:#8b5cf6}
 .orion-traffic{margin:14px 0}
 .slug-prefix{display:block;color:#a1a1aa;font-size:11px;margin-bottom:4px}
 @media(max-width:700px){.orion-dash-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+/* Orion: compartilhar flutuante, brilho botão, atalhos país */
+.pv-share{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:45}
+.preview-frame-scroll.compact .pv-share{position:absolute}
+.pv-share-fab{width:48px;height:48px;border-radius:50%;border:1px solid #ffffff33;background:#18181de6;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 10px 28px #0009}
+.pv-share-sheet{position:absolute;right:0;bottom:58px;min-width:190px;background:#18181d;border:1px solid #ffffff22;border-radius:16px;padding:8px;display:flex;flex-direction:column;box-shadow:0 18px 44px #000b}
+.pv-share-sheet a,.pv-share-sheet button{padding:11px 12px;border-radius:10px;color:#fff;text-decoration:none;background:transparent;border:0;text-align:left;font:600 14px Manrope,sans-serif;cursor:pointer}
+.pv-share-sheet a:hover,.pv-share-sheet button:hover{background:#7c5cff33}
+.pv-button-shine{position:relative;overflow:hidden}
+.pv-button-shine::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#ffffff55 50%,transparent 65%);transform:translateX(-120%);animation:pv-shine 2.8s ease-in-out infinite;pointer-events:none}
+@keyframes pv-shine{55%,100%{transform:translateX(120%)}}
+.country-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}

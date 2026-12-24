@@ -48,12 +48,24 @@ export function SeoEditor({ config, setConfig }: { config: PresellConfig; setCon
       <Field label="Título da página" value={seo.title} maxLength={160} placeholder="Ex.: Maria Silva | Links e projetos" onChange={value => update("title", value)} help="Aparece na aba do navegador e no compartilhamento." />
       <Field label="Descrição" value={seo.description} maxLength={300} multiline placeholder="Ex.: Conheça meus projetos e fale comigo no WhatsApp." onChange={value => update("description", value)} help="Texto do cartão de compartilhamento (WhatsApp, Instagram, Google)." />
       <Field label="Imagem de compartilhamento (URL HTTPS)" value={seo.imageUrl} maxLength={2048} placeholder="https://…/imagem.jpg" onChange={value => update("imageUrl", value)} help="Vazia, usa a foto de perfil ou o primeiro destaque com imagem." />
+      <Field label="Favicon (URL HTTPS)" value={seo.faviconUrl} maxLength={2048} placeholder="https://…/favicon.png" onChange={value => update("faviconUrl", value)} />
+      <Field label="Pixel do LinkMach" value={seo.pixelId} maxLength={80} onChange={value => update("pixelId", value.trim())} help="Identificador do pixel próprio da página." />
       <Field label="Google Analytics (G-...)" value={seo.gaId} maxLength={40} onChange={value => update("gaId", value.trim())} />
       <Field label="Meta Pixel (só números)" value={seo.metaPixelId} maxLength={40} onChange={value => update("metaPixelId", value.replace(/\D/g, ""))} />
     </div>
     <Toggle label="Esconder dos buscadores (noindex)" checked={seo.noindex} onChange={value => update("noindex", value)} />
   </Group>;
 }
+
+const COUNTRY_SHORTCUTS: Array<[string, string]> = [
+  ["Língua portuguesa", "BR, PT, AO, MZ, CV, GW, ST, TL"],
+  ["América do Sul", "AR, BO, BR, CL, CO, EC, GY, PY, PE, SR, UY, VE"],
+  ["América do Norte e Central", "CA, US, MX, GT, BZ, HN, SV, NI, CR, PA, CU, DO, HT, JM, BS, TT"],
+  ["Europa", "PT, ES, FR, DE, IT, GB, IE, NL, BE, CH, AT, PL, SE, NO, DK, FI, GR, CZ, HU, RO, BG, HR, SK, SI, LT, LV, EE, LU, MT, CY"],
+  ["África", "AO, MZ, ZA, NG, KE, EG, MA, DZ, TN, GH, CI, CM, SN, TZ, UG, ET"],
+  ["Ásia", "JP, KR, CN, IN, ID, PH, VN, TH, MY, SG, AE, SA, IL, TR, PK, BD"],
+  ["Oceania", "AU, NZ, PG, FJ, SB, VU, NC, PF, WS, TO, KI, FM, MH, PW, NR, TV"],
+];
 
 export function ProtectionEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
   const p = config.protection;
@@ -64,18 +76,41 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
     update("passwordHash", [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join(""));
   };
-  return <Group title="Proteção da página" description="+18, senha, filtro de robô/país, horário e expiração.">
+  return <Group title="Proteção da página" description="Quem pode encontrar e abrir a sua página.">
     <Toggle label="Pedir confirmação de idade (+18)" checked={p.ageGate} onChange={v => update("ageGate", v)} />
     <div className="editor-fields-grid">
       <Field label={p.passwordHash ? "Senha ativa — digite para trocar, vazio remove" : "Senha da página (opcional)"} type="password" value="" maxLength={128} onChange={v => void setPassword(v)} help="Guardada só como hash; quem abre digita a senha." />
       <SelectField label="Filtro de robô" value={p.botFilter} options={[
-        { value: "off", label: "Desligado" }, { value: "light", label: "Leve" },
-        { value: "normal", label: "Normal" }, { value: "strict", label: "Rigoroso" },
+        { value: "off", label: "Desligado" },
+        { value: "light", label: "Básico: barra robô e acesso de servidor, sem tela extra" },
+        { value: "normal", label: "Intermediário: pede uma prova rápida a quem parece robô" },
+        { value: "strict", label: "Avançado: todo visitante prova que é uma pessoa" },
       ]} onChange={v => update("botFilter", v)} />
-      <Field label="Países permitidos (BR, PT… vazio = todos)" value={p.allowedCountries} maxLength={500} onChange={v => update("allowedCountries", v.toUpperCase())} />
-      <Field label="Países bloqueados" value={p.blockedCountries} maxLength={500} onChange={v => update("blockedCountries", v.toUpperCase())} />
+      <SelectField label="Quando for robô" value={p.botDestination} options={[
+        { value: "not-found", label: "Mostrar página não encontrada" },
+        { value: "block-page", label: "Mostrar página de bloqueio" },
+      ]} onChange={v => update("botDestination", v)} />
       <Field label="Expira em" type="datetime-local" value={p.expiresAt} onChange={v => update("expiresAt", v)} />
     </div>
+    <p className="field-help">A prova dura menos de um segundo e aparece uma vez a cada 12 horas. A prévia de link continua funcionando.</p>
+    <Toggle label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
+    {p.countryFilterEnabled && <>
+      <div className="editor-fields-grid">
+        <SelectField label="Quem pode entrar" value={p.countryMode} options={[
+          { value: "allow", label: "Só estes países" },
+          { value: "block", label: "Todos, menos estes" },
+        ]} onChange={v => update("countryMode", v)} />
+        <SelectField label="Quem for de outro país" value={p.blockDestination} options={[
+          { value: "block-page", label: "Vá à página de bloqueio" },
+          { value: "not-found", label: "Mostrar página não encontrada" },
+        ]} onChange={v => update("blockDestination", v)} />
+        <Field label={p.countryMode === "allow" ? "Países permitidos (BR, PT…)" : "Países bloqueados (BR, PT…)"} value={p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries} maxLength={500} onChange={v => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", v.toUpperCase())} help="Códigos de 2 letras separados por vírgula. Atalhos abaixo preenchem a lista." />
+      </div>
+      <div className="country-shortcuts" role="group" aria-label="Atalhos de países">
+        {COUNTRY_SHORTCUTS.map(([label, codes]) => <button key={label} type="button" className="subtle-action" onClick={() => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", codes)}>{label}</button>)}
+      </div>
+      <Toggle label="Conferir também o idioma do navegador" checked={p.checkBrowserLanguage} onChange={v => update("checkBrowserLanguage", v)} help="Idioma incompatível com os países escolhidos também cai no bloqueio." />
+    </>}
     <Toggle label="Horário de funcionamento" checked={p.scheduleEnabled} onChange={v => update("scheduleEnabled", v)} />
     {p.scheduleEnabled && <div className="editor-fields-grid">
       <Field label="Dias (0=dom … 6=sáb)" value={p.scheduleDays} maxLength={40} onChange={v => update("scheduleDays", v)} />

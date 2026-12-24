@@ -62,11 +62,11 @@ function trackingScript(gaId: string, pixelId: string): string {
   if (/^\d+$/.test(pixelId)) out += `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");fbq("init","${pixelId}");fbq("track","PageView");</script>`;
   return out;
 }
-function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false, extra = ""): string {
+function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false, extra = "", faviconUrl = ""): string {
   const banner = previewBanner
     ? `<div style="background:#6366F1;color:#fff;text-align:center;font:600 13px/1.4 'DM Sans',sans-serif;padding:10px 16px">Prévia compartilhada — isto é um rascunho, não a página pública.</div>`
     : "";
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#100e14" /><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}" /><!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body>${banner}${body}${extra}${lightboxScript()}${analyticsSlug ? analyticsScript(analyticsSlug, analytics?.variant, analytics?.source) : ""}</body></html>`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#100e14" /><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}" />${/^https:\/\//.test(faviconUrl) ? `<link rel="icon" href="${escapeAttr(faviconUrl)}" />` : ""}<!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body>${banner}${body}${extra}${lightboxScript()}${analyticsSlug ? analyticsScript(analyticsSlug, analytics?.variant, analytics?.source) : ""}</body></html>`;
 }
 
 export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPublishedPageBySlug>>>): Partial<PageSeo> {
@@ -141,22 +141,37 @@ function previewDemoPage() {
   return { slug: "demo", publishedConfig: config };
 }
 
-function protectionBlock(req: Request, config: { protection: { botFilter: string; allowedCountries: string; blockedCountries: string; scheduleEnabled: boolean; scheduleDays: string; scheduleStart: string; scheduleEnd: string; expiresAt: string } }): string | null {
+const COUNTRY_LANGS: Record<string, string[]> = { BR:["pt"], PT:["pt"], AO:["pt"], MZ:["pt"], CV:["pt"], US:["en"], GB:["en"], CA:["en","fr"], AU:["en"], NZ:["en"], ES:["es"], MX:["es"], AR:["es"], CO:["es"], CL:["es"], PE:["es"], FR:["fr"], DE:["de"], IT:["it"], NL:["nl"], JP:["ja"], KR:["ko"], CN:["zh"], IN:["hi","en"] };
+function protectionBlock(req: Request, config: { protection: { botFilter: string; allowedCountries: string; blockedCountries: string; countryFilterEnabled?: boolean; countryMode?: string; checkBrowserLanguage?: boolean; blockDestination?: string; botDestination?: string; scheduleEnabled: boolean; scheduleDays: string; scheduleStart: string; scheduleEnd: string; expiresAt: string } }): { message: string; destination: string } | null {
   const p = config.protection; const ua = String(req.headers["user-agent"] || "");
-  if (p.expiresAt && Date.now() > new Date(p.expiresAt).getTime()) return "Esta página expirou.";
+  if (p.expiresAt && Date.now() > new Date(p.expiresAt).getTime()) return { message: "Esta página expirou.", destination: "block-page" };
   const bot = /bot|crawler|spider|headless|curl|wget|python-requests/i.test(ua);
   const searchBot = /googlebot|bingbot|duckduckbot/i.test(ua);
-  if (bot && (p.botFilter === "strict" || (p.botFilter === "normal" && !searchBot) || (p.botFilter === "light" && /headless|curl|wget/i.test(ua)))) return "Acesso bloqueado.";
+  if (bot && (p.botFilter === "strict" || (p.botFilter === "normal" && !searchBot) || (p.botFilter === "light" && /headless|curl|wget/i.test(ua)))) return { message: "Acesso bloqueado.", destination: p.botDestination ?? "not-found" };
   const country = String(req.headers["cf-ipcountry"] || req.headers["x-vercel-ip-country"] || "").toUpperCase();
   const list = (v: string) => v.split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
-  if (country && list(p.blockedCountries).includes(country)) return "Página indisponível no seu país.";
-  if (country && list(p.allowedCountries).length && !list(p.allowedCountries).includes(country)) return "Página indisponível no seu país.";
+  const filterOn = p.countryFilterEnabled ?? Boolean(list(p.allowedCountries).length || list(p.blockedCountries).length);
+  if (filterOn) {
+    const mode = p.countryMode ?? (list(p.allowedCountries).length ? "allow" : "block");
+    const codes = list(mode === "allow" ? p.allowedCountries : p.blockedCountries);
+    if (country && codes.length && (mode === "allow" ? !codes.includes(country) : codes.includes(country))) return { message: "Página indisponível no seu país.", destination: p.blockDestination ?? "block-page" };
+    if (p.checkBrowserLanguage && codes.length) {
+      const lang = String(req.headers["accept-language"] || "").split(",")[0]?.trim().slice(0,2).toLowerCase();
+      const expected = new Set(codes.flatMap(c => COUNTRY_LANGS[c] ?? []));
+      if (lang && expected.size && (mode === "allow" ? !expected.has(lang) : expected.has(lang) && country && codes.includes(country))) return { message: "Página indisponível no seu país.", destination: p.blockDestination ?? "block-page" };
+    }
+  }
   if (p.scheduleEnabled) {
     const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
     const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    if (!list(p.scheduleDays).includes(String(now.getDay())) || hhmm < p.scheduleStart || hhmm > p.scheduleEnd) return "Fora do horário de funcionamento.";
+    if (!list(p.scheduleDays).includes(String(now.getDay())) || hhmm < p.scheduleStart || hhmm > p.scheduleEnd) return { message: "Fora do horário de funcionamento.", destination: "block-page" };
   }
   return null;
+}
+function blockPageDocument(stylesheetHref: string, name: string, avatarUrl: string): string {
+  const initials = name.trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()).join("") || "•";
+  const avatar = /^https:\/\//.test(avatarUrl) ? `<img src="${escapeAttr(avatarUrl)}" alt="" style="width:92px;height:92px;border-radius:50%;object-fit:cover">` : `<div style="width:92px;height:92px;border-radius:50%;background:#27272a;color:#fff;display:grid;place-items:center;font:800 30px Manrope,sans-serif">${escapeAttr(initials)}</div>`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeAttr(name || "Página")}</title><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}"></head><body style="background:#09090b;margin:0"><main style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font-family:Manrope,sans-serif">${avatar}<h1 style="font-size:22px;margin:0">${escapeAttr(name)}</h1></main></body></html>`;
 }
 const gateCookie = (slug: string) => `lm_gate_${slug.replace(/[^a-z0-9]/gi, "_")}`;
 function hasGateCookie(req: Request, slug: string, hash: string): boolean {
@@ -255,7 +270,11 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       }
       const blocked = protectionBlock(req, page.publishedConfig);
       if (blocked) {
-        res.status(403).set({ "Cache-Control": "no-store" }).type("html").send(renderPublicErrorDocument("Página indisponível | LinkMach", blocked, stylesheetHref, 403));
+        if (blocked.destination === "not-found") {
+          res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(renderPublicErrorDocument("Página não encontrada | LinkMach", "Esta página não existe ou não está publicada. Confira o endereço ou volte ao LinkMach.", stylesheetHref, 404));
+        } else {
+          res.status(403).set({ "Cache-Control": "no-store" }).type("html").send(blockPageDocument(stylesheetHref, page.publishedConfig.profile.name, page.publishedConfig.profile.avatar.url));
+        }
         return;
       }
       const passwordHash = page.publishedConfig.protection.passwordHash;
@@ -276,7 +295,7 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       const leadError = req.query.lead === "erro";
       const body = renderToStaticMarkup(createElement(PresellPageView, { config: page.publishedConfig, standalone: true, slug: page.slug, utmSource, abVariant, leadSubmitted, leadError }));
       const extra = blocksScript(page.publishedConfig.protection.copyProtection) + trackingScript(page.publishedConfig.seo.gaId, page.publishedConfig.seo.metaPixelId);
-      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }, false, extra), `/p/${page.slug}`, publicMetadata(page));
+      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }, false, extra, page.publishedConfig.seo.faviconUrl), `/p/${page.slug}`, publicMetadata(page));
       res.status(200).set({
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",

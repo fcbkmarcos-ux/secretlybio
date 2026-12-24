@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, CalendarDays, Download, Globe2, Link2, Mail, MessageCircle, Phone, Sparkles,
+  ArrowUpRight, CalendarDays, Download, Globe2, Link2, Mail, MessageCircle, Phone, Share2, Sparkles,
 } from "lucide-react";
 import { SiFacebook, SiInstagram, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
@@ -82,7 +82,7 @@ function pageBackground(config: PresellConfig): CSSProperties {
     // "Escurecimento" (brightness): aumentar o slider deve escurecer.
     // Antes a opacidade era `1 - brightness * opacity`, ou seja, aumentar
     // o slider clareava a imagem — o inverso do rótulo.
-    if (image !== "none") base = `linear-gradient(rgba(16, 12, 22, ${appearance.brightness * appearance.opacity}), rgba(16, 12, 22, ${appearance.brightness * appearance.opacity})), ${image}`;
+    if (image !== "none") { const darken = Math.max(appearance.backgroundDarken / 100, appearance.brightness * appearance.opacity); base = `linear-gradient(rgba(0,0,0,${darken}), rgba(0,0,0,${darken})), ${image}`; }
   }
   const radialAccent = `radial-gradient(ellipse at 50% 12%, ${appearance.accent}${Math.round(appearance.brightness * appearance.opacity * 55).toString(16).padStart(2, "0")}, transparent 43%)`;
   const radialSecondary = `radial-gradient(ellipse at 100% 50%, ${appearance.accent2}${Math.round(appearance.brightness * appearance.opacity * 38).toString(16).padStart(2, "0")}, transparent 43%)`;
@@ -112,7 +112,7 @@ function pageBackground(config: PresellConfig): CSSProperties {
     "--pv-highlight-color": appearance.highlightColor,
     "--pv-opacity": appearance.opacity,
     "--pv-transparency": appearance.transparency,
-    "--pv-blur": `${appearance.blur}px`,
+    "--pv-blur": `${appearance.blur}px`, "--pv-bg-blur": `${appearance.backgroundBlur}px`, "--pv-bg-darken": appearance.backgroundDarken / 100, "--pv-verified": appearance.verifiedColor,
     "--pv-glow": `${appearance.glow}px`,
     "--pv-border-glow": `${appearance.borderGlow}px`,
     "--pv-shadow": `${appearance.shadow}px`,
@@ -259,13 +259,14 @@ function PublicButtons({ config, utmSource, abVariant, preview }: { config: Pres
           : borderStyle === "wave"
             ? "polygon(0 10%,8% 3%,18% 9%,30% 3%,42% 9%,54% 3%,66% 9%,78% 3%,90% 9%,100% 4%,100% 90%,90% 97%,78% 91%,66% 97%,54% 91%,42% 97%,30% 91%,18% 97%,8% 91%,0 96%)"
             : undefined,
-        filter: shadowLevel === "hard" ? "drop-shadow(0 10px 14px #000b)" : shadowLevel === "soft" ? "drop-shadow(0 5px 10px #0006)" : undefined,
+        filter: shadowLevel === "hard" ? `drop-shadow(0 10px 14px ${config.appearance.buttonShadowColor}bb)` : shadowLevel === "soft" ? `drop-shadow(0 5px 10px ${config.appearance.buttonShadowColor}66)` : undefined,
+        textTransform: config.appearance.buttonUppercase ? "uppercase" : undefined,
         boxShadow: shadowLevel === "none" ? "none" : shadowLevel === "hard"
-          ? `0 14px 34px #000c, 0 0 ${style.glow}px ${style.gradientStart}88`
+          ? `0 14px 34px ${config.appearance.buttonShadowColor}cc, 0 0 ${style.glow}px ${style.gradientStart}88`
           : `0 ${Math.max(1, style.shadow / 3)}px ${style.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${style.borderColor}55, 0 0 ${style.glow}px ${style.gradientStart}55`,
       };
       return <a
-        className={`public-cta pv-button ${item.featured ? "pv-button-featured" : ""} pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left`}
+        className={`public-cta pv-button ${item.featured ? "pv-button-featured" : ""} pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left ${config.appearance.buttonShine ? "pv-button-shine" : ""}`}
         key={item.id} href={taggedHref(buttonDestination(item), utmSource)} target={item.openInNewTab ? "_blank" : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
@@ -509,7 +510,7 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
       const headingStyle = { ...textStyle({ ...config.textStyles.name, visible: true }),
         fontFamily: `'${config.appearance.nameFontFamily}', sans-serif`,
         fontSize: `${config.appearance.nameFontSize === "small" ? 22 : config.appearance.nameFontSize === "large" ? 36 : 28}px`,
-        fontWeight: config.appearance.nameBold ? 800 : 500 };
+        fontWeight: config.appearance.nameBold ? 800 : 500, textTransform: config.appearance.nameUppercase ? "uppercase" as const : undefined };
       return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}{hasPublicName && profile.showVerified && <span className="pv-verified" aria-label="Verificado" title="Verificado">✓</span>}</h1>;
     }
     case "handle": return profile.visibility.handle && profile.handle.trim() ? <div key={id} className="handle" style={textStyle(config.textStyles.handle)}>{profile.handle}</div> : null;
@@ -540,6 +541,26 @@ function MachBoxSeal() {
   </footer>;
 }
 
+function ShareSheet({ slug, name }: { slug: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const url = typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : `/p/${slug}`;
+  const text = encodeURIComponent(name || "Minha página");
+  const encoded = encodeURIComponent(url);
+  const links: Array<[string, string]> = [
+    ["WhatsApp", `https://wa.me/?text=${text}%20${encoded}`],
+    ["Telegram", `https://t.me/share/url?url=${encoded}&text=${text}`],
+    ["X", `https://twitter.com/intent/tweet?url=${encoded}&text=${text}`],
+    ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encoded}`],
+  ];
+  return <div className="pv-share">
+    <button type="button" className="pv-share-fab" aria-label="Compartilhar página" aria-expanded={open} onClick={() => setOpen(v => !v)}><Share2 size={20} aria-hidden="true" /></button>
+    {open && <div className="pv-share-sheet" role="menu" aria-label="Compartilhar">
+      {links.map(([label, href]) => <a key={label} role="menuitem" href={href} target="_blank" rel="noopener noreferrer">{label}</a>)}
+      <button type="button" onClick={() => { void navigator.clipboard?.writeText(url); toast.success("Link copiado."); setOpen(false); }}>Copiar link</button>
+    </div>}
+  </div>;
+}
+
 export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
   const order = config.layout.sectionOrder.includes("blocks") ? config.layout.sectionOrder
     : [...config.layout.sectionOrder.filter(id => id !== "footer"), "blocks" as const, ...(config.layout.sectionOrder.includes("footer") ? ["footer" as const] : [])];
@@ -556,7 +577,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
   return <div className={standalone ? "public-page-host" : undefined}>
     <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
       {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" /></div>}
-      {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}
+      {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" style={{ filter: `blur(${config.appearance.backgroundBlur}px) brightness(${1 - config.appearance.backgroundDarken / 100})` }} src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}
       <div className="pv-ambient pv-ambient-one" aria-hidden="true" />
       <div className="pv-ambient pv-ambient-two" aria-hidden="true" />
       <div className="pv-content" style={{ width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center", gap: `${config.layout.spacingVertical}px` }}>
@@ -568,6 +589,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
           <p>Confirme sua idade para continuar.</p>
           <button type="button" data-age-confirm>Tenho +18 anos</button></div></div>}
       </div>
+      {standalone && slug && <ShareSheet slug={slug} name={config.profile.name} />}
       {standalone && whatsapp && <a className="pv-whatsapp-fixed" href={taggedHref(whatsapp.href, utmSource)} target="_blank" rel="noopener noreferrer" data-analytics-event={whatsapp.event} data-analytics-id={whatsapp.id} aria-label="Chamar no WhatsApp">
         <SiWhatsapp size={20} aria-hidden="true" />
         <span><strong>Chamar no WhatsApp</strong><small>resposta rápida · toca aqui</small></span>

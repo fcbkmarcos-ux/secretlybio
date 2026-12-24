@@ -105,6 +105,9 @@ function PublishSuccessDialog({ publicUrl, onClose }: { publicUrl: string; onClo
       <p>Compartilhe este endereço no Instagram, WhatsApp ou onde quiser. Ele continuará igual nas próximas atualizações.</p>
       {isRelativePath && <p role="note" className="form-error">Domínio público (PUBLIC_SITE_ORIGIN) não configurado: isto é só o caminho da página, não uma URL completa. Configure o domínio HTTPS real (veja o README) antes de compartilhar.</p>}
       <div className="publish-link-box"><code>{publicUrl}</code><button type="button" aria-label="Copiar link público" title="Copiar link" onClick={() => void copyLink()}><Copy size={16} /></button></div>
+      <div className="pv-share-sheet" style={{position:"static",boxShadow:"none",margin:"12px 0"}} role="menu" aria-label="Compartilhar">
+        {[["WhatsApp",`https://wa.me/?text=${encodeURIComponent(publicUrl)}`],["Telegram",`https://t.me/share/url?url=${encodeURIComponent(publicUrl)}`],["X",`https://twitter.com/intent/tweet?url=${encodeURIComponent(publicUrl)}`],["Facebook",`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(publicUrl)}`]].map(([label,href])=><a key={label} role="menuitem" href={href} target="_blank" rel="noopener noreferrer">{label}</a>)}
+      </div>
       <div className="publish-dialog-actions">
         <button type="button" className="toolbar-secondary" onClick={() => window.open(publicUrl, "_blank", "noopener,noreferrer")}><ExternalLink size={15} />ABRIR MINHA SECRET LY</button>
         <button type="button" className="toolbar-secondary" onClick={() => void shareLink()}><Share2 size={15} />COMPARTILHAR</button>

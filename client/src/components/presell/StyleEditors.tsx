@@ -170,7 +170,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
   const appearance = config.appearance;
   const update = <K extends keyof PresellConfig["appearance"]>(key: K, value: PresellConfig["appearance"][K]) => setConfig(current => ({ ...current, appearance: { ...current.appearance, [key]: value } }));
   const applyPreset = async (preset: typeof presets[number]) => {
-    if (!await confirm(`Aplicar o modelo “${preset.name}”? Altera cores, fontes, botões, cabeçalho e fundo. Seu perfil e seus blocos não mudam.`)) return;
+    if (!await confirm(`Aplicar o modelo ${preset.name}? A aparência atual (cores, fontes, botões, cabeçalho e fundo) é trocada pela do modelo. Seu perfil e seus blocos continuam como estão. Nada vai ao ar até você salvar.`)) return;
     setConfig(current => ({ ...current, appearance: { ...current.appearance, ...preset.settings, modelName: preset.name } }));
     toast.success(`Tema ${preset.name} aplicado.`);
   };
@@ -238,14 +238,15 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
               fixo em 50% 50% na página pública), então o slider confundia. */}
           {appearance.backgroundType === "linear" && <RangeField label="Direção do gradiente" value={appearance.gradientDirection} min={0} max={360} onChange={gradientDirection => update("gradientDirection", gradientDirection)} unit="°" />}
         </>}
-        <ColorField label="Cor de destaque" value={appearance.accent} onChange={accent => update("accent", accent)} />
-        <ColorField label="Cor complementar" value={appearance.accent2} onChange={accent2 => update("accent2", accent2)} />
-        <ColorField label="Cor do texto" value={appearance.textColor} onChange={textColor => update("textColor", textColor)} />
-        <ColorField label="Cor global dos botões" value={appearance.buttonColor} onChange={buttonColor => update("buttonColor", buttonColor)} />
+        <ColorField label="Destaque" value={appearance.accent} onChange={accent => update("accent", accent)} />
+        <ColorField label="Sobre o destaque" value={appearance.accent2} onChange={accent2 => update("accent2", accent2)} />
+        <ColorField label="Texto" value={appearance.textColor} onChange={textColor => update("textColor", textColor)} />
+        <ColorField label="Fundo do botão" value={appearance.buttonColor} onChange={buttonColor => update("buttonColor", buttonColor)} />
         <ColorField label="Cor de borda" value={appearance.borderColor} onChange={borderColor => update("borderColor", borderColor)} />
         <ColorField label="Cor global dos destaques" value={appearance.highlightColor} onChange={highlightColor => update("highlightColor", highlightColor)} />
-        <ColorField label="Texto secundário" value={appearance.secondaryTextColor} onChange={secondaryTextColor => update("secondaryTextColor", secondaryTextColor)} />
-        <ColorField label="Texto dos botões" value={appearance.buttonTextColor} onChange={buttonTextColor => update("buttonTextColor", buttonTextColor)} />
+        <ColorField label="Texto apagado" value={appearance.secondaryTextColor} onChange={secondaryTextColor => update("secondaryTextColor", secondaryTextColor)} />
+        <ColorField label="Texto do botão" value={appearance.buttonTextColor} onChange={buttonTextColor => update("buttonTextColor", buttonTextColor)} />
+        <ColorField label="Selo de verificado" value={appearance.verifiedColor} onChange={verifiedColor => update("verifiedColor", verifiedColor)} />
       </div>
       <p className="field-help">A cor global é aplicada aos botões e às bordas de destaque com herança ativada; os demais mantêm suas cores individuais.</p>
       {appearance.backgroundType === "image" && <>
@@ -279,11 +280,13 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           onSelect={backgroundImageUrl => setConfig(current => ({ ...current, appearance: { ...current.appearance, backgroundImageUrl, backgroundImagePositionX: 50, backgroundImagePositionY: 50, backgroundImageZoom: 1, backgroundImageRotation: 0, backgroundImageFlipX: false, backgroundImageFlipY: false, backgroundImageFitMode: "fill" } }))}
           onSelectExisting={backgroundImageUrl => setConfig(current => ({ ...current, appearance: { ...current.appearance, backgroundImageUrl, backgroundImagePositionX: 50, backgroundImagePositionY: 50, backgroundImageZoom: 1, backgroundImageRotation: 0, backgroundImageFlipX: false, backgroundImageFlipY: false, backgroundImageFitMode: "fill" } }))}
         />
-        <RangeField label="Escurecimento da imagem" value={appearance.brightness} min={0} max={1} step={0.01} onChange={brightness => update("brightness", brightness)} />
+        <RangeField label="Desfoque" value={appearance.backgroundBlur} min={0} max={40} onChange={backgroundBlur => update("backgroundBlur", backgroundBlur)} unit="px" />
+        <RangeField label="Escurecer" value={appearance.backgroundDarken} min={0} max={100} onChange={backgroundDarken => update("backgroundDarken", backgroundDarken)} unit="%" />
       </>}
       {appearance.backgroundType === "video" && <div className="editor-fields-grid">
         <Field label="Vídeo de fundo (URL MP4/WebM)" value={appearance.backgroundVideoUrl} maxLength={2048} placeholder="https://.../fundo.mp4" onChange={backgroundVideoUrl => update("backgroundVideoUrl", backgroundVideoUrl)} help="Toca mudo, em loop, atrás do conteúdo." />
-        <RangeField label="Escurecimento do vídeo" value={appearance.brightness} min={0} max={1} step={0.01} onChange={brightness => update("brightness", brightness)} />
+        <RangeField label="Desfoque" value={appearance.backgroundBlur} min={0} max={40} onChange={backgroundBlur => update("backgroundBlur", backgroundBlur)} unit="px" />
+        <RangeField label="Escurecer" value={appearance.backgroundDarken} min={0} max={100} onChange={backgroundDarken => update("backgroundDarken", backgroundDarken)} unit="%" />
       </div>}
     </Group>
     <Group title="Efeitos e superfícies" description="Ajustes leves que mantêm o texto legível em qualquer tema.">
@@ -351,6 +354,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
         ]} onChange={textFontSize => update("textFontSize", textFontSize)} />
         <Toggle label="Nome em negrito" checked={appearance.nameBold} onChange={nameBold => update("nameBold", nameBold)} />
+        <Toggle label="Nome em caixa alta" checked={appearance.nameUppercase} onChange={nameUppercase => update("nameUppercase", nameUppercase)} />
+        <ColorField label="Cor do nome" value={config.textStyles.name.color} onChange={color => setConfig(c => ({ ...c, textStyles: { ...c.textStyles, name: { ...c.textStyles.name, color } } }))} />
         <Toggle label="Selo de verificado ao lado do nome" checked={config.profile.showVerified}
           onChange={showVerified => setConfig(c => ({ ...c, profile: { ...c.profile, showVerified } }))} />
         <Toggle label="Rodapé LinkMach · MachBox" checked={appearance.showMachBoxSeal} onChange={showMachBoxSeal => update("showMachBoxSeal", showMachBoxSeal)} />
@@ -404,6 +409,9 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           { value: "fade", label: "Aparecer" }, { value: "stagger", label: "Um a um" },
         ]} onChange={blockEntry => update("blockEntry", blockEntry)} />
         <Toggle label="Seta no botão" checked={appearance.buttonArrow} onChange={buttonArrow => update("buttonArrow", buttonArrow)} />
+        <ColorField label="Cor da sombra" value={appearance.buttonShadowColor} onChange={buttonShadowColor => update("buttonShadowColor", buttonShadowColor)} />
+        <Toggle label="Texto em caixa alta" checked={appearance.buttonUppercase} onChange={buttonUppercase => update("buttonUppercase", buttonUppercase)} />
+        <Toggle label="Brilho nos botões" checked={appearance.buttonShine} onChange={buttonShine => update("buttonShine", buttonShine)} />
       </div>
     </Group>}
     {/* "Restaurar tema padrão" foi removido: aplicar o preset Midnight Blue
