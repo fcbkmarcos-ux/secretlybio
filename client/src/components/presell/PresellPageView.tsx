@@ -542,7 +542,9 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
     }
     case "handle": return profile.visibility.handle && profile.handle.trim() ? <div key={id} className="handle" style={textStyle(config.textStyles.handle)}>{profile.handle}</div> : null;
     case "subtitle": return profile.visibility.subtitle && profile.subtitle.trim() ? <p key={id} className="pv-subtitle" style={textStyle(config.textStyles.subtitle)}>{profile.subtitle}</p> : null;
-    case "description": return profile.visibility.description && profile.description.trim() ? <p key={id} className="bio" style={textStyle(config.textStyles.description)}>{profile.description}</p> : null;
+    // Bio como digitada (Orion): Enter vira quebra de linha na prévia e na
+    // pública, sempre — sem depender do interruptor antigo preserveLineBreaks.
+    case "description": return profile.visibility.description && profile.description.trim() ? <p key={id} className="bio" style={{ ...textStyle(config.textStyles.description), whiteSpace: "pre-line" }}>{profile.description}</p> : null;
     case "socials": return profile.visibility.socials ? <PublicSocials key={id} config={config} utmSource={opts?.utmSource} /> : null;
     case "buttons": return profile.visibility.buttons ? <PublicButtons key={id} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} /> : null;
     case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;

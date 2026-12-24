@@ -143,7 +143,7 @@ function previewDemoPage() {
 }
 
 const COUNTRY_LANGS: Record<string, string[]> = { BR:["pt"], PT:["pt"], AO:["pt"], MZ:["pt"], CV:["pt"], US:["en"], GB:["en"], CA:["en","fr"], AU:["en"], NZ:["en"], ES:["es"], MX:["es"], AR:["es"], CO:["es"], CL:["es"], PE:["es"], FR:["fr"], DE:["de"], IT:["it"], NL:["nl"], JP:["ja"], KR:["ko"], CN:["zh"], IN:["hi","en"] };
-function protectionBlock(req: Request, config: { protection: { botFilter: string; allowedCountries: string; blockedCountries: string; countryFilterEnabled?: boolean; countryMode?: string; checkBrowserLanguage?: boolean; blockDestination?: string; botDestination?: string; scheduleEnabled: boolean; scheduleDays: string; scheduleStart: string; scheduleEnd: string; expiresAt: string } }): { message: string; destination: string } | null {
+function protectionBlock(req: Request, config: { protection: { botFilter: string; allowedCountries: string; blockedCountries: string; countryFilterEnabled?: boolean; countryMode?: string; checkBrowserLanguage?: boolean; blockDestination?: string; blockRedirectUrl?: string; botDestination?: string; scheduleEnabled: boolean; scheduleDays: string; scheduleStart: string; scheduleEnd: string; expiresAt: string } }): { message: string; destination: string } | null {
   const p = config.protection; const ua = String(req.headers["user-agent"] || "");
   if (p.expiresAt && Date.now() > new Date(p.expiresAt).getTime()) return { message: "Esta página expirou.", destination: "block-page" };
   const bot = /bot|crawler|spider|headless|curl|wget|python-requests/i.test(ua);
@@ -271,7 +271,10 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       }
       const blocked = protectionBlock(req, page.publishedConfig);
       if (blocked) {
-        if (blocked.destination === "not-found") {
+        const redirectUrl = page.publishedConfig.protection.blockRedirectUrl;
+        if (blocked.destination === "redirect" && redirectUrl && /^https:\/\//i.test(redirectUrl)) {
+          res.status(302).set({ "Cache-Control": "no-store", Location: redirectUrl }).send();
+        } else if (blocked.destination === "not-found") {
           res.status(404).set({ "Cache-Control": "no-store" }).type("html").send(renderPublicErrorDocument("Página não encontrada | LinkMach", "Esta página não existe ou não está publicada. Confira o endereço ou volte ao LinkMach.", stylesheetHref, 404));
         } else {
           res.status(403).set({ "Cache-Control": "no-store" }).type("html").send(blockPageDocument(stylesheetHref, page.publishedConfig.profile.name, page.publishedConfig.profile.avatar.url));

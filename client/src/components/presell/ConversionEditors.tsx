@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { Check, Search, X } from "lucide-react";
 import type { PresellConfig } from "@shared/presell";
+import { countryName, formatCountryCodes, parseCountryCodes, searchCountries } from "@shared/countries";
 import type { ConfigSetter } from "./editor-utils";
 import { ColorField, Field, Group, SelectField, Toggle } from "./EditorControls";
 
@@ -68,6 +71,40 @@ const COUNTRY_SHORTCUTS: Array<[string, string]> = [
   ["Oceania", "AU, NZ, PG, FJ, SB, VU, NC, PF, WS, TO, KI, FM, MH, PW, NR, TV"],
 ];
 
+/** Seleção visual de países (Orion): busca, chips dos escolhidos e lista
+ * país a país. Por baixo continua a string de códigos que o servidor lê. */
+function CountryPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const selected = parseCountryCodes(value);
+  const toggle = (code: string) =>
+    onChange(formatCountryCodes(selected.includes(code) ? selected.filter(c => c !== code) : [...selected, code]));
+  const results = searchCountries(query);
+  return <div className="country-picker">
+    <span className="country-picker-label">Países</span>
+    <div className="country-chips">
+      {selected.map(code => <span key={code} className="country-chip">{countryName(code)}
+        <button type="button" aria-label={`Remover ${countryName(code)}`} onClick={() => toggle(code)}><X size={13} /></button>
+      </span>)}
+      <label className="country-search"><Search size={15} />
+        <input value={query} placeholder="Buscar país" aria-label="Buscar país"
+          onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} />
+      </label>
+    </div>
+    {open && <div className="country-list" role="listbox" aria-label="Países">
+      {results.map(country => {
+        const active = selected.includes(country.code);
+        return <button key={country.code} type="button" role="option" aria-selected={active}
+          className={active ? "country-option selected" : "country-option"} onClick={() => toggle(country.code)}>
+          <span>{country.name}</span>{active && <Check size={15} />}
+        </button>;
+      })}
+      {results.length === 0 && <p className="country-empty">Nenhum país encontrado.</p>}
+    </div>}
+    <small className="field-help">{selected.length === 0 ? "Nenhum país escolhido ainda." : `${selected.length} ${selected.length === 1 ? "país escolhido" : "países escolhidos"}.`}</small>
+  </div>;
+}
+
 export function ProtectionEditor({ config, setConfig }: { config: PresellConfig; setConfig: ConfigSetter }) {
   const p = config.protection;
   const update = <K extends keyof typeof p>(key: K, value: (typeof p)[K]) =>
@@ -96,16 +133,22 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
     <p className="field-help">A prova dura menos de um segundo e aparece uma vez a cada 12 horas. A prévia de link continua funcionando.</p>
     <Toggle label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
     {p.countryFilterEnabled && <>
+      <div className="country-mode" role="group" aria-label="Quem pode entrar">
+        <span>Quem pode entrar</span>
+        <div>
+          <button type="button" className={p.countryMode === "allow" ? "selected" : ""} aria-pressed={p.countryMode === "allow"} onClick={() => update("countryMode", "allow")}>Só estes países</button>
+          <button type="button" className={p.countryMode === "block" ? "selected" : ""} aria-pressed={p.countryMode === "block"} onClick={() => update("countryMode", "block")}>Todos, menos estes</button>
+        </div>
+      </div>
+      <CountryPicker value={p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries}
+        onChange={v => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", v)} />
       <div className="editor-fields-grid">
-        <SelectField label="Quem pode entrar" value={p.countryMode} options={[
-          { value: "allow", label: "Só estes países" },
-          { value: "block", label: "Todos, menos estes" },
-        ]} onChange={v => update("countryMode", v)} />
         <SelectField label="Quem for de outro país" value={p.blockDestination} options={[
-          { value: "block-page", label: "Vá à página de bloqueio" },
-          { value: "not-found", label: "Mostrar página não encontrada" },
+          { value: "block-page", label: "Mostrar outra página" },
+          { value: "redirect", label: "Mandar para outro endereço" },
+          { value: "not-found", label: "Bloquear" },
         ]} onChange={v => update("blockDestination", v)} />
-        <Field label={p.countryMode === "allow" ? "Países permitidos (BR, PT…)" : "Países bloqueados (BR, PT…)"} value={p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries} maxLength={500} onChange={v => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", v.toUpperCase())} help="Códigos de 2 letras separados por vírgula. Atalhos abaixo preenchem a lista." />
+        {p.blockDestination === "redirect" && <Field label="Endereço" value={p.blockRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("blockRedirectUrl", v.trim())} help="Quem for de outro país vai para este endereço." />}
       </div>
       <div className="country-shortcuts" role="group" aria-label="Atalhos de países">
         {COUNTRY_SHORTCUTS.map(([label, codes]) => <button key={label} type="button" className="subtle-action" onClick={() => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", codes)}>{label}</button>)}
