@@ -89,17 +89,17 @@ function LineChart({ daily }: { daily: Array<{ date: string; views: number; clic
         <line x1={padX} x2={width - 12} y1={yAt(max * fraction)} y2={yAt(max * fraction)} stroke="#262626" strokeWidth="1" />
         <text x={padX - 6} y={yAt(max * fraction) + 4} textAnchor="end" fontSize="10" fill="#a1a1aa">{Math.round(max * fraction)}</text>
       </g>)}
-      <polyline points={points("views")} fill="none" stroke="#00c389" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      <polyline points={points("clicks")} fill="none" stroke="#d4d4d8" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={points("views")} fill="none" stroke="#7c5cff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={points("clicks")} fill="none" stroke="#22c55e" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {daily.map((day, index) => <g key={day.date}>
-        <circle cx={xAt(index)} cy={yAt(day.views)} r="3.5" fill="#00c389" />
-        <circle cx={xAt(index)} cy={yAt(day.clicks)} r="3.5" fill="#d4d4d8" />
+        <circle cx={xAt(index)} cy={yAt(day.views)} r="3.5" fill="#7c5cff" />
+        <circle cx={xAt(index)} cy={yAt(day.clicks)} r="3.5" fill="#22c55e" />
         {index % labelEvery === 0 && <text x={xAt(index)} y={height - 8} textAnchor="middle" fontSize="10" fill="#a1a1aa">{formatDay(day.date)}</text>}
       </g>)}
     </svg>
     <div className="analytics-legend">
-      <span><i style={{ background: "#00c389" }} />Views</span>
-      <span><i style={{ background: "#d4d4d8" }} />Cliques</span>
+      <span><i style={{ background: "#7c5cff" }} />Visitas</span>
+      <span><i style={{ background: "#22c55e" }} />Cliques</span>
     </div>
   </div>;
 }
@@ -149,26 +149,27 @@ function DeviceBars({ items }: { items: Array<{ key: string; events: number; per
 }
 
 /** Visão geral do analytics de todas as páginas do dono (dashboard). */
-export function AnalyticsOverview() {
+export function AnalyticsOverview({ pageCount = 0, onCreate }: { pageCount?: number; onCreate?: () => void }) {
   const [days, setDays] = useState<Days>(30);
   const overview = trpc.presell.analytics.overview.useQuery({ days }, { refetchOnWindowFocus: false });
   const leadsCounts = trpc.presell.leads.counts.useQuery(undefined, { refetchOnWindowFocus: false });
   const data = overview.data;
   const totalLeads = (leadsCounts.data ?? []).reduce((sum, item) => sum + item.count, 0);
   return <section className="analytics-section" aria-label="Analytics das páginas">
-    <div className="pages-section-heading">
-      <div><h2>Analytics</h2><p>Views e cliques das suas páginas publicadas — só contagens, sem dados de visitantes.</p></div>
-      <DaysToggle days={days} onChange={setDays} />
+    <div className="pages-section-heading orion-dash-heading">
+      <div><h2>Link bio</h2><p>Visualizações e cliques das suas páginas — só contagens, sem dados de visitantes.</p></div>
+      <div className="orion-dash-actions"><DaysToggle days={days} onChange={setDays} />{onCreate && <button type="button" className="studio-primary" onClick={onCreate}>+ Criar página ({pageCount}/10)</button>}</div>
     </div>
     {overview.isLoading ? <div className="dashboard-empty"><span className="loading-spinner" />Carregando analytics…</div>
       : overview.error ? <div className="dashboard-error" role="alert"><strong>Não foi possível carregar o analytics.</strong><p>{overview.error.message}</p></div>
       : <>
-        <div className="metric-grid analytics-metrics" aria-label="Totais do período">
-          <article className="metric-card"><span>VIEWS NO PERÍODO</span><strong>{data?.totalViews ?? 0}</strong><small>Carregamentos da página pública</small></article>
-          <article className="metric-card"><span>CLIQUES NO PERÍODO</span><strong className="metric-live">{data?.totalClicks ?? 0}</strong><small>Botões, redes e destaques</small></article>
-          <article className="metric-card"><span>TAXA DE CLIQUE</span><strong>{data && data.totalViews > 0 ? percent(data.totalClicks / data.totalViews) : "—"}</strong><small>Cliques por view no período</small></article>
-          <article className="metric-card"><span>LEADS CAPTURADOS</span><strong className="metric-live">{leadsCounts.isLoading ? "—" : totalLeads}</strong><small>Nome + WhatsApp enviados no total</small></article>
+        <div className="metric-grid analytics-metrics orion-dash-cards" aria-label="Totais do período">
+          <article className="metric-card"><span>👁 VISUALIZAÇÕES</span><strong>{data?.totalViews ?? 0}</strong><small>Últimos {days} dias</small></article>
+          <article className="metric-card"><span>🖱 CLIQUES</span><strong className="metric-live">{data?.totalClicks ?? 0}</strong><small>Botões, redes e destaques</small></article>
+          <article className="metric-card"><span>🎯 CONVERSÃO</span><strong>{data && data.totalViews > 0 ? percent(data.totalClicks / data.totalViews) : "—"}</strong><small>Cliques por visualização</small></article>
+          <article className="metric-card"><span>🔗 PÁGINAS</span><strong>{pageCount}</strong><small>{leadsCounts.isLoading ? "—" : totalLeads} leads capturados</small></article>
         </div>
+        <div className="analytics-card orion-traffic"><h3>Tráfego do período</h3><p className="muted-text">Visitas × cliques por dia.</p>{data?.daily?.length ? <LineChart daily={data.daily} /> : <p className="muted-text">Sem dados ainda.</p>}</div>
         <p className="analytics-note">Localização não coletada por privacidade: sem IP, não há país ou cidade — só origem (UTM/referrer) e dispositivo.</p>
         {data?.topLinks && data.topLinks.length > 0 && <div className="analytics-card analytics-overview-top">
           <h3>Top Links — todas as páginas</h3>

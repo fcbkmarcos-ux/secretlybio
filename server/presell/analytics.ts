@@ -366,7 +366,7 @@ export async function getAnalyticsOverview(
   ownerId: number,
   days: 7 | 30,
   now = new Date(),
-): Promise<{ days: number; totalViews: number; totalClicks: number; clickRate: number; topLinks: AnalyticsTopLink[]; pages: AnalyticsOverviewPage[] }> {
+): Promise<{ days: number; totalViews: number; totalClicks: number; clickRate: number; daily: AnalyticsDay[]; topLinks: AnalyticsTopLink[]; pages: AnalyticsOverviewPage[] }> {
   const pages = await listOwnedPages(ownerId);
   const summaries = await Promise.all(
     pages.map(async page => {
@@ -380,6 +380,7 @@ export async function getAnalyticsOverview(
         clicks: summary.totalClicks,
         clickRate: clickRate(summary.totalClicks, summary.totalViews),
         topLinks: summary.topLinks,
+        daily: summary.daily,
       };
     }),
   );
@@ -400,14 +401,20 @@ export async function getAnalyticsOverview(
     .map(link => ({ ...link, clickRate: clickRate(link.clicks, totalViews) }))
     .sort((a, b) => b.clicks - a.clicks || a.label.localeCompare(b.label))
     .slice(0, 10);
+  const dailyMap = new Map<string, AnalyticsDay>();
+  for (const page of summaries) for (const day of page.daily) {
+    const entry = dailyMap.get(day.date) ?? { date: day.date, views: 0, clicks: 0 };
+    entry.views += day.views; entry.clicks += day.clicks; dailyMap.set(day.date, entry);
+  }
   return {
     days,
+    daily: [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
     totalViews,
     totalClicks,
     clickRate: clickRate(totalClicks, totalViews),
     topLinks,
     pages: summaries
-      .map(({ topLinks: _ignored, ...page }) => page)
+      .map(({ topLinks: _ignored, daily: _daily, ...page }) => page)
       .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name)),
   };
 }

@@ -41,8 +41,8 @@ const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutD
   { id: "content", title: "Blocos", Icon: ArrowUpRight, summary: "11 tipos de bloco, até 30 no total" },
   { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Modelos, cores, fundo, cabeçalho e botões" },
   { id: "leads", title: "Leads", Icon: Users, summary: "Captura, contatos e teste A/B" },
-  { id: "protection", title: "Proteção", Icon: ShieldCheck, summary: "+18, senha e filtros" },
   { id: "settings", title: "Endereço e SEO", Icon: ShieldCheck, summary: "Endereço, QR, domínio, SEO e pixels" },
+  { id: "protection", title: "Proteção", Icon: ShieldCheck, summary: "+18, senha e filtros" },
 ];
 
 function deviceWidth(mode: PreviewMode) {

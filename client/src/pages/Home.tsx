@@ -96,6 +96,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newSlug, setNewSlug] = useState("");
   const utils = trpc.useUtils();
   const pagesQuery = trpc.presell.pages.list.useQuery(undefined, { enabled: auth.isAuthenticated, refetchOnWindowFocus: false });
   const storageQuery = trpc.presell.storage.status.useQuery(undefined, { enabled: auth.isAuthenticated, refetchOnWindowFocus: false });
@@ -103,9 +104,9 @@ export default function Home() {
   const createPage = trpc.presell.pages.create.useMutation({
     onSuccess: async page => {
       await utils.presell.pages.list.invalidate();
-      toast.success("Presell criada e salva no banco.");
+      toast.success("Página criada. Agora é só montar.");
       setShowCreate(false);
-      setNewName("");
+      setNewName(""); setNewSlug("");
       setCreateTemplate("blank");
       setLocation(`/editor/${page.id}`);
     },
@@ -162,7 +163,7 @@ export default function Home() {
 
   const create = () => {
     if (!newName.trim()) return toast.error("Dê um nome à sua nova presell.");
-    if (createTemplate === "blank") createPage.mutate({ name: newName.trim() });
+    if (createTemplate === "blank") createPage.mutate({ name: newName.trim(), slug: newSlug.trim() || undefined });
     else createFromTemplate.mutate({ name: newName.trim(), template: createTemplate });
   };
   const creating = createPage.isPending || createFromTemplate.isPending;
@@ -190,18 +191,10 @@ export default function Home() {
       </header>
 
       <div className="dashboard-content">
-        <div className="dashboard-title-row"><div><p className="eyebrow">LINKMACH · MACHBOX</p><h1>Minhas presells</h1><p className="dashboard-subtitle">Crie, organize e publique páginas independentes da sua conta.</p></div><div className="dashboard-user-mark"><span>{initials(auth.user?.name)}</span><strong>{auth.user?.name || "Sua conta"}</strong></div></div>
+        <div className="dashboard-title-row"><div><p className="eyebrow">LINKMACH · MACHBOX</p><h1>{new Date().getHours() < 12 ? "Bom dia" : new Date().getHours() < 18 ? "Boa tarde" : "Boa noite"}, {(auth.user?.name || "dex").split(" ")[0]}</h1><p className="dashboard-subtitle">{new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date())} · Suas páginas de links num lugar só.</p></div><div className="dashboard-user-mark"><span>{initials(auth.user?.name)}</span><strong>{auth.user?.name || "Sua conta"}</strong></div></div>
 
-        <section className="metric-grid" aria-label="Resumo das presells">
-          <article className="metric-card"><span>TOTAL DE PÁGINAS</span><strong>{pagesQuery.isLoading || pagesQuery.error ? "—" : pages.length}</strong><small>Presells independentes</small></article>
-          <article className="metric-card"><span>PUBLICADAS</span><strong className="metric-live">{pagesQuery.isLoading || pagesQuery.error ? "—" : publishedCount}</strong><small>Visíveis na URL pública</small></article>
-          <article className="metric-card"><span>RASCUNHOS</span><strong>{pagesQuery.isLoading || pagesQuery.error ? "—" : draftCount}</strong><small>Privados até você publicar</small></article>
-          <article className="metric-card"><span>ÚLTIMA ALTERAÇÃO</span><strong className="metric-date">{pagesQuery.isLoading || pagesQuery.error ? "—" : dateLabel(lastUpdated)}</strong><small>Dados salvos no banco</small></article>
-          <article className="metric-card"><span>ÚLTIMA PUBLICAÇÃO</span><strong className="metric-date">{pagesQuery.isLoading || pagesQuery.error ? "—" : dateLabel(lastPublished)}</strong><small>Última versão colocada no ar</small></article>
-          <article className="metric-card"><span>ARMAZENAMENTO {storageQuery.data?.provider === "Cloudinary" ? "CLOUDINARY" : "LOCAL"}</span><strong className="metric-date">{storageLabel}</strong><small>{storageQuery.data?.configured ? storageQuery.data?.provider === "Cloudinary" ? "Armazenamento Cloudinary ativo." : "Armazenamento local ativo." : storageQuery.error ? "Estado do serviço não verificado." : "Armazenamento local indisponível."}</small></article>
-        </section>
 
-        <AnalyticsOverview />
+        <AnalyticsOverview pageCount={pages.length} onCreate={() => setShowCreate(true)} />
 
         <section id="my-pages" className="pages-section">
           <div className="pages-section-heading"><div><h2>Suas páginas</h2><p>Edite rascunhos sem alterar uma publicação ativa.</p></div><button type="button" className="studio-secondary" onClick={() => void pagesQuery.refetch()} disabled={pagesQuery.isFetching}><ArrowDownRight size={15} />Atualizar lista</button></div>
@@ -221,6 +214,6 @@ export default function Home() {
 
     {duplicateTarget && <div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDuplicateTarget(null); }}><section className="create-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-title"><button type="button" className="dialog-close" aria-label="Fechar" onClick={() => setDuplicateTarget(null)}>×</button><div className="dialog-icon"><Copy size={19} /></div><p className="eyebrow">DUPLICAR PRESELL</p><h2 id="duplicate-title">Copiar “{duplicateTarget.name}”?</h2><p>A cópia nasce como rascunho, independente da original. Os leads nunca são copiados.</p><label className="toggle-field"><div><strong>Levar os dados de analytics junto</strong><small>Desligado, a cópia começa com analytics zerado.</small></div><button type="button" role="switch" aria-checked={duplicateCopyAnalytics} aria-label="Levar os dados de analytics junto" className={`toggle ${duplicateCopyAnalytics ? "on" : ""}`} onClick={() => setDuplicateCopyAnalytics(value => !value)}><i /></button></label><div className="dialog-actions"><button type="button" className="studio-secondary" onClick={() => setDuplicateTarget(null)}>Cancelar</button><button type="button" className="studio-primary" disabled={duplicatePage.isPending} onClick={() => duplicatePage.mutate({ pageId: duplicateTarget.id, copyAnalytics: duplicateCopyAnalytics })}>{duplicatePage.isPending ? "Copiando…" : "Criar cópia"}<ArrowUpRight size={15} /></button></div></section></div>}
 
-    {showCreate && <div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowCreate(false); }}><section className="create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-page-title"><button type="button" className="dialog-close" aria-label="Fechar" onClick={() => setShowCreate(false)}>×</button><div className="dialog-icon"><Plus size={19} /></div><p className="eyebrow">NOVA PÁGINA</p><h2 id="create-page-title">Dê nome à sua presell</h2><p>Ela começa como rascunho privado. O endereço pode ser ajustado antes de publicar.</p><label className="field"><span>Nome interno</span><input autoFocus value={newName} maxLength={160} onChange={event => setNewName(event.target.value)} onKeyDown={event => { if (event.key === "Enter") create(); }} placeholder="Ex.: Portfólio de design" /></label><div className="dialog-actions"><button type="button" className="studio-secondary" onClick={() => setShowCreate(false)}>Cancelar</button><button type="button" className="studio-primary" disabled={createPage.isPending || !newName.trim()} onClick={create}>{createPage.isPending ? "Criando…" : "Criar rascunho"}<ArrowUpRight size={15} /></button></div></section></div>}
+    {showCreate && <div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowCreate(false); }}><section className="create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-page-title"><button type="button" className="dialog-close" aria-label="Fechar" onClick={() => setShowCreate(false)}>×</button><div className="dialog-icon"><Plus size={19} /></div><p className="eyebrow">NOVA PÁGINA</p><h2 id="create-page-title">Criar página de bio</h2><p>Ela começa como rascunho privado. O endereço pode ser ajustado antes de publicar.</p><label className="field"><span>Nome</span><input autoFocus value={newName} maxLength={160} onChange={event => setNewName(event.target.value)} onKeyDown={event => { if (event.key === "Enter") create(); }} placeholder="Ex.: secreto free" /></label><label className="field"><span>Endereço</span><span className="slug-prefix">secretlybio.vercel.app/p/</span><input value={newSlug} maxLength={120} onChange={event => setNewSlug(event.target.value)} onKeyDown={event => { if (event.key === "Enter") create(); }} placeholder="seu-endereco" /></label><div className="dialog-actions"><button type="button" className="studio-secondary" onClick={() => setShowCreate(false)}>Cancelar</button><button type="button" className="studio-primary" disabled={createPage.isPending || !newName.trim()} onClick={create}>{creating ? "Criando…" : "Criar e montar"}<ArrowUpRight size={15} /></button></div></section></div>}
   </div>;
 }
