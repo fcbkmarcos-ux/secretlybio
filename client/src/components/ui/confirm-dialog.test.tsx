@@ -13,7 +13,7 @@ const testButton: PresellButton = {
   internalName: "Botão de teste",
   title: "Fale comigo",
   description: "",
-  url: "https://example.com/contato", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
+  url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
   icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
   iconPosition: "right",
   enabled: true,

@@ -29,6 +29,33 @@ function taggedHref(raw: string, utmSource?: UtmSource | null): string | undefin
   return withUtm(safe, utmSource);
 }
 
+const GOOGLE_FONTS: Record<string, string> = {
+  Inter: "Inter:wght@400;600;700;800", "DM Sans": "DM+Sans:wght@400;600;700", Poppins: "Poppins:wght@400;600;700;800",
+  Montserrat: "Montserrat:wght@400;600;700;800", Roboto: "Roboto:wght@400;500;700", "Space Grotesk": "Space+Grotesk:wght@400;600;700",
+  Sora: "Sora:wght@400;600;700;800", Outfit: "Outfit:wght@400;600;700;800", Manrope: "Manrope:wght@400;600;700;800",
+  Syne: "Syne:wght@600;700;800", Oswald: "Oswald:wght@500;600;700", "Bebas Neue": "Bebas+Neue", Anton: "Anton",
+  "Archivo Black": "Archivo+Black", "Space Mono": "Space+Mono:wght@400;700", "DM Mono": "DM+Mono:wght@400;500",
+  Playfair: "Playfair+Display:wght@500;700;800", "Playfair Display": "Playfair+Display:wght@500;700;800",
+  Lora: "Lora:wght@400;600;700", Fraunces: "Fraunces:wght@500;700;900", "Instrument Serif": "Instrument+Serif",
+  Caveat: "Caveat:wght@600;700", Pacifico: "Pacifico", "Permanent Marker": "Permanent+Marker",
+};
+export function fontFamilyCss(font: string): string {
+  if (font === "Do sistema" || font === "system-ui") return "system-ui, sans-serif";
+  if (font === "serif") return "Georgia, serif";
+  if (font === "Playfair") return "'Playfair Display', Georgia, serif";
+  return `'${font}', sans-serif`;
+}
+function useGoogleFonts(fonts: string[]) {
+  const key = [...new Set(fonts)].sort().join("|");
+  useEffect(() => {
+    const families = key.split("|").map(f => GOOGLE_FONTS[f]).filter(Boolean);
+    if (!families.length) return;
+    const id = "linkmach-google-fonts";
+    let link = document.getElementById(id) as HTMLLinkElement | null;
+    if (!link) { link = document.createElement("link"); link.id = id; link.rel = "stylesheet"; document.head.appendChild(link); }
+    link.href = `https://fonts.googleapis.com/css2?${families.map(f => `family=${f}`).join("&")}&display=swap`;
+  }, [key]);
+}
 function safeHref(raw: string): string | undefined {
   if (!raw) return undefined;
   try {
@@ -49,7 +76,7 @@ function cssUrl(raw: string): string {
 function textStyle(style: TextStyle): CSSProperties {
   return {
     color: style.inheritGlobalColor ? "var(--pv-global-text-color)" : style.color,
-    fontFamily: style.inheritGlobalFont ? "var(--pv-global-font-family)" : `'${style.fontFamily}', sans-serif`,
+    fontFamily: style.inheritGlobalFont ? "var(--pv-global-font-family)" : fontFamilyCss(style.fontFamily),
     fontSize: `${style.fontSize}px`,
     fontWeight: style.fontWeight,
     textAlign: style.alignment,
@@ -99,7 +126,7 @@ function pageBackground(config: PresellConfig): CSSProperties {
     color: appearance.textColor,
     border: `1px solid ${appearance.borderColor}`,
     boxShadow: pageShadows,
-    fontFamily: `'${appearance.fontFamily}', sans-serif`,
+    fontFamily: fontFamilyCss(appearance.fontFamily),
     fontSize: `${appearance.fontSize}px`,
     fontWeight: appearance.fontWeight,
     lineHeight: appearance.lineHeight,
@@ -108,7 +135,7 @@ function pageBackground(config: PresellConfig): CSSProperties {
     "--accent2": appearance.accent2,
     "--page": appearance.backgroundColor,
     "--pv-global-text-color": appearance.textColor,
-    "--pv-global-font-family": appearance.fontFamily,
+    "--pv-global-font-family": fontFamilyCss(appearance.fontFamily),
     "--pv-highlight-color": appearance.highlightColor,
     "--pv-opacity": appearance.opacity,
     "--pv-transparency": appearance.transparency,
@@ -213,7 +240,7 @@ function AutoClickBadge({ seconds, href, preview }: { seconds: number; href?: st
 }
 function PublicButtons({ config, utmSource, abVariant, preview }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean }) {
   const now = Date.now();
-  const items = config.buttons.filter(item => item.enabled && item.visible && item.title.trim() && safeHref(buttonDestination(item))
+  const items = config.buttons.filter(item => item.enabled && item.visible && item.title.trim() && (item.destinationType === "copy" ? item.copyText.trim().length > 0 : safeHref(buttonDestination(item)))
     && (item.visibleFrom === "any" || (item.visibleFrom === "direct" ? !utmSource : utmSource === item.visibleFrom))
     && (!item.showFrom || now >= new Date(item.showFrom).getTime())
     && (!item.showUntil || now <= new Date(item.showUntil).getTime()));
@@ -267,7 +294,7 @@ function PublicButtons({ config, utmSource, abVariant, preview }: { config: Pres
       };
       return <a
         className={`public-cta pv-button ${item.featured ? "pv-button-featured" : ""} pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left ${config.appearance.buttonShine ? "pv-button-shine" : ""}`}
-        key={item.id} href={taggedHref(buttonDestination(item), utmSource)} target={item.openInNewTab ? "_blank" : undefined}
+        key={item.id} href={item.destinationType === "copy" ? undefined : taggedHref(buttonDestination(item), utmSource)} target={item.destinationType !== "copy" && item.openInNewTab ? "_blank" : undefined} onClick={item.destinationType === "copy" ? event => { event.preventDefault(); void navigator.clipboard?.writeText(item.copyText); toast.success("Texto copiado."); } : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
@@ -508,7 +535,7 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
       if (!isSectionVisible(config, "name")) return null;
       const hasPublicName = profile.visibility.name && config.textStyles.name.visible && profile.name.trim();
       const headingStyle = { ...textStyle({ ...config.textStyles.name, visible: true }),
-        fontFamily: `'${config.appearance.nameFontFamily}', sans-serif`,
+        fontFamily: fontFamilyCss(config.appearance.nameFontFamily),
         fontSize: `${config.appearance.nameFontSize === "small" ? 22 : config.appearance.nameFontSize === "large" ? 36 : 28}px`,
         fontWeight: config.appearance.nameBold ? 800 : 500, textTransform: config.appearance.nameUppercase ? "uppercase" as const : undefined };
       return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}{hasPublicName && profile.showVerified && <span className="pv-verified" aria-label="Verificado" title="Verificado">✓</span>}</h1>;
@@ -562,6 +589,7 @@ function ShareSheet({ slug, name }: { slug: string; name: string }) {
 }
 
 export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
+  useGoogleFonts([config.appearance.nameFontFamily, config.appearance.fontFamily]);
   const order = config.layout.sectionOrder.includes("blocks") ? config.layout.sectionOrder
     : [...config.layout.sectionOrder.filter(id => id !== "footer"), "blocks" as const, ...(config.layout.sectionOrder.includes("footer") ? ["footer" as const] : [])];
   const orderedSections = order.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError, preview }));

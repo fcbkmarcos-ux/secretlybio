@@ -56,10 +56,11 @@ function blocksScript(copyProtection: boolean): string {
   ${copyProtection ? 'document.addEventListener("contextmenu",function(e){e.preventDefault();});document.addEventListener("selectstart",function(e){e.preventDefault();});' : ""}
   }catch(e){}})();</script>`;
 }
-function trackingScript(gaId: string, pixelId: string): string {
+function trackingScript(gaId: string, pixelId: string, tiktokPixelId = ""): string {
   let out = "";
   if (/^G-[A-Z0-9]+$/i.test(gaId)) out += `<script async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","${gaId}");</script>`;
   if (/^\d+$/.test(pixelId)) out += `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");fbq("init","${pixelId}");fbq("track","PageView");</script>`;
+  if (/^[A-Za-z0-9]+$/.test(tiktokPixelId)) out += `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load("${tiktokPixelId}");ttq.page()}(window,document,"ttq");</script>`;
   return out;
 }
 function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false, extra = "", faviconUrl = ""): string {
@@ -130,7 +131,7 @@ function previewDemoPage() {
   ];
   config.buttons = [
     {
-      id: "demo-contact", internalName: "Contato", title: "Vamos conversar", description: "Agende uma conversa sobre seu próximo projeto", url: "https://example.com/contato", destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right", enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
+      id: "demo-contact", internalName: "Contato", title: "Vamos conversar", description: "Agende uma conversa sobre seu próximo projeto", url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right", enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
       style: { backgroundType: "gradient", backgroundColor: "#d49cff", gradientStart: "#d49cff", gradientEnd: "#ff7eb6", textColor: "#21132c", width: "full", height: 52, fontSize: 13, fontWeight: 700, borderRadius: 12, borderColor: "#59495f", borderWidth: 1, shadow: 16, glow: 12, animation: "none", marginTop: 0, marginBottom: 0 },
     },
   ];
@@ -294,7 +295,7 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       const leadSubmitted = req.query.lead === "ok";
       const leadError = req.query.lead === "erro";
       const body = renderToStaticMarkup(createElement(PresellPageView, { config: page.publishedConfig, standalone: true, slug: page.slug, utmSource, abVariant, leadSubmitted, leadError }));
-      const extra = blocksScript(page.publishedConfig.protection.copyProtection) + trackingScript(page.publishedConfig.seo.gaId, page.publishedConfig.seo.metaPixelId);
+      const extra = blocksScript(page.publishedConfig.protection.copyProtection) + trackingScript(page.publishedConfig.seo.gaId, page.publishedConfig.seo.metaPixelId, page.publishedConfig.seo.tiktokPixelId);
       const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }, false, extra, page.publishedConfig.seo.faviconUrl), `/p/${page.slug}`, publicMetadata(page));
       res.status(200).set({
         "Cache-Control": "no-store",

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Check, ChevronRight, GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import type { PresellConfig } from "@shared/presell";
+import { DARK_PALETTES, LIGHT_PALETTES, MODELS, NAME_FONTS, TEXT_FONTS, type PaletteRow } from "@shared/appearance-data";
 import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
@@ -9,132 +10,58 @@ import { moveItem, sectionTitles, type ConfigSetter } from "./editor-utils";
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
 
-const FONT_OPTIONS = ["DM Sans","Manrope","Inter","Poppins","Montserrat","Roboto","Open Sans","Lato","Playfair Display","Merriweather","Bebas Neue","Oswald","Raleway","Nunito","Work Sans","Space Grotesk","Archivo","Sora","Outfit","Plus Jakarta Sans","Fraunces","Libre Baskerville","Dancing Script","Space Mono","system-ui","serif"] as const;
-const fontOptions = FONT_OPTIONS.map(value => ({ value, label: value === "system-ui" ? "Do sistema · sem serifa" : value === "serif" ? "Serifada do sistema" : value }));
-// Pares prontos de tipografia (print Orion): nome, fonte do nome, fonte do texto, descrição.
-const TYPE_PAIRS: Array<{name:string;nameFont:typeof FONT_OPTIONS[number];textFont:typeof FONT_OPTIONS[number];hint:string;uppercase?:boolean;weight?:number}> = [
-  { name: "Clássico", nameFont: "system-ui", textFont: "system-ui", hint: "Neutro e legível, sem erro" },
-  { name: "Moderno", nameFont: "Poppins", textFont: "Inter", hint: "O dos modelos de hoje" },
+const nameFontOptions = NAME_FONTS.map(value => ({ value, label: value }));
+const textFontOptions = TEXT_FONTS.map(value => ({ value, label: value }));
+// Pares prontos (visual aprovado): fontes dentro das listas exatas.
+const TYPE_PAIRS: Array<{name:string;nameFont:string;textFont:string;hint:string;uppercase?:boolean;weight?:number}> = [
+  { name: "Clássico", nameFont: "Inter", textFont: "Inter", hint: "Neutro e legível" },
+  { name: "Moderno", nameFont: "Sora", textFont: "Inter", hint: "O dos modelos de hoje" },
   { name: "Impacto", nameFont: "Bebas Neue", textFont: "Inter", hint: "Título alto e condensado", uppercase: true },
-  { name: "Editorial", nameFont: "Playfair Display", textFont: "Merriweather", hint: "Serifa de revista, elegante" },
-  { name: "Máquina de escrever", nameFont: "Space Mono", textFont: "Space Mono", hint: "Mono, de padaria antiga" },
-  { name: "Assinatura", nameFont: "Dancing Script", textFont: "Inter", hint: "Nome escrito à mão" },
-  { name: "Geométrico", nameFont: "Nunito", textFont: "Nunito", hint: "Redondo e amigável", weight: 800 },
-  { name: "Brutal", nameFont: "Archivo", textFont: "Inter", hint: "Pesado, de pôster", weight: 900 },
+  { name: "Editorial", nameFont: "Playfair", textFont: "Lora", hint: "Serifa de revista" },
+  { name: "Máquina de escrever", nameFont: "Space Mono", textFont: "Space Mono", hint: "Mono, de padaria" },
+  { name: "Assinatura", nameFont: "Caveat", textFont: "Inter", hint: "Nome escrito à mão" },
+  { name: "Geométrico", nameFont: "Poppins", textFont: "Poppins", hint: "Redondo e amigável", weight: 800 },
+  { name: "Brutal", nameFont: "Archivo Black", textFont: "Inter", hint: "Pesado, de pôster", weight: 900 },
 ];
-const fontStack = (font: string) => font === "system-ui" ? "system-ui, sans-serif" : font === "serif" ? "Georgia, serif" : `'${font}', sans-serif`;
-
-// 48 modelos (mesma grade da referência): nome, fundo, destaque, complementar, texto, botão, borda.
-const MODEL_ROWS: Array<[string,string,string,string,string,string,string]> = [
-["Branco puro", "#ffffff", "#111111", "#525252", "#111111", "#111111", "#e5e5e5"],
-["Preto total", "#000000", "#ffffff", "#a3a3a3", "#ffffff", "#ffffff", "#262626"],
-["Cinza grafite", "#18181b", "#a1a1aa", "#e4e4e7", "#fafafa", "#27272a", "#3f3f46"],
-["Azul marinho", "#0a1628", "#38bdf8", "#818cf8", "#f0f9ff", "#0369a1", "#1e3a5f"],
-["Verde floresta", "#0b1f14", "#34d399", "#a3e635", "#ecfdf5", "#047857", "#14532d"],
-["Vinho", "#220a12", "#f43f5e", "#fb7185", "#fff1f2", "#be123c", "#4c0519"],
-["Marrom café", "#1c1008", "#d97706", "#fbbf24", "#fffbeb", "#92400e", "#451a03"],
-["Roxo profundo", "#170b2e", "#a78bfa", "#e879f9", "#f5f3ff", "#7c3aed", "#3b0764"],
-["Rosa choque", "#2b0a1e", "#ec4899", "#f9a8d4", "#fdf2f8", "#db2777", "#500724"],
-["Laranja vibrante", "#241005", "#f97316", "#facc15", "#fff7ed", "#ea580c", "#431407"],
-["Amarelo sol", "#221a02", "#eab308", "#fde047", "#fefce8", "#ca8a04", "#422006"],
-["Verde limão", "#162106", "#84cc16", "#bef264", "#f7fee7", "#65a30d", "#365314"],
-["Ciano elétrico", "#04202b", "#06b6d4", "#67e8f9", "#ecfeff", "#0891b2", "#164e63"],
-["Vermelho cereja", "#26060a", "#ef4444", "#fca5a5", "#fef2f2", "#dc2626", "#450a0a"],
-["Bege areia", "#f5efe4", "#b45309", "#d97706", "#292524", "#92400e", "#e7ddd0"],
-["Lilás suave", "#f3efff", "#8b5cf6", "#c4b5fd", "#2e1065", "#7c3aed", "#ddd6fe"],
-["Azul céu", "#e8f4ff", "#0284c7", "#38bdf8", "#082f49", "#0284c7", "#bae6fd"],
-["Verde menta", "#e6fff4", "#059669", "#34d399", "#022c22", "#059669", "#a7f3d0"],
-["Pêssego", "#fff1e6", "#ea580c", "#fdba74", "#431407", "#ea580c", "#fed7aa"],
-["Lavanda", "#efeaff", "#7c3aed", "#a78bfa", "#2e1065", "#7c3aed", "#ddd6fe"],
-["Coral", "#fff0ec", "#f43f5e", "#fb923c", "#4c0519", "#e11d48", "#fecdd3"],
-["Turquesa", "#e0fffa", "#0d9488", "#2dd4bf", "#042f2e", "#0d9488", "#99f6e4"],
-["Dourado", "#1a1402", "#d4af37", "#f5d76e", "#fefce8", "#b8860b", "#713f12"],
-["Prata", "#17191c", "#c0c6ce", "#e5e7eb", "#f9fafb", "#4b5563", "#374151"],
-["Neon noturno", "#050510", "#00f5d4", "#f15bb5", "#ffffff", "#7209b7", "#2b2d5c"],
-["Pôr do sol", "#2b0f1e", "#ff7b54", "#ffd166", "#fff7ed", "#e63946", "#5c1a2e"],
-["Oceano", "#041e2e", "#00b4d8", "#90e0ef", "#f0faff", "#0077b6", "#0a3d5c"],
-["Galáxia", "#0d0221", "#7b2ff7", "#f107a3", "#f5f0ff", "#5a189a", "#2a0a4a"],
-["Fogo", "#1a0500", "#ff5400", "#ffbd00", "#fff7ed", "#d00000", "#4a1000"],
-["Gelo", "#eaf6ff", "#38bdf8", "#a5f3fc", "#082f49", "#0284c7", "#bae6fd"],
-["Floresta", "#0a1f0e", "#4ade80", "#facc15", "#f0fdf4", "#166534", "#14532d"],
-["Candy", "#ffeef8", "#ec4899", "#a78bfa", "#500724", "#db2777", "#fbcfe8"],
-["Retrô", "#f4e8d8", "#c7512c", "#2a9d8f", "#264653", "#c7512c", "#e0d0b8"],
-["Pastel", "#fdf6ec", "#f9a8d4", "#93c5fd", "#374151", "#f472b6", "#fde68a"],
-["Monocromo", "#111111", "#ffffff", "#737373", "#fafafa", "#262626", "#404040"],
-["Arco-íris", "#160b2e", "#ff595e", "#ffca3a", "#ffffff", "#6a4c93", "#3b2a5d"],
-["Meia-noite", "#050914", "#60a5fa", "#c084fc", "#eff6ff", "#1d4ed8", "#1e293b"],
-["Amanhecer", "#fff4e0", "#f59e0b", "#f472b6", "#451a03", "#d97706", "#fde68a"],
-["Esmeralda", "#022c22", "#10b981", "#6ee7b7", "#ecfdf5", "#059669", "#064e3b"],
-["Rubi", "#2b0208", "#e11d48", "#fb7185", "#fff1f2", "#be123c", "#4c0519"],
-["Safira", "#020b2b", "#2563eb", "#93c5fd", "#eff6ff", "#1d4ed8", "#172554"],
-["Âmbar", "#241a02", "#f59e0b", "#fcd34d", "#fffbeb", "#d97706", "#451a03"],
-["Quartzo rosa", "#fdf0f3", "#e11d63", "#f9a8d4", "#500724", "#db2777", "#fbcfe8"],
-["Obsidiana", "#0a0a0f", "#8b5cf6", "#22d3ee", "#f5f3ff", "#1f1f2e", "#2e2e3e"],
-["Mármore", "#f7f7f5", "#78716c", "#d6d3d1", "#1c1917", "#44403c", "#e7e5e4"],
-["Madeira", "#201409", "#b07d4f", "#d9a05b", "#fef3c7", "#7c4a21", "#451a03"],
-["Metal", "#14171a", "#9aa7b1", "#e2e8f0", "#f8fafc", "#334155", "#2f3a44"],
-["Vidro fosco", "#101820", "#7dd3fc", "#c4b5fd", "#f8fafc", "#1e293b", "#334155"]
-];
-const MODEL_NAMES = ["Padaria","Pôr do sol","Maré","Estúdio","Bar","Palco","Brechó","Piscina","Cósmico","Algodão-doce","Barbearia","Academia","Salão","Clínica","Imobiliária","Advocacia","Restaurante","Delivery","Loja","Moda","Beleza","Música","Podcast","Igreja","Escola","Curso","Coach","Fotografia","Casamento","Pet","Oficina","Viagem","Hotel","Café","Vinho","Cerveja","Burger","Pizza","Sushi","Açaí","Doces","Florista","Joias","Relógios","Tênis","Games","Tech","Finanças"];
-const MODEL_OVERRIDES: Record<string,[string,string,string,string,string,string]> = {
-"Padaria":["#f7f7f5","#1d4ed8","#93c5fd","#111827","#ffffff","#1d4ed8"],
-"Pôr do sol":["#f97316","#ffffff","#fde68a","#ffffff","#ffffff","#ea580c"],
-"Maré":["#0e7490","#ffffff","#fdba74","#ffffff","#fff7ed","#f97316"],
-"Estúdio":["#111827","#e5e7eb","#9ca3af","#f9fafb","#374151","#4b5563"],
-"Bar":["#3b2416","#f59e0b","#fde68a","#fffbeb","#ffffff","#92400e"],
-"Palco":["#7f1d1d","#ffffff","#fca5a5","#ffffff","#dc2626","#991b1b"],
-"Brechó":["#92400e","#fef3c7","#fde68a","#fffbeb","#fef3c7","#78350f"],
-"Piscina":["#06b6d4","#ffffff","#a5f3fc","#ffffff","#ffffff","#0891b2"],
-"Cósmico":["#2e1065","#c4b5fd","#f0abfc","#ffffff","#4c1d95","#a78bfa"],
-"Algodão-doce":["#f9a8d4","#ffffff","#bfdbfe","#ffffff","#ffffff","#93c5fd"],
+const fontStack = (font: string) => font === "Do sistema" ? "system-ui, sans-serif" : font === "Playfair" ? "'Playfair Display', Georgia, serif" : `'${font}', sans-serif`;
+const PAIR_FONTS: Record<string, readonly [string, string]> = {
+  classico: ["Inter", "Inter"], moderno: ["Sora", "Inter"], impacto: ["Bebas Neue", "Inter"],
+  editorial: ["Playfair", "Lora"], maquina: ["Space Mono", "Space Mono"], assinatura: ["Caveat", "Inter"],
+  geometrico: ["Poppins", "Poppins"], brutal: ["Archivo Black", "Inter"],
 };
-const HEADER_LAYOUTS = ["classic-minimal","inline-minimal","cover-minimal","band","portrait","name-on-photo","name-above"] as const;
-const BUTTON_STYLES = [
- {fill:"outline",border:"smooth",shadow:"none",corner:14,shape:"outline"},
- {fill:"solid",border:"smooth",shadow:"soft",corner:999,shape:"pill"},
- {fill:"solid",border:"torn",shadow:"soft",corner:6,shape:"rounded"},
- {fill:"solid",border:"smooth",shadow:"none",corner:6,shape:"rounded"},
- {fill:"glass",border:"smooth",shadow:"soft",corner:22,shape:"glass"},
- {fill:"solid",border:"smooth",shadow:"hard",corner:14,shape:"shadow"},
- {fill:"solid",border:"torn",shadow:"none",corner:0,shape:"square"},
- {fill:"solid",border:"wave",shadow:"soft",corner:22,shape:"rounded"},
-] as const;
-const presets = MODEL_ROWS.map((row,index) => {
-  const name = MODEL_NAMES[index];
-  const [backgroundColor, accent, accent2, textColor, buttonColor, borderColor] = MODEL_OVERRIDES[name] ?? row.slice(1);
-  const pair = TYPE_PAIRS[index % TYPE_PAIRS.length];
-  const btn = BUTTON_STYLES[index % BUTTON_STYLES.length];
+const HEADER_MAP: Record<string, PresellConfig["appearance"]["headerLayout"]> = {
+  classico: "classic-minimal", "em-linha": "inline-minimal", capa: "cover-minimal", faixa: "band",
+  retrato: "portrait", "nome-na-foto": "name-on-photo", "nome-acima": "name-above",
+};
+const FILL_MAP: Record<string, PresellConfig["appearance"]["buttonFill"]> = { solido: "solid", contorno: "outline", vidro: "glass" };
+const BORDER_MAP: Record<string, PresellConfig["appearance"]["buttonBorderStyle"]> = { lisa: "smooth", papel: "torn", onda: "wave" };
+const SHADOW_MAP: Record<string, PresellConfig["appearance"]["buttonShadowLevel"]> = { nenhuma: "none", suave: "soft", dura: "hard" };
+const CORNER_MAP: Record<string, PresellConfig["appearance"]["buttonCornerRadius"]> = { reto: 0, leve: 6, arredondado: 14, suave: 22, pilula: 999 };
+// 48 modelos exatos do visual aprovado, na ordem capturada.
+const presets = MODELS.map(([name, bg, text, muted, accent, buttonBg, buttonText, onAccent, highlight, fill, border, shadow, corner, header, pair, gradEnd]) => {
+  const [nameFont, textFont] = PAIR_FONTS[pair] ?? ["Inter", "Inter"];
+  const buttonFill = FILL_MAP[fill] ?? "solid";
+  const buttonCornerRadius = CORNER_MAP[corner] ?? 14;
   return {
-  name, hint: name, swatches: [backgroundColor, accent, accent2] as [string,string,string],
-  preview: { backgroundColor, gradientEnd: borderColor, textColor, buttonColor, accent, fill: btn.fill, border: btn.border, corner: btn.corner },
-  settings: { backgroundType: "linear" as const, backgroundColor, gradientStart: backgroundColor, gradientEnd: borderColor,
-    gradientDirection: 160, brightness: 0.2, accent, accent2, textColor, buttonColor, borderColor,
-    highlightColor: accent2, transparency: btn.fill==="glass"?0.35:0.08, blur: 10, cardStyle: btn.fill==="glass"?"glass" as const:btn.fill==="outline"?"outline" as const:"solid" as const,
-    fontFamily: pair.textFont, nameFontFamily: pair.nameFont, headerLayout: HEADER_LAYOUTS[index % HEADER_LAYOUTS.length],
-    buttonFill: btn.fill, buttonBorderStyle: btn.border, buttonShadowLevel: btn.shadow, buttonShadow: btn.shadow!=="none",
-    buttonCornerRadius: btn.corner, buttonShape: btn.shape, buttonSize: index%3===0?"large" as const:"medium" as const,
-    buttonTextColor: buttonColor==="#ffffff"?"#111827":"#ffffff", secondaryTextColor: accent2 },
+    name, hint: name, swatches: [bg, accent, highlight] as [string, string, string],
+    preview: { backgroundColor: bg, gradientEnd: gradEnd, textColor: text, buttonColor: buttonBg, accent, fill: buttonFill, border: BORDER_MAP[border] ?? "smooth", corner: buttonCornerRadius },
+    settings: {
+      backgroundType: "linear" as const, backgroundColor: bg, gradientStart: bg, gradientEnd: gradEnd, gradientDirection: 160,
+      brightness: 0.2, accent, accent2: muted, textColor: text, secondaryTextColor: muted, buttonColor: buttonBg,
+      buttonTextColor: buttonText, borderColor: muted, highlightColor: highlight,
+      transparency: buttonFill === "glass" ? 0.35 : 0.08, blur: 10,
+      cardStyle: buttonFill === "glass" ? "glass" as const : buttonFill === "outline" ? "outline" as const : "solid" as const,
+      fontFamily: textFont as PresellConfig["appearance"]["fontFamily"],
+      nameFontFamily: nameFont as PresellConfig["appearance"]["nameFontFamily"],
+      headerLayout: HEADER_MAP[header] ?? "classic-minimal",
+      buttonFill, buttonBorderStyle: BORDER_MAP[border] ?? "smooth",
+      buttonShadowLevel: SHADOW_MAP[shadow] ?? "soft", buttonShadow: shadow !== "nenhuma",
+      buttonCornerRadius,
+      buttonShape: buttonFill === "outline" ? "outline" as const : buttonFill === "glass" ? "glass" as const : buttonCornerRadius === 999 ? "pill" as const : buttonCornerRadius === 0 ? "square" as const : "rounded" as const,
+      buttonSize: "medium" as const, verifiedColor: highlight,
+    },
   };
 });
-
-
-// Paletas prontas (cores amostradas do print Orion): nome, fundo, nome, bio, botão, barra interna.
-type PaletteRow = [string,string,string,string,string,string];
-const DARK_PALETTES: PaletteRow[] = [
-["Meia-noite","#0b0b0f","#f5f5f7","#83838b","#ffffff","#17171f"],["Vinho","#1a0714","#fdf2f8","#b187a1","#ec4899","#2b0f22"],
-["Oceano","#06121f","#eff8ff","#7fa6c9","#3b82f6","#0e2136"],["Âmbar","#140f04","#fffbeb","#b8a06a","#f59e0b","#241b0a"],
-["Grafite","#16181d","#f3f4f6","#8b9099","#e5e7eb","#22252c"],["Violeta","#120b1f","#f5f3ff","#a78bca","#a855f7","#1e1233"],
-["Rosa","#170a10","#fff1f2","#c48a9b","#f43f5e","#26111c"],["Esmeralda","#04140f","#ecfdf5","#6fae97","#10b981","#0b221a"],
-["Preto e branco","#000000","#ffffff","#8a8a8a","#ffffff","#141414"],["Floresta","#0b1a12","#f0fdf4","#7fb08c","#4ade80","#13291d"],
-["Safira","#020b2b","#eff6ff","#7d9cc9","#2563eb","#0b1a3d"],["Rubi","#1c050c","#fff1f2","#c47d8d","#e11d48","#2b0a14"],
-["Neon noturno","#050510","#ffffff","#67c7bd","#f15bb5","#111126"],["Café","#170d06","#fffbeb","#b89a6a","#d97706","#26180b"]];
-const LIGHT_PALETTES: PaletteRow[] = [
-["Branco puro","#ffffff","#111111","#8a8a8a","#111111","#f0f0f0"],["Bege areia","#f5efe4","#292524","#9a8b7a","#92400e","#e9dfcd"],
-["Lilás suave","#f3efff","#2e1065","#9b8ac9","#7c3aed","#e3d9ff"],["Azul céu","#e8f4ff","#082f49","#6f9fc4","#0284c7","#cfe8ff"],
-["Verde menta","#e6fff4","#022c22","#5da88f","#059669","#c8f5e2"],["Pêssego","#fff1e6","#431407","#c48a6a","#ea580c","#ffe0c7"],
-["Lavanda","#efeaff","#2e1065","#9b8ac9","#7c3aed","#ddd0ff"],["Coral","#fff0ec","#4c0519","#c47d8d","#e11d48","#ffd9d2"],
-["Turquesa","#e0fffa","#042f2e","#5da8a0","#0d9488","#bff5ec"],["Pastel","#fdf6ec","#374151","#b89a8a","#f472b6","#f5e6d3"],
-["Gelo","#eaf6ff","#082f49","#6f9fc4","#0284c7","#d3ecff"]];
 
 function DragHandle({ index }: { index: number }) {
   return <button type="button" draggable className="drag-handle" aria-label="Arraste para reordenar" onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)); }}><GripVertical size={15} /></button>;
@@ -175,11 +102,11 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
     toast.success(`Tema ${preset.name} aplicado.`);
   };
 
-  const applyPalette = ([name, backgroundColor, textColor, secondaryTextColor, buttonColor]: PaletteRow) =>
+  const applyPalette = ([, name, backgroundColor, textColor, secondaryTextColor, accent, buttonColor, , buttonTextColor, highlightColor]: PaletteRow) =>
     setConfig(current => ({ ...current, appearance: { ...current.appearance, modelName: `Paleta ${name}`,
       backgroundType: "solid", backgroundColor, gradientStart: backgroundColor, gradientEnd: backgroundColor,
-      textColor, secondaryTextColor, accent: buttonColor, accent2: secondaryTextColor, buttonColor,
-      buttonTextColor: buttonColor === "#ffffff" ? "#111111" : "#ffffff", borderColor: secondaryTextColor, highlightColor: buttonColor } }));
+      textColor, secondaryTextColor, accent, accent2: secondaryTextColor, buttonColor,
+      buttonTextColor, borderColor: secondaryTextColor, highlightColor } }));
   const visibleModels = presets.filter(m => m.name.toLowerCase().includes(search.trim().toLowerCase()));
   return <>
     <div className="appearance-tabs" role="tablist" aria-label="Aparência">
@@ -209,14 +136,14 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       <div className="palette-carousel-wrap">
         <div className="palette-carousel" ref={paletteCarousel}>
           {(paletteTab === "dark" ? DARK_PALETTES : LIGHT_PALETTES).map(row => {
-            const [name, bg, text, muted, button, bar] = row;
+            const [, name, bg, text, muted, accent, button, bar] = row;
             const selected = appearance.modelName === `Paleta ${name}`;
             return <button key={name} type="button" className={`palette-card ${selected ? "selected" : ""}`} aria-pressed={selected} onClick={() => applyPalette(row)}>
               <span className="palette-mini" style={{ backgroundColor: bg }} aria-hidden="true">
                 <i className="palette-line palette-line-name" style={{ backgroundColor: text }} />
                 <i className="palette-line palette-line-bio" style={{ backgroundColor: muted }} />
                 <i className="palette-bar" style={{ backgroundColor: bar }} />
-                <i className="palette-button" style={{ backgroundColor: button }} />
+                <i className="palette-button" style={{ backgroundColor: accent }} />
               </span>
               <span className="palette-name">{name}{selected && <Check size={15} aria-label="Selecionada" />}</span>
             </button>;
@@ -332,7 +259,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           {TYPE_PAIRS.map(pair => {
             const selected = appearance.nameFontFamily === pair.nameFont && appearance.fontFamily === pair.textFont;
             return <button key={pair.name} type="button" className={`type-pair-card ${selected ? "selected" : ""}`} aria-pressed={selected}
-              onClick={() => setConfig(c => ({ ...c, appearance: { ...c.appearance, nameFontFamily: pair.nameFont, fontFamily: pair.textFont } }))}>
+              onClick={() => setConfig(c => ({ ...c, appearance: { ...c.appearance, nameFontFamily: pair.nameFont as PresellConfig["appearance"]["nameFontFamily"], fontFamily: pair.textFont as PresellConfig["appearance"]["fontFamily"] } }))}>
               {selected && <Check className="type-pair-check" size={16} aria-label="Selecionado" />}
               <span className="type-pair-name" style={{ fontFamily: fontStack(pair.nameFont), fontWeight: pair.weight ?? 700, textTransform: pair.uppercase ? "uppercase" : undefined }}>Seu nome aqui</span>
               <span className="type-pair-text" style={{ fontFamily: fontStack(pair.textFont) }}>O texto da sua página</span>
@@ -345,8 +272,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
         <RangeField label="Tamanho da foto de perfil" value={config.profile.avatar.size} min={48} max={220}
           onChange={size => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, size } } }))} unit="px" />
-        <SelectField label="Fonte do nome" value={appearance.nameFontFamily} options={fontOptions} onChange={nameFontFamily => update("nameFontFamily", nameFontFamily)} />
-        <SelectField label="Fonte do texto" value={appearance.fontFamily} options={fontOptions} onChange={fontFamily => update("fontFamily", fontFamily)} />
+        <SelectField label="Fonte do nome" value={(NAME_FONTS as readonly string[]).includes(appearance.nameFontFamily) ? appearance.nameFontFamily : "Do sistema"} options={nameFontOptions} onChange={nameFontFamily => update("nameFontFamily", nameFontFamily)} />
+        <SelectField label="Fonte do texto" value={(TEXT_FONTS as readonly string[]).includes(appearance.fontFamily) ? appearance.fontFamily : "Do sistema"} options={textFontOptions} onChange={fontFamily => update("fontFamily", fontFamily)} />
         <SelectField label="Tamanho do nome" value={appearance.nameFontSize} options={[
           { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
         ]} onChange={nameFontSize => update("nameFontSize", nameFontSize)} />

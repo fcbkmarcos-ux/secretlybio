@@ -10,6 +10,7 @@ import { trpc } from "@/lib/trpc";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { PRESELL_TEMPLATES, type PresellTemplateId } from "@shared/presell";
 import { AnalyticsOverview } from "@/components/presell/AnalyticsPanel";
+import { Personalizacao } from "@/components/presell/Personalizacao";
 
 type PageStatus = "draft" | "published";
 
@@ -175,18 +176,18 @@ export default function Home() {
   return <div className="studio-layout">
     <aside className="studio-sidebar">
       <Brand />
-      <div className="studio-space-label">WORKSPACE</div>
+      <div className="studio-space-label">LINK BIO</div>
       <div className="studio-account"><div className="account-avatar">{initials(auth.user?.name)}</div><span><strong>{auth.user?.name || "Sua conta"}</strong><small>{auth.user?.email || "Workspace pessoal"}</small></span></div>
       <nav className="studio-nav" aria-label="Navegação do workspace">
-        <a className="active" href="/" aria-current="page"><LayoutDashboard size={17} />Visão geral</a>
-        <a href="#my-pages"><FilePlus2 size={17} />Minhas presells <span>{pagesQuery.data === undefined ? "—" : pages.length}</span></a>
+        <a className="active" href="/" aria-current="page"><LayoutDashboard size={17} />Link bio</a>
+        <a href="#my-pages"><FilePlus2 size={17} />Páginas <span>{pagesQuery.data === undefined ? "—" : pages.length}</span></a>
       </nav>
-      <div className="studio-sidebar-bottom"><p><Sparkles size={15} />Páginas suas, configuração independente.</p><button type="button" onClick={() => void signOut()}><LogOut size={16} />Sair da conta</button></div>
+      <div className="studio-sidebar-bottom"><Personalizacao /><p><Sparkles size={15} />Páginas suas, configuração independente.</p><button type="button" onClick={() => void signOut()}><LogOut size={16} />Sair da conta</button></div>
     </aside>
 
     <main className="studio-main">
       <header className="studio-topbar">
-        <div className="crumb"><span>Workspace</span><b>/</b><strong>Visão geral</strong></div>
+        <div className="crumb"><span>Link bio</span><b>/</b><strong>Páginas</strong></div>
         <div className="studio-top-actions"><span className="secure-label"><ShieldCheck size={14} />Sessão segura</span><button type="button" className="studio-primary" onClick={() => setShowCreate(true)}><Plus size={16} />Nova presell</button></div>
       </header>
 

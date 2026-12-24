@@ -51,7 +51,8 @@ export function SeoEditor({ config, setConfig }: { config: PresellConfig; setCon
       <Field label="Favicon (URL HTTPS)" value={seo.faviconUrl} maxLength={2048} placeholder="https://…/favicon.png" onChange={value => update("faviconUrl", value)} />
       <Field label="Pixel do LinkMach" value={seo.pixelId} maxLength={80} onChange={value => update("pixelId", value.trim())} help="Identificador do pixel próprio da página." />
       <Field label="Google Analytics (G-...)" value={seo.gaId} maxLength={40} onChange={value => update("gaId", value.trim())} />
-      <Field label="Meta Pixel (só números)" value={seo.metaPixelId} maxLength={40} onChange={value => update("metaPixelId", value.replace(/\D/g, ""))} />
+      <Field label="Meta Pixel" value={seo.metaPixelId} maxLength={40} placeholder="123456789012345" onChange={value => update("metaPixelId", value.replace(/\D/g, ""))} help="ID do pixel da Meta. Os eventos de visualização e clique vão para ele." />
+      <Field label="TikTok Pixel" value={seo.tiktokPixelId} maxLength={80} placeholder="CXXXXXXXXXXXXXXXXXXX" onChange={value => update("tiktokPixelId", value.replace(/[^A-Za-z0-9]/g, ""))} help="ID do pixel do TikTok." />
     </div>
     <Toggle label="Esconder dos buscadores (noindex)" checked={seo.noindex} onChange={value => update("noindex", value)} />
   </Group>;

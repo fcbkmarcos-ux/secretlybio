@@ -13,6 +13,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { createDefaultPresellConfig, normalizeCollectionIds, type PresellConfig } from "@shared/presell";
 import type { AppRouter } from "../../../server/routers";
 import type { ConfigSetter } from "@/components/presell/editor-utils";
+import { Personalizacao } from "@/components/presell/Personalizacao";
 import { PresellPageView } from "@/components/presell/PresellPageView";
 import { PageAnalytics } from "@/components/presell/AnalyticsPanel";
 import { LeadsPanel } from "@/components/presell/LeadsPanel";
@@ -36,7 +37,7 @@ type PreviewMode = "mobile" | "tablet" | "desktop";
 type SaveState = "saved" | "pending" | "saving" | "error";
 
 const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutDashboard; summary: string }> = [
-  { id: "overview", title: "Visão geral", Icon: LayoutDashboard, summary: "Resumo e desempenho" },
+  { id: "overview", title: "Métricas", Icon: LayoutDashboard, summary: "Resumo e desempenho" },
   { id: "profile", title: "Perfil", Icon: Pencil, summary: "Foto, nome, bio e redes sociais" },
   { id: "content", title: "Blocos", Icon: ArrowUpRight, summary: "11 tipos de bloco, até 30 no total" },
   { id: "appearance", title: "Aparência", Icon: Monitor, summary: "Modelos, cores, fundo, cabeçalho e botões" },
@@ -225,7 +226,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const images = imagesQuery.data ?? [];
   const previewConfig = previewVersion === "published" && page.status === "published" && page.publishedConfig ? page.publishedConfig : config;
   const activeItems = config.socials.filter(item => item.enabled).length + config.buttons.filter(item => item.enabled && item.visible).length + config.highlights.filter(item => item.enabled && item.visible).length + (config.blocks ?? []).filter(item => item.enabled && item.visible).length;
-  const sectionTitle = editorSections.find(item => item.id === section)?.title ?? "Visão geral";
+  const sectionTitle = editorSections.find(item => item.id === section)?.title ?? "Métricas";
 
   useEffect(() => { configRef.current = config; }, [config]);
 
@@ -458,7 +459,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       <button type="button" className="back-to-list" onClick={() => void returnToDashboard()}><ArrowLeft size={15} />Minhas presells</button>
       <div className="edited-page-card"><span className="page-orb">✦</span><span><small>EDITANDO</small><strong>{page.name}</strong><small className="edited-slug">/p/{page.slug}</small></span></div>
       <nav className="studio-nav editor-nav" aria-label="Seções do editor">{editorSections.filter(item => item.id === "overview" || item.id === "leads").map(item => <button type="button" key={item.id} className={section === item.id ? "active" : ""} aria-current={section === item.id ? "page" : undefined} title={item.summary} onClick={() => setSection(item.id)}><item.Icon size={16} /><span>{item.title}</span>{section === item.id && <i />}</button>)}</nav>
-      <div className="studio-sidebar-bottom"><p><ShieldCheck size={14} />Rascunhos privados da sua conta</p><button type="button" onClick={() => void logout()}><LogOut size={15} />Sair da conta</button></div>
+      <div className="studio-sidebar-bottom"><Personalizacao /><p><ShieldCheck size={14} />Rascunhos privados da sua conta</p><button type="button" onClick={() => void logout()}><LogOut size={15} />Sair da conta</button></div>
     </aside>
 
     <main className="studio-main editor-main">

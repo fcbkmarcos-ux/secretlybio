@@ -101,7 +101,7 @@ export function validatePublicLink(value: string): string | null {
 export const textStyleSchema = z.object({
   color: hexColorSchema,
   inheritGlobalColor: z.boolean().default(false),
-  fontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif", "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Playfair Display", "Merriweather", "Bebas Neue", "Oswald", "Raleway", "Nunito", "Work Sans", "Space Grotesk", "Archivo", "Sora", "Outfit", "Plus Jakarta Sans", "Fraunces", "Libre Baskerville", "Dancing Script", "Space Mono"]),
+  fontFamily: z.enum(["Do sistema", "Inter", "DM Sans", "Poppins", "Montserrat", "Roboto", "Space Grotesk", "Sora", "Outfit", "Manrope", "Syne", "Oswald", "Bebas Neue", "Anton", "Archivo Black", "Space Mono", "DM Mono", "Playfair", "Playfair Display", "Lora", "Fraunces", "Instrument Serif", "Caveat", "Pacifico", "Permanent Marker", "Manrope", "system-ui", "serif", "Open Sans", "Lato", "Merriweather", "Raleway", "Nunito", "Work Sans", "Archivo", "Plus Jakarta Sans", "Libre Baskerville", "Dancing Script"]),
   inheritGlobalFont: z.boolean().default(false),
   fontSize: z.number().min(6).max(72),
   fontWeight: z.number().int().min(300).max(900),
@@ -152,7 +152,11 @@ const buttonSchema = z.object({
   title: shortText,
   description: shortText,
   url: destinationSchema,
-  destinationType: z.enum(["link", "robot", "whatsapp", "checkout"]).default("link"),
+  destinationType: z.enum(["link", "whatsapp", "telegram", "email", "phone", "copy", "robot", "checkout"]).default("link"),
+  telegramUsername: z.string().max(80).default(""),
+  emailAddress: z.string().max(160).default(""),
+  phoneNumber: z.string().max(32).default(""),
+  copyText: z.string().max(500).default(""),
   robotUsername: z.string().max(80).default(""),
   whatsappNumber: z.string().max(32).default(""),
   whatsappMessage: z.string().max(500).default(""),
@@ -271,6 +275,7 @@ const seoSchema = z.object({
   metaPixelId: z.string().max(40).regex(/^\d*$/).default(""),
   faviconUrl: imageUrlSchema.default(""),
   pixelId: z.string().max(80).default(""),
+  tiktokPixelId: z.string().max(80).regex(/^[A-Za-z0-9]*$/).default(""),
 });
 const blockItemSchema = z.object({
   id: idSchema, name: shortText.default(""), text: longText.default(""),
@@ -311,14 +316,27 @@ const protectionSchema = z.object({
 });
 export type PresellBlock = z.infer<typeof blockSchema>;
 export function buttonDestination(item: PresellConfig["buttons"][number]): string {
-  if (item.destinationType === "robot") {
-    const user = item.robotUsername.trim().replace(/^@/, "").replace(/^https?:\/\/(t\.me|telegram\.me)\//i, "").split(/[/?#]/)[0];
+  // Escopo presell: Link, WhatsApp, Telegram, E-mail, Telefone, Copiar texto.
+  // Legado "robot"/"checkout" de dados antigos nao quebra: robo vira link
+  // t.me e checkout vira o link salvo, sem processar pagamento aqui.
+  if (item.destinationType === "telegram" || item.destinationType === "robot") {
+    const raw = item.destinationType === "telegram" ? item.telegramUsername : item.robotUsername;
+    const user = raw.trim().replace(/^@/, "").replace(/^https?:\/\/(t\.me|telegram\.me)\//i, "").split(/[/?#]/)[0];
     return /^[A-Za-z0-9_]{3,64}$/.test(user) ? `https://t.me/${user}` : item.url;
   }
   if (item.destinationType === "whatsapp") {
     const digits = item.whatsappNumber.replace(/\D/g, "");
     return digits.length >= 8 ? `https://wa.me/${digits}${item.whatsappMessage.trim() ? `?text=${encodeURIComponent(item.whatsappMessage.trim())}` : ""}` : item.url;
   }
+  if (item.destinationType === "email") {
+    const email = item.emailAddress.trim();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? `mailto:${email}` : item.url;
+  }
+  if (item.destinationType === "phone") {
+    const digits = item.phoneNumber.replace(/[^\d+]/g, "");
+    return digits.replace(/\D/g, "").length >= 8 ? `tel:${digits}` : item.url;
+  }
+  if (item.destinationType === "copy") return item.copyText.trim() ? "#copiar" : item.url;
   if (item.destinationType === "checkout") return item.checkoutUrl || item.url;
   return item.url;
 }
@@ -354,7 +372,7 @@ export const presellConfigSchema = z.object({
   sectionTitles: z.object({ highlights: shortText }),
   leadCapture: leadCaptureSchema.default({ enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." }),
   abTest: abTestSchema.default({ enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" }),
-  seo: seoSchema.default({ title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "" }),
+  seo: seoSchema.default({ title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" }),
   blocks: z.array(blockSchema).max(30).default([]),
   protection: protectionSchema.default({ ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", countryFilterEnabled: false, countryMode: "allow", checkBrowserLanguage: false, blockDestination: "block-page", botDestination: "not-found", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false }),
   textStyles: textStylesSchema,
@@ -374,7 +392,7 @@ export const presellConfigSchema = z.object({
     coverUrl: imageUrlSchema.default(""),
     secondaryTextColor: hexColorSchema.default("#A1A1AA"),
     buttonTextColor: hexColorSchema.default("#FFFFFF"),
-    nameFontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif", "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Playfair Display", "Merriweather", "Bebas Neue", "Oswald", "Raleway", "Nunito", "Work Sans", "Space Grotesk", "Archivo", "Sora", "Outfit", "Plus Jakarta Sans", "Fraunces", "Libre Baskerville", "Dancing Script", "Space Mono"]).default("Manrope"),
+    nameFontFamily: z.enum(["Do sistema", "Inter", "DM Sans", "Poppins", "Montserrat", "Roboto", "Space Grotesk", "Sora", "Outfit", "Manrope", "Syne", "Oswald", "Bebas Neue", "Anton", "Archivo Black", "Space Mono", "DM Mono", "Playfair", "Playfair Display", "Lora", "Fraunces", "Instrument Serif", "Caveat", "Pacifico", "Permanent Marker", "Manrope", "system-ui", "serif", "Open Sans", "Lato", "Merriweather", "Raleway", "Nunito", "Work Sans", "Archivo", "Plus Jakarta Sans", "Libre Baskerville", "Dancing Script"]).default("Manrope"),
     nameFontSize: z.enum(["small", "medium", "large"]).default("medium"),
     nameBold: z.boolean().default(true),
     textFontSize: z.enum(["small", "medium", "large"]).default("medium"),
@@ -423,7 +441,7 @@ export const presellConfigSchema = z.object({
     blur: z.number().min(0).max(40),
     borderGlow: z.number().min(0).max(40),
     transitions: z.boolean(),
-    fontFamily: z.enum(["DM Sans", "Manrope", "system-ui", "serif", "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Playfair Display", "Merriweather", "Bebas Neue", "Oswald", "Raleway", "Nunito", "Work Sans", "Space Grotesk", "Archivo", "Sora", "Outfit", "Plus Jakarta Sans", "Fraunces", "Libre Baskerville", "Dancing Script", "Space Mono"]),
+    fontFamily: z.enum(["Do sistema", "Inter", "DM Sans", "Poppins", "Montserrat", "Roboto", "Space Grotesk", "Sora", "Outfit", "Manrope", "Syne", "Oswald", "Bebas Neue", "Anton", "Archivo Black", "Space Mono", "DM Mono", "Playfair", "Playfair Display", "Lora", "Fraunces", "Instrument Serif", "Caveat", "Pacifico", "Permanent Marker", "Manrope", "system-ui", "serif", "Open Sans", "Lato", "Merriweather", "Raleway", "Nunito", "Work Sans", "Archivo", "Plus Jakarta Sans", "Libre Baskerville", "Dancing Script"]),
     fontSize: z.number().min(8).max(28),
     fontWeight: z.number().int().min(300).max(900),
     lineHeight: z.number().min(0.8).max(2.5),
@@ -558,7 +576,7 @@ export function createDefaultPresellConfig(): PresellConfig {
     sectionTitles: { highlights: "EM DESTAQUE" },
     leadCapture: { enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." },
     abTest: { enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" },
-    seo: { title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "" },
+    seo: { title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" },
     blocks: [],
     protection: { ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", countryFilterEnabled: false, countryMode: "allow", checkBrowserLanguage: false, blockDestination: "block-page", botDestination: "not-found", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false },
     textStyles: {
@@ -661,7 +679,7 @@ export const PRESELL_TEMPLATES: Array<{ id: PresellTemplateId; title: string; de
 
 function templateButton(id: string, internalName: string, title: string, description: string, url: string): PresellButton {
   return {
-    id, internalName, title, description, url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
+    id, internalName, title, description, url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
     enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
     style: {
       backgroundType: "gradient", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6",
@@ -793,7 +811,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       internalName: id === "primary" ? "Botão principal" : "Botão secundário",
       title: typeof raw[titleKey] === "string" ? raw[titleKey].slice(0, 240) : "",
       description: "",
-      url, destinationType: "link", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
+      url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", showFrom: "", showUntil: "",
       icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
       iconPosition: "right",
       enabled: Boolean(url),

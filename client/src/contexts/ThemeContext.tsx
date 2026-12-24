@@ -1,58 +1,48 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
+export type ThemeMode = "system" | "light" | "dark";
 type Theme = "light" | "dark";
 
 interface ThemeContextType {
   theme: Theme;
+  mode: ThemeMode;
+  setMode: (mode: ThemeMode) => void;
   toggleTheme?: () => void;
   switchable: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+const STORAGE_KEY = "linkmach-tema";
 
-interface ThemeProviderProps {
-  children: React.ReactNode;
-  defaultTheme?: Theme;
-  switchable?: boolean;
+function systemTheme(): Theme {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-export function ThemeProvider({
-  children,
-  // O CSS do app é dark (#09090B): o tema padrão acompanha o CSS. Com
-  // switchable=false não há troca em runtime; o default "light" anterior
-  // deixava o ThemeContext divergente do visual real.
-  defaultTheme = "dark",
-  switchable = false,
-}: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (switchable) {
-      const stored = localStorage.getItem("theme");
-      return (stored as Theme) || defaultTheme;
-    }
-    return defaultTheme;
+export function ThemeProvider({ children }: { children: React.ReactNode; defaultTheme?: Theme; switchable?: boolean }) {
+  const [mode, setModeState] = useState<ThemeMode>(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored === "light" || stored === "dark" || stored === "system" ? stored : "dark";
+    } catch { return "dark"; }
   });
-
+  const [system, setSystem] = useState<Theme>(systemTheme);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => setSystem(systemTheme());
+    query.addEventListener?.("change", onChange);
+    return () => query.removeEventListener?.("change", onChange);
+  }, []);
+  const theme: Theme = mode === "system" ? system : mode;
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-
-    if (switchable) {
-      localStorage.setItem("theme", theme);
-    }
-  }, [theme, switchable]);
-
-  const toggleTheme = switchable
-    ? () => {
-        setTheme(prev => (prev === "light" ? "dark" : "light"));
-      }
-    : undefined;
-
+    root.classList.toggle("dark", theme === "dark");
+    root.classList.toggle("light", theme === "light");
+    root.style.colorScheme = theme;
+    try { localStorage.setItem(STORAGE_KEY, mode); } catch { /* sem persistencia */ }
+  }, [theme, mode]);
+  const setMode = (next: ThemeMode) => setModeState(next);
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, switchable }}>
+    <ThemeContext.Provider value={{ theme, mode, setMode, toggleTheme: () => setModeState(theme === "dark" ? "light" : "dark"), switchable: true }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -60,8 +50,6 @@ export function ThemeProvider({
 
 export function useTheme() {
   const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useTheme must be used within ThemeProvider");
-  }
+  if (!context) throw new Error("useTheme must be used within ThemeProvider");
   return context;
 }
