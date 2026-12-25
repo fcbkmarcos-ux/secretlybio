@@ -27,10 +27,10 @@ export function Field({
     placeholder,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value),
   };
-  return <label className="field">
-    <span>{label}</span>
+  return <label className="field molde-field">
+    <span style={{ color: "var(--orion-ink)" }}>{label}</span>
     {multiline ? <textarea {...common} rows={4} /> : <input {...common} type={type} />}
-    {help && <small className="field-help">{help}</small>}
+    {help && <small className="field-help" style={{ color: "var(--orion-muted)" }}>{help}</small>}
   </label>;
 }
 
@@ -40,16 +40,33 @@ export function SelectField<T extends string>({
   options,
   onChange,
   disabled = false,
+  help,
 }: {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  help?: string;
 }) {
-  return <label className="field"><span>{label}</span><select value={value} disabled={disabled} onChange={event => onChange(event.target.value as T)}>
-    {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-  </select></label>;
+  return <label className="field molde-field"><span style={{ color: "var(--orion-ink)" }}>{label}</span>
+    <select className="molde-select" value={value} disabled={disabled} aria-label={label}
+      style={{ width: "100%", minHeight: 44, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--orion-line)", background: "transparent", color: "var(--orion-ink)", fontSize: 13.5 }}
+      onChange={event => onChange(event.target.value as T)}>
+      {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+    {help && <small className="field-help" style={{ color: "var(--orion-muted)" }}>{help}</small>}
+  </label>;
+}
+
+/** Interruptor do molde: 46×26, roxo quando ligado (sem card em volta). */
+export function SwitchToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label}
+    className={`toggle paridade-switch molde-switch ${checked ? "on" : ""}`}
+    style={{ width: 46, height: 26, flex: "0 0 46px", padding: 3, borderRadius: 999, background: checked ? "var(--paridade-accent,#5b3df5)" : undefined }}
+    onClick={() => onChange(!checked)}>
+    <i style={{ width: 20, height: 20, transform: checked ? "translateX(20px)" : "none", background: "#fff" }} />
+  </button>;
 }
 
 export function ColorField({ label, value, onChange, disabled = false }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
@@ -82,21 +99,26 @@ export function RangeField({
 }
 
 export function Toggle({ label, checked, onChange, help }: { label: string; checked: boolean; onChange: (checked: boolean) => void; help?: string }) {
-  return <div className="toggle-field"><div><strong>{label}</strong>{help && <small>{help}</small>}</div>
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} className={`toggle ${checked ? "on" : ""}`} onClick={() => onChange(!checked)}><i /></button>
+  return <div className="toggle-field molde-toggle-field" style={{ background: "transparent", borderColor: "var(--orion-line)", borderRadius: 12, padding: "13px 15px" }}>
+    <div><strong style={{ color: "var(--orion-ink)", fontSize: 13.5 }}>{label}</strong>{help && <small style={{ color: "var(--orion-muted)" }}>{help}</small>}</div>
+    <SwitchToggle label={label} checked={checked} onChange={onChange} />
   </div>;
 }
 
 export function Group({ title, description, actions, children, className = "" }: { title: string; description?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`editor-group ${className}`}>
-    <div className="editor-group-heading"><div><h3>{title}</h3>{description && <p>{description}</p>}</div>{actions}</div>
+  return <section className={`editor-group molde-box ${className}`}
+    style={{ background: "transparent", borderColor: "var(--orion-line)", borderRadius: 14, padding: 18, color: "var(--orion-ink)" }}>
+    <div className="editor-group-heading"><div>
+      <h3 style={{ color: "var(--orion-ink)", fontSize: 15 }}>{title}</h3>
+      {description && <p style={{ color: "var(--orion-muted)", fontSize: 12.5 }}>{description}</p>}
+    </div>{actions}</div>
     {children}
   </section>;
 }
 
 export function TextStyleEditor({ value, onChange, appearance, itemStyleOverrides = false, showPreserveLineBreaks = true }: { value: TextStyle; onChange: (value: TextStyle) => void; appearance: Pick<PresellConfig["appearance"], "fontFamily" | "textColor">; itemStyleOverrides?: boolean; showPreserveLineBreaks?: boolean }) {
   const update = <K extends keyof TextStyle>(key: K, next: TextStyle[K]) => onChange({ ...value, [key]: next });
-  return <details className="text-style-details">
+  return <details className="text-style-details paridade-avancado molde-avancado">
     <summary>Estilo deste texto</summary>
     <div className="editor-fields-grid">
       {!itemStyleOverrides && <>
@@ -164,11 +186,10 @@ export function SwitchCard({ title, help, extraHelp, checked, onChange, children
   title: string; help?: string; extraHelp?: string; checked: boolean;
   onChange: (checked: boolean) => void; children?: ReactNode;
 }) {
-  return <div className="paridade-switch-card">
-    <div className="paridade-switch-row">
-      <div className="paridade-switch-text"><strong>{title}</strong>{help && <small>{help}</small>}{extraHelp && <small>{extraHelp}</small>}</div>
-      <button type="button" role="switch" aria-checked={checked} aria-label={title}
-        className={`toggle paridade-switch ${checked ? "on" : ""}`} onClick={() => onChange(!checked)}><i /></button>
+  return <div className="paridade-switch-card molde-switch-card" style={{ borderColor: "var(--orion-line)" }}>
+    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, width: "100%" }}>
+      <div className="paridade-switch-text"><strong style={{ color: "var(--orion-ink)" }}>{title}</strong>{help && <small>{help}</small>}{extraHelp && <small>{extraHelp}</small>}</div>
+      <SwitchToggle label={title} checked={checked} onChange={onChange} />
     </div>
     {children}
   </div>;
@@ -188,8 +209,7 @@ export function BlockCardHeader({ index, title, expanded, enabled, canMoveUp, ca
     <button type="button" className="paridade-mini-btn" aria-label="Mover para cima" disabled={!canMoveUp} onClick={onMoveUp}>↑</button>
     <button type="button" className="paridade-mini-btn" aria-label="Mover para baixo" disabled={!canMoveDown} onClick={onMoveDown}>↓</button>
     <button type="button" className="paridade-mini-btn" aria-label={expanded ? "Recolher bloco" : "Expandir bloco"} aria-expanded={expanded} onClick={onToggleExpand}>{expanded ? "⌃" : "⌄"}</button>
-    <button type="button" role="switch" aria-checked={enabled} aria-label="Mostrar bloco na página"
-      className={`toggle paridade-switch ${enabled ? "on" : ""}`} onClick={() => onToggleEnabled(!enabled)}><i /></button>
+    <SwitchToggle label="Mostrar bloco na página" checked={enabled} onChange={onToggleEnabled} />
     <button type="button" className="paridade-mini-btn paridade-danger" aria-label="Excluir bloco" onClick={onDelete}>🗑</button>
   </header>;
 }

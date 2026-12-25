@@ -5,7 +5,7 @@ import { SiFacebook, SiInstagram, SiPinterest, SiSnapchat, SiSpotify, SiTelegram
 import type { IconType } from "react-icons";
 import React, { type CSSProperties, type ReactNode } from "react";
 import type { PresellBlock, PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
-import { buttonDestination, validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
+import { applyLinkBehavior, audienceVisible, buttonDestination, orderedBlockTokens, validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -29,6 +29,10 @@ function taggedHref(raw: string, utmSource?: UtmSource | null): string | undefin
   return withUtm(safe, utmSource);
 }
 
+function behavedHref(raw: string, utmSource: UtmSource | null | undefined, config: PresellConfig): string | undefined {
+  const tagged = taggedHref(raw, utmSource);
+  return tagged ? applyLinkBehavior(tagged, config.linkBehavior) : undefined;
+}
 const GOOGLE_FONTS: Record<string, string> = {
   Inter: "Inter:wght@400;600;700;800", "DM Sans": "DM+Sans:wght@400;600;700", Poppins: "Poppins:wght@400;600;700;800",
   Montserrat: "Montserrat:wght@400;600;700;800", Roboto: "Roboto:wght@400;500;700", "Space Grotesk": "Space+Grotesk:wght@400;600;700",
@@ -173,7 +177,7 @@ function ButtonContent({ config, item }: { config: PresellConfig; item: PresellC
     {item.iconMode !== "none" && item.iconMode !== "library" && item.iconMode !== "url" && item.icon !== "none" && item.iconPosition === "left" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
     <span className="pv-button-copy">
       <strong style={textStyle(titleStyle)}>{item.title}</strong>
-      {item.description && <small style={textStyle(config.textStyles.buttonDescription)}>{item.description}</small>}
+      {item.description && <small style={{ ...textStyle(config.textStyles.buttonDescription), color: "inherit", opacity: 0.82 }}>{item.description}</small>}
     </span>
     {config.appearance.buttonArrow && <ArrowUpRight className="pv-action-icon" size={17} aria-hidden="true" />}
   </>;
@@ -238,9 +242,9 @@ function AutoClickBadge({ seconds, href, preview }: { seconds: number; href?: st
   }, [seconds, href, preview]);
   return <span className="pv-auto-click" aria-label={`Abre automaticamente em ${Math.max(left,0)} segundos`}>{Math.max(left, 0)}s</span>;
 }
-function PublicButtons({ config, utmSource, abVariant, preview }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean }) {
+function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean; onlyId?: string }) {
   const now = Date.now();
-  const items = config.buttons.filter(item => item.enabled && item.visible && item.title.trim() && (item.destinationType === "copy" ? item.copyText.trim().length > 0 : safeHref(buttonDestination(item)))
+  const items = config.buttons.filter(item => (!onlyId || item.id === onlyId) && audienceVisible(item.audience, config.protection.botFilter !== "off", Boolean(preview)) && item.enabled && item.visible && item.title.trim() && (item.destinationType === "copy" ? item.copyText.trim().length > 0 : safeHref(buttonDestination(item)))
     && (item.visibleFrom === "any" || (item.visibleFrom === "direct" ? !utmSource : utmSource === item.visibleFrom))
     && (!item.showFrom || now >= new Date(item.showFrom).getTime())
     && (!item.showUntil || now <= new Date(item.showUntil).getTime()));
@@ -294,11 +298,11 @@ function PublicButtons({ config, utmSource, abVariant, preview }: { config: Pres
       };
       return <a
         className={`public-cta pv-button ${item.featured ? "pv-button-featured" : ""} pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left ${config.appearance.buttonShine ? "pv-button-shine" : ""}`}
-        key={item.id} href={item.destinationType === "copy" ? undefined : taggedHref(buttonDestination(item), utmSource)} target={item.destinationType !== "copy" && item.openInNewTab ? "_blank" : undefined} onClick={item.destinationType === "copy" ? event => { event.preventDefault(); void navigator.clipboard?.writeText(item.copyText); toast.success("Texto copiado."); } : undefined}
+        key={item.id} href={item.destinationType === "copy" ? undefined : behavedHref(buttonDestination(item), utmSource, config)} target={item.destinationType !== "copy" && item.openInNewTab ? "_blank" : undefined} onClick={item.destinationType === "copy" ? event => { event.preventDefault(); void navigator.clipboard?.writeText(item.copyText); toast.success("Texto copiado."); } : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
-      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={taggedHref(buttonDestination(item), utmSource)} preview={preview} />}</a>;
+      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
     })}
     </div>
   </section>;
@@ -337,8 +341,8 @@ function HighlightLightbox({ item, utmSource, onClose }: { item: PresellConfig["
   </div>;
 }
 
-function PublicHighlights({ config, utmSource }: { config: PresellConfig; utmSource?: UtmSource | null }) {
-  const items = config.highlights.filter(item => item.enabled && item.visible);
+function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig; utmSource?: UtmSource | null; onlyId?: string }) {
+  const items = config.highlights.filter(item => (!onlyId || item.id === onlyId) && item.enabled && item.visible);
   // Destaque aberto em tela cheia. Começa fechado; o clique abre na hora
   // porque a capa já está em cache (pré-carregada junto com a página).
   const [openId, setOpenId] = useState<string | null>(null);
@@ -479,12 +483,12 @@ function Countdown({ block }: { block: PresellBlock }) {
   </div>;
 }
 
-function PublicBlocks({ config, utmSource }: { config: PresellConfig; utmSource?: UtmSource | null }) {
-  const blocks = (config.blocks ?? []).filter(b => b.enabled && b.visible);
+function PublicBlocks({ config, utmSource, onlyId }: { config: PresellConfig; utmSource?: UtmSource | null; onlyId?: string }) {
+  const blocks = (config.blocks ?? []).filter(b => (!onlyId || b.id === onlyId) && b.enabled && b.visible);
   if (!blocks.length) return null;
   return <section className="pv-blocks" aria-label="Blocos">{blocks.map(block => {
     const cta = block.buttonLabel.trim() && safeHref(block.destination)
-      ? <a className="pv-block-cta" href={taggedHref(block.destination, utmSource)} target="_blank" rel="noopener noreferrer" data-analytics-event="button_click" data-analytics-id={block.id}>{block.buttonLabel}</a> : null;
+      ? <a className="pv-block-cta" href={behavedHref(block.destination, utmSource, config)} target="_blank" rel="noopener noreferrer" data-analytics-event="button_click" data-analytics-id={block.id}>{block.buttonLabel}</a> : null;
     const head = <>{block.title && <h2>{block.title}</h2>}{block.subtitle && <p>{block.subtitle}</p>}</>;
     switch (block.type) {
       case "separator": return <hr key={block.id} className="pv-block-separator" />;
@@ -515,6 +519,15 @@ function PublicBlocks({ config, utmSource }: { config: PresellConfig; utmSource?
   })}</section>;
 }
 
+function UnifiedBlocks({ config, opts }: { config: PresellConfig; opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean } }) {
+  if (!config.blockOrder?.length) return <PublicButtons config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} />;
+  return <>{orderedBlockTokens(config).map(token => {
+    const [kind, ...rest] = token.split(":"); const itemId = rest.join(":");
+    if (kind === "button") return <PublicButtons key={token} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} onlyId={itemId} />;
+    if (kind === "highlight") return config.profile.visibility.highlights ? <PublicHighlights key={token} config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null;
+    return config.profile.visibility.blocks ? <PublicBlocks key={token} config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null;
+  })}</>;
+}
 function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }): ReactNode {
   const profile = config.profile;
   const independentBadge = id === "status" && profile.visibility.badge && Boolean(profile.badge.trim());
@@ -546,10 +559,10 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
     // pública, sempre — sem depender do interruptor antigo preserveLineBreaks.
     case "description": return profile.visibility.description && profile.description.trim() ? <p key={id} className="bio" style={{ ...textStyle(config.textStyles.description), whiteSpace: "pre-line" }}>{profile.description}</p> : null;
     case "socials": return profile.visibility.socials ? <PublicSocials key={id} config={config} utmSource={opts?.utmSource} /> : null;
-    case "buttons": return profile.visibility.buttons ? <PublicButtons key={id} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} /> : null;
+    case "buttons": return profile.visibility.buttons ? <UnifiedBlocks key={id} config={config} opts={opts} /> : null;
     case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;
-    case "highlights": return profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
-    case "blocks": return profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "highlights": return config.blockOrder?.length ? null : profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "blocks": return config.blockOrder?.length ? null : profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
     case "footer": {
       const footerText = profile.footer.trim();
       const isDefault = !footerText || footerText === "Feito com intenção" || /feito com LinkMach|LinkMach · MachBox/i.test(footerText);
@@ -608,7 +621,7 @@ function ShareSheet({ slug, name }: { slug?: string; name: string }) {
     ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encoded}`],
   ];
   return <div className="pv-share paridade-compartilhar">
-    <button type="button" className="pv-share-fab paridade-compartilhar-botao" aria-label="Compartilhar página" aria-expanded={open} onClick={() => setOpen(true)}><Share2 size={20} aria-hidden="true" /></button>
+    <button type="button" className="pv-share-fab paridade-compartilhar-botao" aria-label="Compartilhar página" aria-expanded={open} onClick={() => setOpen(true)}><Share2 size={18} aria-hidden="true" /></button>
     {open && <div className="paridade-modal-fundo" role="presentation" onClick={() => setOpen(false)}>
       <section className="paridade-modal paridade-modal-compartilhar" role="dialog" aria-modal="true" aria-label="Compartilhar" onClick={event => event.stopPropagation()}>
         <h2>Compartilhar</h2>
@@ -623,19 +636,37 @@ function ShareSheet({ slug, name }: { slug?: string; name: string }) {
 
 export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
   useGoogleFonts([config.appearance.nameFontFamily, config.appearance.fontFamily]);
+  // PONTO DE INTEGRAÇÃO (frente A): a ordem das seções vem de
+  // config.layout.sectionOrder. Hoje botões, destaques e blocos renderizam
+  // agrupados por tipo (PublicButtons/PublicHighlights/PublicBlocks); se a
+  // frente A definir a ordem intercalada item a item e/ou switches com
+  // efeito na pública, é aqui — trocando orderedSections por uma lista
+  // única de itens — que ela entra, sem mexer no shell/fundo/compartilhar.
   const order = config.layout.sectionOrder.includes("blocks") ? config.layout.sectionOrder
     : [...config.layout.sectionOrder.filter(id => id !== "footer"), "blocks" as const, ...(config.layout.sectionOrder.includes("footer") ? ["footer" as const] : [])];
   const orderedSections = order.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError, preview }));
   const whatsapp = whatsappTarget(config);
+  // Página pública de verdade (não a prévia do editor): o fundo da página
+  // preenche a tela toda nos dois temas do painel — sem laterais brancas
+  // no escuro — e o conteúdo fica na coluna de 480px do molde.
+  const isPublicPage = standalone && !preview;
+  const background = pageBackground(config);
+  const shellStyle: CSSProperties | undefined = isPublicPage ? {
+    backgroundColor: background.backgroundColor,
+    backgroundImage: background.backgroundImage,
+    backgroundSize: background.backgroundSize,
+    backgroundPosition: background.backgroundPosition,
+  } : undefined;
   const style: CSSProperties = {
-    ...pageBackground(config),
-    maxWidth: standalone ? `${displayWidth ?? config.layout.maxWidth}px` : undefined,
-    padding: `${config.layout.padding}px ${config.layout.spacingHorizontal}px`,
-    margin: standalone ? `${config.layout.margin}px auto` : undefined,
+    ...background,
+    maxWidth: isPublicPage ? "480px" : standalone ? `${displayWidth ?? config.layout.maxWidth}px` : undefined,
+    padding: isPublicPage ? 0 : `${config.layout.padding}px ${config.layout.spacingHorizontal}px`,
+    margin: isPublicPage ? "0 auto" : standalone ? `${config.layout.margin}px auto` : undefined,
+    ...(isPublicPage ? { border: "none", boxShadow: "none", minHeight: "100dvh" } : {}),
     textAlign: config.layout.alignment,
     gap: `${config.layout.spacingVertical}px`,
   };
-  return <div className={standalone ? "public-page-host" : undefined}>
+  return <div className={standalone ? `public-page-host${isPublicPage ? " paridade-publica-shell" : ""}` : undefined} style={shellStyle}>
     <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
       {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" /></div>}
       {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" style={{ filter: `blur(${config.appearance.backgroundBlur}px) brightness(${1 - config.appearance.backgroundDarken / 100})` }} src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}

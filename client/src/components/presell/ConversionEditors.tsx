@@ -6,7 +6,7 @@ import { Check, Search, X } from "lucide-react";
 import type { PresellConfig } from "@shared/presell";
 import { countryName, formatCountryCodes, parseCountryCodes, searchCountries } from "@shared/countries";
 import type { ConfigSetter } from "./editor-utils";
-import { ColorField, Field, Group, SelectField, Toggle } from "./EditorControls";
+import { ColorField, Field, Group, SelectField, SwitchToggle, Toggle } from "./EditorControls";
 
 /**
  * Conversão: captura de lead, teste A/B do botão principal e SEO por
@@ -75,27 +75,25 @@ export function SeoEditor({ config, setConfig, pageId, slug }: { config: Presell
   const previewDescription = seo.description.trim() || config.profile.description.trim();
   return <>
   <Group title="Como aparece no Google e ao compartilhar" description="O título, a descrição e a imagem que aparecem na busca e ao colar o link.">
-    <div className="editor-fields-grid">
-      <Field label="Título" value={seo.title} maxLength={160} onChange={value => update("title", value)} help="Vazio usa o nome exibido do perfil." />
-      <Field label="Descrição" value={seo.description} maxLength={300} multiline onChange={value => update("description", value)} help="Vazio usa a bio." />
-    </div>
+    <Field label="Título" value={seo.title} maxLength={160} onChange={value => update("title", value)} help="Vazio usa o nome exibido do perfil." />
+    <Field label="Descrição" value={seo.description} maxLength={300} multiline onChange={value => update("description", value)} help="Vazio usa a bio." />
     <div className="paridade-compartilhamento">
       <span>Imagem de compartilhamento</span>
       {seo.imageUrl && <img className="paridade-compartilhamento-img" src={seo.imageUrl} alt="Imagem de compartilhamento" />}
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden onChange={event => void sendImage(event.target.files?.[0])} />
       <button type="button" className="paridade-enviar-imagem" disabled={!pageId || upload.isPending} title={pageId ? undefined : "Upload indisponível nesta tela"} onClick={() => fileRef.current?.click()}>⬆ {upload.isPending ? "Enviando…" : "Enviar imagem"}</button>
       <small className="field-help">Aparece quando o link é colado no WhatsApp, no Telegram e nas redes.</small>
-      <details className="advanced-details paridade-avancado"><summary>Avançado — endereço da imagem</summary>
+      <details className="paridade-avancado molde-avancado"><summary>Avançado — endereço da imagem</summary>
         <Field label="Imagem de compartilhamento (URL HTTPS)" value={seo.imageUrl} maxLength={2048} placeholder="https://…/imagem.jpg" onChange={value => update("imageUrl", value)} help="Vazia, usa a foto de perfil ou o primeiro destaque com imagem." />
       </details>
     </div>
-    <div className="editor-fields-grid">
+    <div style={{ maxWidth: 420 }}>
       <Field label="Favicon" value={seo.faviconUrl} maxLength={2048} placeholder="https://…/favicon.png" onChange={value => update("faviconUrl", value)} />
     </div>
     <div className="paridade-busca-previa">
       <span>Como aparece na busca</span>
       <div className="paridade-busca-card">
-        <small>{slug ? `linkmach/b/${slug}` : "linkmach/b/…"}</small>
+        <small style={{ color: "var(--orion-muted)", wordBreak: "break-all" }}>{slug ? `/p/${slug}` : "/p/…"}</small>
         <strong>{previewTitle}</strong>
         {previewDescription && <p>{previewDescription}</p>}
       </div>
@@ -111,12 +109,12 @@ export function SeoEditor({ config, setConfig, pageId, slug }: { config: Presell
       <Field label="Google Analytics" value={seo.gaId} maxLength={40} placeholder="G-..." onChange={value => update("gaId", value.trim())} />
       <Field label="TikTok Pixel" value={seo.tiktokPixelId} maxLength={80} placeholder="CXXXXXXXXXXXXXXXXXXX" onChange={value => update("tiktokPixelId", value.replace(/[^A-Za-z0-9]/g, ""))} help="ID do pixel do TikTok." />
     </div>
-    <details className="advanced-details paridade-avancado"><summary>Avançado</summary>
+    <details className="paridade-avancado molde-avancado"><summary>Avançado</summary>
       <Field label="Pixel do LinkMach" value={seo.pixelId} maxLength={80} onChange={value => update("pixelId", value.trim())} help="Identificador do pixel próprio da página." />
     </details>
   </Group>
   <Group title="Zona de perigo" description="Excluir apaga esta página do painel e não volta." className="paridade-zona-perigo">
-    <button type="button" className="danger-action" disabled={!pageId || deletePage.isPending} title={pageId ? undefined : "Exclusão indisponível nesta tela"}
+    <button type="button" className="paridade-secondary-button molde-danger" style={{color:"#e11d48",borderColor:"#e11d4855"}} disabled={!pageId || deletePage.isPending} title={pageId ? undefined : "Exclusão indisponível nesta tela"}
       onClick={async () => {
         if (!pageId) return;
         if (!await confirm("Excluir esta página?\n\nExcluir apaga esta página do painel e não volta.", { danger: true, confirmLabel: "Excluir esta página" })) return;
@@ -139,25 +137,27 @@ const COUNTRY_SHORTCUTS: Array<[string, string]> = [
 
 /** Seleção visual de países (Orion): busca, chips dos escolhidos e lista
  * país a país. Por baixo continua a string de códigos que o servidor lê. */
-function CountryPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function CountryPicker({ value, onChange, placeholder = "Buscar país" }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const selected = parseCountryCodes(value);
   const toggle = (code: string) =>
     onChange(formatCountryCodes(selected.includes(code) ? selected.filter(c => c !== code) : [...selected, code]));
   const results = searchCountries(query);
   return <div className="country-picker">
-    <span className="country-picker-label">Países</span>
-    <div className="country-chips">
-      {selected.map(code => <span key={code} className="country-chip">{countryName(code)}
-        <button type="button" aria-label={`Remover ${countryName(code)}`} onClick={() => toggle(code)}><X size={13} /></button>
-      </span>)}
-      <label className="country-search"><Search size={15} />
-        <input value={query} placeholder="Buscar país" aria-label="Buscar país"
-          onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} />
-      </label>
-    </div>
-    {open && <div className="country-list" role="listbox" aria-label="Países">
+    <span className="country-picker-label" style={{ color: "var(--orion-ink)" }}>Países</span>
+    {selected.length > 0
+      ? <div className="country-chips molde-chips" style={{ border: 0, padding: 0, margin: "10px 0" }}>
+          {selected.map(code => <span key={code} className="country-chip">{countryName(code)}
+            <button type="button" aria-label={`Remover ${countryName(code)}`} onClick={() => toggle(code)}><X size={13} /></button>
+          </span>)}
+        </div>
+      : <p className="field-help" style={{ color: "var(--orion-muted)" }}>Nenhum país na lista ainda.</p>}
+    <label className="country-search molde-country-search" style={{ display: "flex", width: "100%", boxSizing: "border-box", padding: "4px 12px", border: "1px solid var(--orion-line)", borderRadius: 10 }}><Search size={15} />
+      <input value={query} placeholder={placeholder} aria-label="Buscar país"
+        onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} />
+    </label>
+    {open && <div className="country-list molde-country-list" role="listbox" aria-label="Países" style={{ maxHeight: 190, borderColor: "var(--orion-line)" }}>
       {results.map(country => {
         const active = selected.includes(country.code);
         return <button key={country.code} type="button" role="option" aria-selected={active}
@@ -191,64 +191,72 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
   const selectedCodes = parseCountryCodes(p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries);
   const selectedNames = selectedCodes.map(countryName);
   const destinationLabel = p.blockDestination === "redirect" ? "Mandar para outro endereço" : p.blockDestination === "not-found" ? "Bloquear" : "Mostrar outra página";
+  const protBox = { background: "transparent", border: "1px solid var(--orion-line)", borderRadius: 13, padding: 16, marginBottom: 13 } as const;
   return <Group title="Proteção" description="Quem pode encontrar e abrir sua página.">
-    <div className="paridade-filtro">
-      <h4>FILTRO DE ROBÔ</h4>
-      <p>Esconde sua página de buscador, de prévia de link e de verificador de rede social.</p>
-      <span className="paridade-campo-rotulo">Nível</span>
-      <div className="paridade-opcoes-nivel" role="group" aria-label="Nível">
-        {BOT_LEVELS.map(level => <button key={level.value} type="button" aria-pressed={p.botFilter === level.value}
-          className={`paridade-opcao ${p.botFilter === level.value ? "selected paridade-selecionado" : ""}`}
-          onClick={() => update("botFilter", level.value)}>{level.label}</button>)}
-      </div>
-      <p className="field-help">{BOT_LEVELS.find(level => level.value === p.botFilter)?.help}</p>
+    <div className="paridade-filtro molde-prot-box" style={{ ...protBox, marginTop: 0 }}>
+      <h4 style={{ color: "var(--orion-ink)", fontSize: 12, letterSpacing: ".07em", margin: 0 }}>FILTRO DE ROBÔ</h4>
+      <p style={{ color: "var(--orion-muted)", fontSize: 12.5, marginTop: 4, lineHeight: 1.55 }}>Esconde sua página de buscador, de prévia de link e de verificador de rede social.</p>
+      <SelectField label="Nível" value={p.botFilter}
+        options={BOT_LEVELS.map(level => ({ value: level.value, label: level.label }))}
+        help={BOT_LEVELS.find(level => level.value === p.botFilter)?.help}
+        onChange={botFilter => update("botFilter", botFilter)} />
       {p.botFilter !== "off" && <>
-        <span className="paridade-campo-rotulo">Quando for robô</span>
-        <div className="paridade-opcoes-destino" role="group" aria-label="Quando for robô">
-          <button type="button" aria-pressed={p.botDestination === "block-page"} className={`paridade-opcao ${p.botDestination === "block-page" ? "selected paridade-selecionado" : ""}`} onClick={() => update("botDestination", "block-page")}>Mostrar outra página</button>
-          <button type="button" aria-pressed={p.botDestination === "redirect"} className={`paridade-opcao ${p.botDestination === "redirect" ? "selected paridade-selecionado" : ""}`} onClick={() => update("botDestination", "redirect")}>Mandar para outro endereço</button>
-          <button type="button" aria-pressed={p.botDestination === "not-found"} className={`paridade-opcao ${p.botDestination === "not-found" ? "selected paridade-selecionado" : ""}`} onClick={() => update("botDestination", "not-found")}>Bloquear</button>
-        </div>
-        {p.botDestination === "redirect" && <Field label="Endereço" value={p.botRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("botRedirectUrl", v.trim())} help="Quem for robô vai para este endereço." />}
-        <p className="field-help">Com o filtro ligado, o link para de mostrar foto e título quando é colado no WhatsApp ou no Telegram. Quem clica abre a página normalmente.</p>
-        <p className="field-help">A prova dura menos de um segundo e aparece uma vez a cada 12 horas. A prévia de link continua funcionando.</p>
+        <SelectField label="Quando for robô" value={p.botDestination} options={[
+          { value: "block-page", label: "Mostrar outra página" },
+          { value: "redirect", label: "Mandar para outro endereço" },
+          { value: "not-found", label: "Bloquear" },
+        ]} onChange={botDestination => update("botDestination", botDestination)} />
+        {p.botDestination === "redirect" && <Field label="Endereço de destino" value={p.botRedirectUrl} maxLength={2048} placeholder="https://exemplo.com" onChange={v => update("botRedirectUrl", v.trim())} help="Quem for robô vai para este endereço." />}
+        <p className="field-help" style={{ color: "var(--orion-muted)" }}>Com o filtro ligado, o link para de mostrar foto e título quando é colado no WhatsApp ou no Telegram. Quem clica abre a página normalmente.</p>
+        <p className="field-help" style={{ color: "var(--orion-muted)" }}>A prova dura menos de um segundo e aparece uma vez a cada 12 horas. A prévia de link continua funcionando.</p>
       </>}
     </div>
-    <div className="paridade-filtro">
-      <h4>FILTRO POR PAÍS</h4>
-      <p>Escolha de quais países as pessoas podem abrir a sua página.</p>
-      <Toggle label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
-      {p.countryFilterEnabled && <>
-        <div className="paridade-como-fica">
-          <span>Como fica</span>
-          <p>{selectedNames.length ? selectedNames.join(", ") : "Nenhum país escolhido"} → {p.countryMode === "allow" ? "Abrem a sua página" : "Não abrem a sua página"}</p>
-          <p>Qualquer outro país → {p.countryMode === "allow" ? destinationLabel : "Abrem a sua página"}</p>
+    <div className="paridade-filtro molde-prot-box" style={{ ...protBox, marginTop: 0 }}>
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+        <div style={{ flex: 1 }}>
+          <h4 style={{ color: "var(--orion-ink)", fontSize: 12, letterSpacing: ".07em", margin: 0 }}>FILTRO POR PAÍS</h4>
+          <p style={{ color: "var(--orion-muted)", fontSize: 12.5, marginTop: 4, lineHeight: 1.55 }}>Escolha de quais países as pessoas podem abrir a sua página.</p>
         </div>
-        <div className="country-mode" role="group" aria-label="Quem pode entrar">
-          <span>Quem pode entrar</span>
-          <div>
-            <button type="button" className={p.countryMode === "allow" ? "selected paridade-selecionado" : ""} aria-pressed={p.countryMode === "allow"} onClick={() => update("countryMode", "allow")}>Só estes países</button>
-            <button type="button" className={p.countryMode === "block" ? "selected paridade-selecionado" : ""} aria-pressed={p.countryMode === "block"} onClick={() => update("countryMode", "block")}>Todos, menos estes</button>
-          </div>
+        <SwitchToggle label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
+      </div>
+      {p.countryFilterEnabled && <>
+        <div className="paridade-busca-card molde-como-fica" style={{ margin: "14px 0", borderColor: "var(--orion-line)" }}>
+          <strong style={{ color: "var(--orion-ink)", fontSize: 13.5 }}>Como fica</strong>
+          <p style={{ color: "var(--orion-muted)", fontSize: 13, lineHeight: 1.7, margin: "7px 0 0" }}>
+            {p.countryMode === "allow"
+              ? <>{selectedNames.length ? selectedNames.join(", ") : "Nenhum país"} → Abrem a sua página<br />Qualquer outro país → {destinationLabel}</>
+              : selectedNames.length
+                ? <>{selectedNames.join(", ")} → {destinationLabel}<br />Todos os outros países → Abrem a sua página</>
+                : "Nenhum país barrado"}
+          </p>
+        </div>
+        <span className="paridade-campo-rotulo" style={{ color: "var(--orion-ink)" }}>Quem pode entrar</span>
+        <div className="molde-seg" role="group" aria-label="Quem pode entrar"
+          style={{ display: "flex", gap: 4, padding: 4, border: "1px solid var(--orion-line)", borderRadius: 12, marginBottom: 6 }}>
+          {([["allow", "Só estes países"], ["block", "Todos, menos estes"]] as const).map(([mode, label]) =>
+            <button key={mode} type="button" aria-pressed={p.countryMode === mode} onClick={() => update("countryMode", mode)}
+              className={p.countryMode === mode ? "selected paridade-selecionado" : ""}
+              style={{ flex: 1, padding: 8, borderRadius: 9, border: `1px solid ${p.countryMode === mode ? "var(--paridade-accent,#6d4dff)" : "transparent"}`, background: p.countryMode === mode ? "var(--orion-purple-soft)" : "transparent", color: p.countryMode === mode ? "var(--orion-purple-dark)" : "var(--orion-muted)", fontWeight: 700, cursor: "pointer" }}>{label}</button>)}
         </div>
         <CountryPicker value={p.countryMode === "allow" ? p.allowedCountries : p.blockedCountries}
+          placeholder={p.countryMode === "allow" ? "Buscar país que pode entrar…" : "Buscar país que não pode entrar…"}
           onChange={v => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", v)} />
-        <div className="country-shortcuts" role="group" aria-label="Atalhos de países">
-          {COUNTRY_SHORTCUTS.map(([label, codes]) => <button key={label} type="button" className="subtle-action" onClick={() => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", codes)}>{label}</button>)}
+        <div className="country-shortcuts molde-shortcuts" role="group" aria-label="Atalhos de países" style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 11 }}>
+          {COUNTRY_SHORTCUTS.map(([label, codes]) => <button key={label} type="button"
+            style={{ border: "1px solid var(--orion-line)", borderRadius: 99, padding: "6px 12px", background: "transparent", color: "var(--orion-muted)", fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
+            onClick={() => update(p.countryMode === "allow" ? "allowedCountries" : "blockedCountries", codes)}>{label}</button>)}
         </div>
-        <div className="editor-fields-grid">
-          <SelectField label="Quem for de outro país" value={p.blockDestination} options={[
-            { value: "block-page", label: "Mostrar outra página" },
-            { value: "redirect", label: "Mandar para outro endereço" },
-            { value: "not-found", label: "Bloquear" },
-          ]} onChange={v => update("blockDestination", v)} />
-          {p.blockDestination === "redirect" && <Field label="Endereço" value={p.blockRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("blockRedirectUrl", v.trim())} help="Quem for de outro país vai para este endereço." />}
-        </div>
+        <SelectField label="Quem for de outro país" value={p.blockDestination} options={[
+          { value: "block-page", label: "Mostrar outra página" },
+          { value: "redirect", label: "Mandar para outro endereço" },
+          { value: "not-found", label: "Bloquear" },
+        ]} onChange={v => update("blockDestination", v)} />
+        {p.blockDestination === "redirect" && <Field label="Endereço" value={p.blockRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("blockRedirectUrl", v.trim())} help="Quem for de outro país vai para este endereço." />}
         <Toggle label="Conferir também o idioma do navegador" checked={p.checkBrowserLanguage} onChange={v => update("checkBrowserLanguage", v)}
           help="Pode pegar gente de verdade que usa o celular em outro idioma, como um brasileiro morando fora. Quem o filtro de robô barrar continua recebendo o que está configurado nele." />
       </>}
     </div>
-    <details className="advanced-details paridade-avancado"><summary>Avançado</summary>
+    <details className="paridade-avancado molde-avancado"><summary>Avançado</summary>
       <Toggle label="Pedir confirmação de idade (+18)" checked={p.ageGate} onChange={v => update("ageGate", v)} />
       <div className="editor-fields-grid">
         <Field label={p.passwordHash ? "Senha ativa — digite para trocar, vazio remove" : "Senha da página (opcional)"} type="password" value="" maxLength={128} onChange={v => void setPassword(v)} help="Guardada só como hash; quem abre digita a senha." />

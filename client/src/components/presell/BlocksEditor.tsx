@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import type { PresellBlock, PresellConfig } from "@shared/presell";
+import { moveBlockToken, orderedBlockTokens, type PresellBlock, type PresellConfig } from "@shared/presell";
 import { BlockCardHeader, Field, RangeField, SelectField, SwitchCard } from "./EditorControls";
 import { duplicateId, moveItem, type ConfigSetter } from "./editor-utils";
 import { createDefaultButton, createDefaultHighlight } from "./CollectionEditors";
@@ -52,22 +52,41 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
   const add = (type: string) => {
     if (total >= 30) return toast.error("Limite de 30 blocos por página (botões + destaques + blocos).");
     setGridOpen(false);
-    if (type === "button") return setConfig(c => ({ ...c, buttons: [...c.buttons, createDefaultButton(c.appearance)] }));
-    if (type === "highlights") return setConfig(c => ({ ...c, highlights: [...c.highlights, createDefaultHighlight(c)] }));
-    setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), newBlock(type as PresellBlock["type"])] }));
+    if (type === "button") return setConfig(c => { const b = createDefaultButton(c.appearance); return { ...c, buttons: [...c.buttons, b], blockOrder: [...orderedBlockTokens(c), `button:${b.id}`] }; });
+    if (type === "highlights") return setConfig(c => { const h = createDefaultHighlight(c); return { ...c, highlights: [...c.highlights, h], blockOrder: [...orderedBlockTokens(c), `highlight:${h.id}`] }; });
+    setConfig(c => { const b = newBlock(type as PresellBlock["type"]); return { ...c, blocks: [...(c.blocks ?? []), b], blockOrder: [...orderedBlockTokens(c), `block:${b.id}`] }; });
   };
   const update = (id: string, patch: Partial<PresellBlock>) =>
     setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(b => b.id === id ? { ...b, ...patch } : b) }));
   const updateItem = (id: string, itemId: string, patch: Partial<PresellBlock["items"][number]>) =>
     setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(b => b.id === id ? { ...b, items: b.items.map(i => i.id === itemId ? { ...i, ...patch } : i) } : b) }));
+  const order = orderedBlockTokens(config);
+  const labelOf = (token: string) => { const [kind, ...r] = token.split(":"); const id = r.join(":");
+    if (kind === "button") return `🔗 ${config.buttons.find(b => b.id === id)?.title || "Botão"}`;
+    if (kind === "highlight") return `🎁 ${config.highlights.find(h => h.id === id)?.title || "Destaque"}`;
+    const b = blocks.find(x => x.id === id); return b ? `${typeLabel(b.type)}${b.title ? ` · ${b.title}` : ""}` : "Bloco"; };
   return <div className="paridade-blocks">
-    <SwitchCard title="Abrir os botões direto no app"
-      help="Link de Telegram, Instagram, TikTok, YouTube ou Kwai abre no app."
-      checked={linkBehavior.openInApp} onChange={openInApp => setLinkBehavior({ openInApp })} />
-    <SwitchCard title="Levar a página para o navegador do celular"
-      help="Quem chega por outro app vê a sua bio no navegador do próprio celular."
-      extraHelp="Em alguns celulares a pessoa confirma com um toque antes de abrir."
-      checked={linkBehavior.forceBrowser} onChange={forceBrowser => setLinkBehavior({ forceBrowser })} />
+    <div className="molde-switch-rows">
+      <SwitchCard title="Abrir os botões direto no app"
+        help="Link de Telegram, Instagram, TikTok, YouTube ou Kwai abre no app."
+        checked={linkBehavior.openInApp} onChange={openInApp => setLinkBehavior({ openInApp })} />
+      <SwitchCard title="Levar a página para o navegador do celular"
+        help="Quem chega por outro app vê a sua bio no navegador do próprio celular."
+        extraHelp="Em alguns celulares a pessoa confirma com um toque antes de abrir."
+        checked={linkBehavior.forceBrowser} onChange={forceBrowser => setLinkBehavior({ forceBrowser })} />
+    </div>
+    {order.length > 1 && <div className="molde-order" aria-label="Ordem dos blocos na página">
+      <p className="molde-order-help">Arraste para intercalar botões, destaques e blocos na ordem da página.</p>
+      {order.map((token, i) => <div key={token} className="molde-order-row" draggable
+        onDragStart={e => e.dataTransfer.setData("text/plain", String(i))}
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => { e.preventDefault(); const from = Number(e.dataTransfer.getData("text/plain"));
+          if (!Number.isNaN(from)) setConfig(c => ({ ...c, blockOrder: moveBlockToken(c, from, i) })); }}>
+        <span aria-hidden="true">⠿</span><span>{i + 1}. {labelOf(token)}</span>
+        <button type="button" aria-label="Mover para cima" disabled={i === 0} onClick={() => setConfig(c => ({ ...c, blockOrder: moveBlockToken(c, i, i - 1) }))}>↑</button>
+        <button type="button" aria-label="Mover para baixo" disabled={i === order.length - 1} onClick={() => setConfig(c => ({ ...c, blockOrder: moveBlockToken(c, i, i + 1) }))}>↓</button>
+      </div>)}
+    </div>}
     <div className="paridade-section-head">
       <div><h3>▦ Blocos da página</h3><p>Eles aparecem na ordem desta lista. {total}/30</p></div>
       <button type="button" className="paridade-btn-primary" aria-expanded={gridOpen} onClick={() => setGridOpen(v => !v)}>+ Adicionar</button>

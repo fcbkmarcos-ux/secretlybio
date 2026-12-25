@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, Copy, Link2, LogOut, Moon, MoreHorizontal, Settings, ShieldCheck, Sun, Trash2,
+  ArrowUpRight, BarChart3, Copy, Eye, LayoutGrid, Link2, LogOut, Moon, MoreHorizontal,
+  MousePointerClick, Settings, ShieldCheck, Sun, Trash2, TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -116,39 +117,25 @@ function fillDaily(daily: DailyPoint[], days: Days): DailyPoint[] {
 }
 
 function TrafficChart({ daily }: { daily: DailyPoint[] }) {
-  const width = 720;
-  const height = 220;
-  const padX = 36;
-  const padTop = 14;
-  const baseY = height - 30;
-  const max = Math.max(1, ...daily.map(day => Math.max(day.views, day.clicks)));
-  const xAt = (index: number) => padX + (daily.length <= 1 ? 0 : (index * (width - padX - 14)) / (daily.length - 1));
-  const yAt = (value: number) => baseY - (value / max) * (baseY - padTop);
-  const points = (key: "views" | "clicks") => daily.map((day, index) => `${xAt(index)},${yAt(day[key])}`).join(" ");
-  const labelEvery = Math.max(1, Math.ceil(daily.length / 6));
-  const formatDay = (isoDate: string) => {
-    const date = new Date(`${isoDate}T12:00:00`);
-    return Number.isNaN(date.getTime()) ? isoDate : new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(date);
-  };
+  // Medidas do molde: 900x210, PAD 34, eixo Y 0/metade/máximo (mínimo 2),
+  // sem pontos nem rótulos no eixo X.
+  const width = 900;
+  const height = 210;
+  const pad = 34;
+  const max = Math.max(2, ...daily.map(day => Math.max(day.views, day.clicks)));
+  const xAt = (index: number) => pad + (daily.length <= 1 ? 0 : (index * (width - pad * 2)) / (daily.length - 1));
+  const yAt = (value: number) => height - 24 - (value / max) * (height - 56);
+  const points = (key: "views" | "clicks") => daily.map((day, index) => `${xAt(index).toFixed(1)},${yAt(day[key]).toFixed(1)}`).join(" ");
   return (
-    <svg className="paridade-traffic-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de visitas e cliques por dia. Máximo de ${max} por dia.`}>
+    <svg className="paridade-traffic-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de tráfego do período. Máximo de ${max} por dia.`}>
       {[0, 0.5, 1].map(fraction => (
         <g key={fraction}>
-          <line className="paridade-traffic-gridline" x1={padX} x2={width - 14} y1={yAt(max * fraction)} y2={yAt(max * fraction)} />
-          <text className="paridade-traffic-axis-label" x={padX - 8} y={yAt(max * fraction) + 4} textAnchor="end">{Math.round(max * fraction)}</text>
+          <line className="paridade-traffic-gridline" x1={pad} x2={width - pad} y1={yAt(max * fraction)} y2={yAt(max * fraction)} />
+          <text className="paridade-traffic-axis-label" x={6} y={yAt(max * fraction) + 4}>{Math.round(max * fraction)}</text>
         </g>
       ))}
       <polyline className="paridade-traffic-line paridade-traffic-line--visitas" points={points("views")} fill="none" />
       <polyline className="paridade-traffic-line paridade-traffic-line--cliques" points={points("clicks")} fill="none" />
-      {daily.map((day, index) => (
-        <g key={day.date}>
-          <circle className="paridade-traffic-dot paridade-traffic-dot--visitas" cx={xAt(index)} cy={yAt(day.views)} r="3.5" />
-          <circle className="paridade-traffic-dot paridade-traffic-dot--cliques" cx={xAt(index)} cy={yAt(day.clicks)} r="3.5" />
-          {index % labelEvery === 0 && (
-            <text className="paridade-traffic-axis-label" x={xAt(index)} y={height - 8} textAnchor="middle">{formatDay(day.date)}</text>
-          )}
-        </g>
-      ))}
     </svg>
   );
 }
@@ -230,6 +217,10 @@ export default function Home() {
   const atLimit = pages.length >= PAGE_LIMIT;
   const firstName = (auth.user?.name?.trim().split(/\s+/)[0]) || auth.user?.email?.split("@")[0] || "";
 
+  const lastSavedAt = pages.reduce<number | null>((latest, page) => {
+    const time = page.updatedAt ? new Date(page.updatedAt).getTime() : NaN;
+    return Number.isNaN(time) ? latest : latest === null ? time : Math.max(latest, time);
+  }, null);
   const analytics = pageFilter === "all" ? overview : summary;
   const totalViews = analytics.data?.totalViews ?? 0;
   const totalClicks = analytics.data?.totalClicks ?? 0;
@@ -284,15 +275,30 @@ export default function Home() {
       <aside className="paridade-sidebar">
         <Brand />
         <nav className="paridade-sidebar-nav" aria-label="Navegação do LinkMach">
-          <span className="paridade-sidebar-section">PLATAFORMA</span>
+          <span className="paridade-sidebar-section">PRESELL</span>
           <button
             type="button"
             className={`paridade-sidebar-item${view === "dashboard" ? " paridade-sidebar-item--active" : ""}`}
             aria-current={view === "dashboard" ? "page" : undefined}
             onClick={() => setLocation("/")}
           >
-            <Link2 size={16} />Link bio
+            <Link2 size={17} /><span>Link bio</span>
           </button>
+          <button
+            type="button"
+            className="paridade-sidebar-item"
+            title={pages.length === 0 ? "Crie uma página para abrir o editor" : undefined}
+            onClick={() => { if (pages[0]) setLocation(`/editor/${pages[0].id}`); else openCreate(); }}
+          >
+            <LayoutGrid size={17} /><span>Editor</span>
+          </button>
+          <div className="paridade-side-card" aria-label="Métricas do período selecionado">
+            <div className="paridade-side-card-title"><BarChart3 size={18} /><span>Métricas</span></div>
+            <div className="paridade-side-metrics">
+              <div><b>{analytics.isLoading || analytics.error ? "—" : totalViews}</b><span>Visualizações</span></div>
+              <div><b>{analytics.isLoading || analytics.error ? "—" : totalClicks}</b><span>Cliques</span></div>
+            </div>
+          </div>
           <span className="paridade-sidebar-section">CONFIGURAÇÕES</span>
           <button
             type="button"
@@ -300,7 +306,7 @@ export default function Home() {
             aria-current={view === "personalizacao" ? "page" : undefined}
             onClick={() => setLocation("/configuracoes")}
           >
-            <Settings size={16} />Personalização
+            <Settings size={17} /><span>Personalização</span>
           </button>
         </nav>
       </aside>
@@ -321,6 +327,7 @@ export default function Home() {
             >
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
+            {lastSavedAt !== null && <span className="paridade-saved-note">Salvo às {new Date(lastSavedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>}
             <div className="paridade-account">
               <button
                 type="button"
@@ -335,9 +342,6 @@ export default function Home() {
               </button>
               {openMenu === "account" && (
                 <div className="paridade-menu paridade-account-menu" role="menu" onClick={event => event.stopPropagation()}>
-                  <button type="button" role="menuitem" className="paridade-menu-item" onClick={() => { setOpenMenu(null); setLocation("/configuracoes"); }}>
-                    <Settings size={15} />Configurações
-                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -404,6 +408,7 @@ export default function Home() {
               <>
                 <div className="paridade-metric-grid" aria-label="Totais do período">
                   <article className="paridade-metric-card">
+                    <span className="paridade-metric-icon" aria-hidden="true"><Eye size={18} /></span>
                     <span className="paridade-metric-label">VISUALIZAÇÕES</span>
                     <div className="paridade-metric-value-row">
                       <strong className="paridade-metric-value">{analytics.isLoading ? "—" : totalViews}</strong>
@@ -412,14 +417,16 @@ export default function Home() {
                     <small className="paridade-metric-sub">{totalViews === 0 ? "0 pessoas diferentes" : "pessoas diferentes sem medição"}</small>
                   </article>
                   <article className="paridade-metric-card">
+                    <span className="paridade-metric-icon" aria-hidden="true"><MousePointerClick size={18} /></span>
                     <span className="paridade-metric-label">CLIQUES</span>
                     <div className="paridade-metric-value-row">
                       <strong className="paridade-metric-value">{analytics.isLoading ? "—" : totalClicks}</strong>
-                      {totalClicks === 0 && <span className="paridade-metric-badge">↑ 0,0%</span>}
+                      <span className="paridade-metric-badge paridade-metric-badge--up">↑ {percent(totalViews > 0 ? totalClicks / totalViews : 0)}</span>
                     </div>
                     <small className="paridade-metric-sub">em botões e destaques</small>
                   </article>
                   <article className="paridade-metric-card">
+                    <span className="paridade-metric-icon" aria-hidden="true"><TrendingUp size={18} /></span>
                     <span className="paridade-metric-label">CONVERSÃO</span>
                     <div className="paridade-metric-value-row">
                       <strong className="paridade-metric-value">{analytics.isLoading ? "—" : percent(totalViews > 0 ? totalClicks / totalViews : 0)}</strong>
@@ -428,6 +435,7 @@ export default function Home() {
                     <small className="paridade-metric-sub">de cada 100 que chegam</small>
                   </article>
                   <article className="paridade-metric-card">
+                    <span className="paridade-metric-icon" aria-hidden="true"><LayoutGrid size={18} /></span>
                     <span className="paridade-metric-label">PÁGINAS</span>
                     <div className="paridade-metric-value-row">
                       <strong className="paridade-metric-value">{pagesQuery.isLoading ? "—" : pages.length}</strong>
@@ -488,7 +496,7 @@ export default function Home() {
                             {page.name}
                             {page.status === "draft" && <span className="paridade-page-status">Rascunho</span>}
                           </strong>
-                          <small className="paridade-page-meta">{page.slug} · {blockCount === undefined ? "—" : blockCount} blocos</small>
+                          <small className="paridade-page-meta">/p/{page.slug} · {blockCount === undefined ? "—" : blockCount} {blockCount === 1 ? "bloco" : "blocos"}</small>
                         </div>
                         <div className="paridade-page-actions">
                           <button type="button" className="paridade-page-open" onClick={() => setLocation(`/editor/${page.id}`)}>Abrir no editor</button>

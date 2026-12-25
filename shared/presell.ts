@@ -378,6 +378,9 @@ export const presellConfigSchema = z.object({
   abTest: abTestSchema.default({ enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" }),
   seo: seoSchema.default({ title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" }),
   blocks: z.array(blockSchema).max(30).default([]),
+  // Ordem única intercalada (molde): tokens "button:<id>", "highlight:<id>",
+  // "block:<id>". Aditivo: página antiga sem ordem deriva botões→destaques→blocos.
+  blockOrder: z.array(z.string().max(100)).max(120).default([]),
   // Switches do topo da aba Blocos (ZIP aprovado). Aditivo com default:
   // páginas antigas ganham os valores na leitura pelo schema.
   linkBehavior: z.object({
@@ -533,6 +536,55 @@ const makeTextStyle = (color: string, fontSize: number, fontWeight: number, marg
   visible: true,
 });
 
+
+export type BlockOrderToken = string;
+export const blockToken = (kind: "button" | "highlight" | "block", id: string) => `${kind}:${id}`;
+/** Ordem única intercalada; sem ordem salva, deriva a ordem antiga. */
+export function orderedBlockTokens(config: PresellConfig): BlockOrderToken[] {
+  const valid = new Set([
+    ...config.buttons.map(b => blockToken("button", b.id)),
+    ...config.highlights.map(h => blockToken("highlight", h.id)),
+    ...(config.blocks ?? []).map(b => blockToken("block", b.id)),
+  ]);
+  const saved = (config.blockOrder ?? []).filter(t => valid.has(t));
+  const missing = [...valid].filter(t => !saved.includes(t));
+  return [...saved, ...missing];
+}
+export function moveBlockToken(config: PresellConfig, from: number, to: number): string[] {
+  const order = orderedBlockTokens(config);
+  if (from < 0 || to < 0 || from >= order.length || to >= order.length) return order;
+  const [item] = order.splice(from, 1); order.splice(to, 0, item); return order;
+}
+/** Comportamento real dos switches na pública. forceBrowser vence: link web
+ *  https (navegador). openInApp: esquema do app p/ Telegram/WhatsApp/Instagram.
+ *  Sem nenhum: href original. */
+export function applyLinkBehavior(href: string, behavior?: { openInApp: boolean; forceBrowser: boolean }): string {
+  if (!href) return href;
+  const b = behavior ?? { openInApp: true, forceBrowser: false };
+  try {
+    const u = new URL(href);
+    if (b.forceBrowser) {
+      if (u.protocol === "tg:") { const d = u.searchParams.get("domain"); return d ? `https://t.me/${d}` : href; }
+      if (u.protocol === "whatsapp:") { const ph = u.searchParams.get("phone"); return ph ? `https://wa.me/${ph}` : href; }
+      return href;
+    }
+    if (!b.openInApp) return href;
+    if (u.hostname === "t.me" || u.hostname === "telegram.me") {
+      const name = u.pathname.replace(/^\//, "").split("/")[0];
+      if (name && !name.startsWith("+")) return `tg://resolve?domain=${encodeURIComponent(name)}`;
+    }
+    if (u.hostname === "wa.me") { const ph = u.pathname.replace(/\D/g, ""); if (ph) return `whatsapp://send?phone=${ph}${u.searchParams.get("text") ? `&text=${encodeURIComponent(u.searchParams.get("text")!)}` : ""}`; }
+    if (u.hostname.endsWith("instagram.com")) { const name = u.pathname.replace(/^\//, "").split("/")[0]; if (name) return `instagram://user?username=${encodeURIComponent(name)}`; }
+  } catch { return href; }
+  return href;
+}
+/** audience botPassed: só mostra se filtro ligado e visitante passou (pública
+ *  renderizada = passou; preview mostra com selo). Sem filtro, esconde. */
+export function audienceVisible(audience: string | undefined, botFilterOn: boolean, isPreview: boolean): boolean {
+  if (audience !== "botPassed") return true;
+  return isPreview || botFilterOn;
+}
+
 export function createDefaultPresellConfig(): PresellConfig {
   // Tema padrão para páginas NOVAS: preset "Midnight Blue" (Secret Ly, dark
   // premium #09090B/#121216/#18181D/#27272A/#6366F1), conforme TODO.md
@@ -588,6 +640,7 @@ export function createDefaultPresellConfig(): PresellConfig {
     abTest: { enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" },
     seo: { title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" },
     blocks: [],
+    blockOrder: [],
     linkBehavior: { openInApp: true, forceBrowser: false },
     protection: { ageGate: false, passwordHash: "", botFilter: "off", allowedCountries: "", blockedCountries: "", countryFilterEnabled: false, countryMode: "allow", checkBrowserLanguage: false, blockDestination: "block-page", blockRedirectUrl: "", botDestination: "not-found", botRedirectUrl: "", scheduleEnabled: false, scheduleDays: "0,1,2,3,4,5,6", scheduleStart: "00:00", scheduleEnd: "23:59", expiresAt: "", copyProtection: false },
     textStyles: {
@@ -610,17 +663,17 @@ export function createDefaultPresellConfig(): PresellConfig {
     buttons: [],
     highlights: [],
     appearance: {
-      backgroundType: "radial",
+      backgroundType: "solid",
       modelName: "",
       backgroundVideoUrl: "",
-      buttonShape: "rounded", buttonFill: "solid", buttonBorderStyle: "smooth", buttonShadowLevel: "soft", buttonCornerRadius: 14,
-      headerLayout: "classic-minimal", coverUrl: "", secondaryTextColor: "#A1A1AA", buttonTextColor: "#FFFFFF",
+      buttonShape: "rounded", buttonFill: "glass", buttonBorderStyle: "smooth", buttonShadowLevel: "none", buttonCornerRadius: 14,
+      headerLayout: "classic-minimal", coverUrl: "", secondaryTextColor: "#C9B48A", buttonTextColor: "#FFFBEB",
       nameFontFamily: "Manrope", nameFontSize: "medium", nameBold: true, textFontSize: "medium",
       buttonSize: "medium", buttonTextAlign: "auto", buttonWidth: "full", blockSpacing: "normal",
-      blockEntry: "rise", buttonShadow: true, buttonArrow: true, buttonShadowColor: "#000000", buttonUppercase: false, buttonShine: false, nameUppercase: false, verifiedColor: "#1D9BF0", backgroundBlur: 0, backgroundDarken: 45, showMachBoxSeal: true,
-      backgroundColor: "#09090B",
-      gradientStart: "#09090B",
-      gradientEnd: "#18181D",
+      blockEntry: "rise", buttonShadow: true, buttonArrow: true, buttonShadowColor: "#000000", buttonUppercase: false, buttonShine: false, nameUppercase: false, verifiedColor: "#F59E0B", backgroundBlur: 0, backgroundDarken: 45, showMachBoxSeal: true,
+      backgroundColor: "#171106",
+      gradientStart: "#171106",
+      gradientEnd: "#231A02",
       gradientDirection: 135,
       backgroundImageUrl: "",
       backgroundImagePositionX: 50,
@@ -631,12 +684,12 @@ export function createDefaultPresellConfig(): PresellConfig {
       backgroundImageFlipY: false,
       backgroundImageFitMode: "fill",
       brightness: 0.24,
-      accent: "#6366F1",
-      accent2: "#8B5CF6",
-      textColor: "#FFFFFF",
-      buttonColor: "#6366F1",
-      borderColor: "#27272A",
-      highlightColor: "#E4E4E7",
+      accent: "#F59E0B",
+      accent2: "#D97706",
+      textColor: "#FFFBEB",
+      buttonColor: "#F59E0B",
+      borderColor: "#786020",
+      highlightColor: "#F59E0B",
       shadow: 16,
       glow: 16,
       opacity: 1,

@@ -1144,3 +1144,186 @@ html.dark .paridade-block-card{background:#101014}
 .paridade-model-grid{grid-auto-columns:100px;gap:12px}
 .paridade-carrossel-cabecalho{justify-content:flex-end;margin:-34px 0 12px}
 .paridade-subabas button{border-radius:10px;padding:10px 22px}
+
+/* ===== Refação molde exato (frente B): shell/dashboard/pública =====
+   Valores extraídos de LinkMach-Visual-Corrigido.html:
+   sidebar 202px, conteúdo padding 16px 22px 50px, editor 648px,
+   preview 356px (x=892 em 1376: 202+22+648+20), preview sticky top 70px
+   com scroll próprio, pública coluna 480px com fundo em tela toda. */
+.paridade-shell{background:#f4f4f7;color:#17171c}
+html.dark .paridade-shell{background:#08080a;color:#f4f4f6}
+.paridade-sidebar{width:202px;flex:0 0 202px;padding:16px 12px;gap:6px;background:#fbfbfc}
+html.dark .paridade-sidebar{background:#0a0a0d}
+.paridade-brand{gap:8px;padding:2px 6px 18px;font-size:17px;letter-spacing:-.02em;color:inherit}
+.paridade-brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#6d4dff,#3b1fd6);font-size:16px}
+.paridade-sidebar-section{font-size:10.5px;letter-spacing:.12em;padding:8px 8px 4px;color:#8a8a96}
+html.dark .paridade-sidebar-section{color:#a8a8b5}
+.paridade-sidebar-item{gap:9px;padding:7px 10px;border-radius:8px;font-size:13px;font-weight:600;color:#3d3d47}
+html.dark .paridade-sidebar-item{color:#a1a1ad}
+.paridade-sidebar-item:hover{background:#eeeef3;color:#17171c}
+html.dark .paridade-sidebar-item:hover{background:#121218;color:#f4f4f6}
+.paridade-sidebar-item--active{background:rgba(91,61,245,.12)!important;color:#5b3df5!important}
+html.dark .paridade-sidebar-item--active{background:rgba(109,77,255,.20)!important;color:#c9bbff!important}
+.paridade-side-card{margin-top:18px;border-top:1px solid var(--orion-line);padding:14px 8px 4px;color:var(--orion-muted);font-size:12px}
+.paridade-side-card-title{display:flex;gap:8px;align-items:center;color:var(--orion-ink);font-weight:700;font-size:13px}
+.paridade-side-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.paridade-side-metrics div{background:#f0f0f4;border:1px solid var(--orion-line);border-radius:10px;padding:9px 10px}
+html.dark .paridade-side-metrics div{background:#121218}
+.paridade-side-metrics b{display:block;color:var(--orion-ink);font-size:16px;line-height:1.2}
+.paridade-side-metrics span{color:var(--orion-muted);font-size:11px;font-weight:600}
+.paridade-topbar{min-height:0;padding:11px 24px;gap:14px;background:rgba(255,255,255,.92);color:#17171c}
+html.dark .paridade-topbar{background:rgba(7,7,8,.92);color:#f4f4f6}
+.paridade-topbar-hello{font-size:16px;letter-spacing:-.01em;color:inherit}
+.paridade-topbar-date{font-size:12.5px;margin-top:2px;color:#5c5c68}
+html.dark .paridade-topbar-date{color:#a1a1ad}
+.paridade-topbar-actions{gap:12px}
+.paridade-saved-note{color:#8a8a96;font-size:12px;white-space:nowrap}
+html.dark .paridade-saved-note{color:#a8a8b5}
+.paridade-theme-toggle{width:34px;height:34px;color:#5c5c68}
+html.dark .paridade-theme-toggle{color:#a1a1ad}
+.paridade-theme-toggle:hover{background:#f0f0f4;color:#17171c}
+html.dark .paridade-theme-toggle:hover{background:#121218;color:#f4f4f6}
+.paridade-account-avatar{width:36px;height:36px;background:#5b3df5}
+.paridade-account-dot{right:0;top:0;bottom:auto;width:10px;height:10px;border:2px solid #f4f4f7}
+html.dark .paridade-account-dot{border-color:#08080a}
+.paridade-account-menu,.paridade-menu,.paridade-page-menu{background:#fff;color:#17171c;border-color:#d4d4de;border-radius:12px;min-width:210px}
+html.dark .paridade-account-menu,html.dark .paridade-menu,html.dark .paridade-page-menu{background:#121218;color:#f4f4f6;border-color:#2a2a35}
+.paridade-menu>button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:13px;text-align:left;cursor:pointer}
+.paridade-menu>button:hover:not(:disabled){background:rgba(91,61,245,.12)}
+html.dark .paridade-menu>button:hover:not(:disabled){background:rgba(109,77,255,.20)}
+.paridade-menu>button:disabled,.paridade-menu-item:disabled{opacity:.45;cursor:not-allowed}
+.paridade-menu-item{color:inherit}
+.paridade-content{padding:16px 22px 50px;max-width:none;margin:0}
+.paridade-dashboard-title{font-size:21px;letter-spacing:-.02em;color:var(--orion-ink)}
+.paridade-dashboard-subtitle{font-size:13px;margin-top:4px}
+.paridade-select{min-height:0;padding:9px 11px;border-radius:9px;background:#fff;border-color:#d4d4de;color:#17171c;font-size:13.5px}
+html.dark .paridade-select{background:#13131a;border-color:#2a2a35;color:#f4f4f6}
+.paridade-create-button,.paridade-pages-create{min-height:0;padding:8px 15px;border-radius:9px;border:1.5px solid #6d4dff;background:rgba(91,61,245,.10);color:#4c2ee0;font-size:13.5px}
+html.dark .paridade-create-button,html.dark .paridade-pages-create{background:rgba(109,77,255,.20);color:#c9bbff}
+.paridade-metric-grid{gap:14px;margin:20px 0 0}
+.paridade-metric-card{background:#fff;border-color:#e3e3ea;border-radius:14px;padding:16px;min-height:118px;color:#17171c}
+html.dark .paridade-metric-card{background:#0d0d10;border-color:#1e1e26;color:#f4f4f6}
+.paridade-metric-card::after{content:none}
+.paridade-metric-icon{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#e9e2ff;color:#4c2ee0}
+html.dark .paridade-metric-icon{background:rgba(109,77,255,.20);color:#c9bbff}
+.paridade-metric-label{font-size:11px;letter-spacing:.08em;color:#5c5c68}
+html.dark .paridade-metric-label{color:#a1a1ad}
+.paridade-metric-value-row{margin-top:12px}
+.paridade-metric-value{font-size:27px;color:inherit}
+.paridade-metric-badge{background:#eeeef3;color:#5c5c68;font-size:10.5px;padding:2px 8px}
+html.dark .paridade-metric-badge{background:#23232d;color:#c9c9d2}
+.paridade-metric-badge--up{background:transparent;color:#15803d;font-size:12px;padding:0}
+html.dark .paridade-metric-badge--up{background:transparent;color:#4ade80}
+.paridade-metric-sub{display:block;margin-top:5px;font-size:12.5px;color:#5c5c68}
+html.dark .paridade-metric-sub{color:#a1a1ad}
+.paridade-traffic-card{background:#fff;border-color:#e3e3ea;border-radius:14px;padding:18px;margin-top:16px;color:#17171c}
+html.dark .paridade-traffic-card{background:#0d0d10;border-color:#1e1e26;color:#f4f4f6}
+.paridade-traffic-title{font-size:15px;color:inherit}
+.paridade-traffic-chart{height:210px;margin-top:0;color:var(--orion-muted)}
+.paridade-traffic-gridline{stroke:currentColor;opacity:.18}
+.paridade-traffic-axis-label{display:block;fill:currentColor;opacity:.75;font-size:11px}
+.paridade-traffic-line{stroke-width:2.5;stroke-linejoin:round}
+.paridade-traffic-line--visitas{stroke:#6d4dff}
+.paridade-traffic-line--cliques{stroke:#16a34a}
+.paridade-pages{background:transparent!important;border:0!important;padding:0!important;margin-top:22px;color:var(--orion-ink)}
+.paridade-pages-title{font-size:15px;color:inherit}
+.paridade-pages-header{margin-bottom:12px}
+.paridade-page-list{gap:0;margin-top:0}
+.paridade-page-row{background:#fff;border:1px solid #e3e3ea;border-radius:14px;padding:14px 16px;margin-bottom:10px;flex-wrap:wrap;color:#17171c}
+html.dark .paridade-page-row{background:#0d0d10;border-color:#1e1e26;color:#f4f4f6}
+.paridade-page-avatar{width:46px;height:46px;flex:0 0 46px;font-size:15px;background:#5b3df5}
+.paridade-page-main{min-width:160px}
+.paridade-page-name{font-size:14.5px;color:inherit}
+.paridade-page-meta{display:block;font-size:12.5px;color:#5c5c68}
+html.dark .paridade-page-meta{color:#a1a1ad}
+.paridade-page-open{min-height:0;padding:8px 15px;border-radius:9px;background:#e9e2ff;color:#4c2ee0}
+html.dark .paridade-page-open{background:rgba(109,77,255,.20);color:#c9bbff}
+.paridade-page-live{min-height:0;padding:8px 10px;color:inherit}
+.paridade-modal{background:#fff;color:#17171c;border-color:#d4d4de;border-radius:16px;padding:24px;width:min(440px,100%)}
+html.dark .paridade-modal{background:#121218;color:#f4f4f6;border-color:#2a2a35}
+.paridade-modal-title{font-size:17px;color:inherit}
+.paridade-field-input,.paridade-slug-input{min-height:0;padding:11px 13px;border-radius:9px;background:#fff;border:1px solid #d4d4de;color:#17171c}
+html.dark .paridade-field-input,html.dark .paridade-slug-input{background:#13131a;border-color:#2a2a35;color:#f4f4f6}
+.paridade-slug-field{background:#fff;border-color:#d4d4de;border-radius:9px}
+html.dark .paridade-slug-field{background:#13131a;border-color:#2a2a35}
+.paridade-slug-prefix{padding:0 4px 0 12px;font-weight:600;color:#5c5c68}
+html.dark .paridade-slug-prefix{color:#a1a1ad}
+.paridade-slug-field .paridade-slug-input{border:0;border-radius:0 9px 9px 0}
+.paridade-primary-button,.paridade-btn-primary{background:#5b3df5;color:#fff;border-radius:9px;padding:8px 15px;min-height:0}
+.paridade-secondary-button,.paridade-btn-ghost{border-radius:9px;padding:8px 15px;min-height:0;color:inherit}
+/* Editor: editor x224 e preview x892 em 1376 */
+.paridade-editor-main{margin-left:202px;background:#f4f4f7;color:#17171c;min-height:100vh}
+html.dark .paridade-editor-main{background:#08080a;color:#f4f4f6}
+.paridade-workspace{display:grid;grid-template-columns:648px 356px;gap:20px;align-items:start;justify-content:start;padding:16px 22px 50px}
+.paridade-editor-col{min-width:0;max-width:648px;width:100%}
+.paridade-head-title{font-size:20px;letter-spacing:-.02em;color:inherit}
+.paridade-head-address{font-size:12.5px;margin-top:3px}
+.paridade-preview{width:356px;flex:0 0 356px;position:sticky;top:70px;display:flex;flex-direction:column;height:min(682px,calc(100vh - 86px));border:1px solid #d4d4de;border-radius:16px;overflow:hidden;background:#fff}
+html.dark .paridade-preview{background:#0d0d10;border-color:#2a2a35}
+.paridade-preview-bar{flex:0 0 auto;padding:11px 14px;background:#f0f0f4;border-bottom:1px solid #e3e3ea;color:#5c5c68}
+html.dark .paridade-preview-bar{background:#121218;border-bottom-color:#1e1e26;color:#a1a1ad}
+.paridade-preview-bar em{font-style:normal;flex:1;text-align:center}
+.paridade-preview-dots i:nth-child(1){background:#ef4444}
+.paridade-preview-dots i:nth-child(2){background:#f5b921}
+.paridade-preview-dots i:nth-child(3){background:#22c55e}
+.paridade-preview .preview-frame-scroll.compact{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.paridade-preview .public-page{min-height:min(640px,calc(100vh - 146px))}
+/* Pública: fundo em tela toda, coluna 480, compartilhar/selo do molde */
+.paridade-publica-shell{min-height:100dvh;width:100%}
+.paridade-publica-shell .public-page{width:100%;min-height:100dvh}
+.paridade-publica-shell .pv-content{max-width:480px;margin:0 auto;padding:20px 20px 18px;box-sizing:border-box}
+.public-page .bio{white-space:pre-line}
+.pv-verified{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:6px;border-radius:50%;background:var(--pv-verified,var(--accent,#f5b921));color:#fff;font-size:12px;font-weight:800;line-height:1;vertical-align:middle;flex:0 0 auto}
+.paridade-compartilhar-botao{top:16px;right:16px;width:38px;height:38px;border:0;background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(6px)}
+.paridade-rodape-publico{margin-top:auto;padding-top:26px}
+.paridade-modal-compartilhar .paridade-modal-acao,.paridade-modal-acao{color:inherit}
+@media(max-width:1180px){.paridade-workspace{grid-template-columns:minmax(0,1fr) 356px}}
+@media(max-width:900px){
+  .paridade-sidebar{width:64px;flex-basis:64px;padding:16px 8px}
+  .paridade-sidebar-item span,.paridade-sidebar-section,.paridade-brand-name,.paridade-side-card{display:none}
+  .paridade-sidebar-item{justify-content:center}
+  .paridade-editor-main{margin-left:64px}
+  .paridade-workspace{grid-template-columns:minmax(0,1fr);padding:18px 14px 50px}
+  .paridade-preview{width:100%;max-width:420px;margin:0 auto;position:static;height:auto;max-height:none}
+  .paridade-content{padding:18px 14px 50px}
+  .paridade-topbar{padding:11px 14px}
+  .paridade-saved-note{display:none}
+  .paridade-metric-grid{grid-template-columns:1fr 1fr}
+}
+/* Tema claro sem título branco no branco nem barra preta (shell/editor) */
+html.light .paridade-editor-main h1,html.light .paridade-editor-main h2,html.light .paridade-editor-main h3,html.light .paridade-content h1,html.light .paridade-content h2,html.light .paridade-content h3{color:#17171c}
+html.light .paridade-tabs button{color:#5c5c68}
+html.light .paridade-tabs button.active{color:#17171c}
+html.light .paridade-preview-bar{background:#f0f0f4;color:#5c5c68}
+
+/* Refação molde exato — coordenador: classes molde-*, avançado e ordem */
+:root{--molde-mini-bg:#101014;--molde-mini-el:#4b4b58;--molde-mini-el2:#33333d}
+html.light,body.light,[data-theme="light"]{--molde-mini-bg:#f7f7fa;--molde-mini-el:#b9b9c9;--molde-mini-el2:#e2e2ec}
+.molde-pal-tabs button.active{background:var(--orion-purple-soft,rgba(91,61,245,.16))!important;color:var(--orion-purple-dark,#b7a6ff)!important;box-shadow:inset 0 0 0 1.5px #5b3df5!important}
+.molde-opt.selected .molde-opt-art i{background:var(--molde-mini-el)!important}
+.molde-model-name{background:transparent!important;color:inherit!important}
+.molde-select option{background:var(--orion-bg,#0d0d10);color:var(--orion-ink,#f4f4f6)}
+.molde-switch{background:#2c2c35}
+html.light .molde-switch,body.light .molde-switch{background:#c2c2d2}
+.molde-avancado>summary,.paridade-advanced>summary,.advanced-details>summary{cursor:pointer;color:var(--orion-muted,#a1a1ad);font-size:12.5px;font-weight:600;padding:8px 2px}
+.advanced-details{background:transparent!important;border:1px solid var(--orion-border,#1e1e26)!important;border-radius:12px;padding:6px 14px;margin:10px 0}
+html.light .advanced-details,body.light .advanced-details{background:#fbfbfc!important;border-color:#e4e4ea!important}
+html.light .advanced-details>summary,body.light .advanced-details>summary{color:#3f3f4a}
+.molde-switch-rows{display:grid;gap:8px;margin-bottom:14px}
+.molde-switch-rows .molde-switch-card,.molde-switch-rows>*{padding:10px 14px!important}
+.molde-order{border:1px solid var(--orion-border,#1e1e26);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.molde-order-help{color:var(--orion-muted,#a1a1ad);font-size:12px;margin-bottom:8px}
+.molde-order-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;cursor:grab;font-size:13px;font-weight:600}
+.molde-order-row:hover{background:rgba(91,61,245,.10)}
+.molde-order-row span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.molde-order-row button{width:28px;height:28px;border-radius:8px;color:var(--orion-muted,#a1a1ad)}
+.molde-order-row button:disabled{opacity:.3}
+.paridade-segmented{display:flex;width:100%}
+.paridade-segmented-option{flex:1}
+@media(max-width:760px){.molde-model-grid,.molde-pal-grid{grid-auto-columns:minmax(calc((100% - 20px)/3),calc((100% - 20px)/3))!important}}
+/* correções da captura: cards molde vencem legado !important */
+html.dark .molde-pal-card,html.light .molde-pal-card{background:var(--molde-pal-bg,transparent)!important}
+.molde-pal-card{box-shadow:none!important}
+html.dark .molde-model-card,html.light .molde-model-card{background:transparent!important}
+.paridade-section-head{display:flex;align-items:flex-start;gap:12px}
+.paridade-section-head .paridade-btn-primary{margin-left:auto;flex:none}

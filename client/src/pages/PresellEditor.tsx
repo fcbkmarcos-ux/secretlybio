@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowUpRight, Check, Copy, ExternalLink, Globe, LayoutDashboard, LayoutGrid,
-  LogOut, Monitor, MoreHorizontal, Palette, Redo2, ShieldCheck, Smartphone, Tablet, Undo2,
+  ArrowLeft, ArrowUpRight, BarChart3, Check, Copy, ExternalLink, Globe, LayoutDashboard, LayoutGrid,
+  Link2, LogOut, Monitor, Moon, MoreHorizontal, Palette, Redo2, Settings, ShieldCheck, Smartphone, Sun, Tablet, Undo2,
   Share2, User, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { createDefaultPresellConfig, normalizeCollectionIds, type PresellConfig } from "@shared/presell";
 import type { AppRouter } from "../../../server/routers";
 import type { ConfigSetter } from "@/components/presell/editor-utils";
+import { useTheme } from "@/contexts/ThemeContext";
 import { Personalizacao } from "@/components/presell/Personalizacao";
 import { PresellPageView } from "@/components/presell/PresellPageView";
 import { PageAnalytics } from "@/components/presell/AnalyticsPanel";
@@ -59,6 +60,11 @@ function dateText(value?: Date | string | null) {
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function initials(name?: string | null) {
+  if (!name?.trim()) return "P";
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("");
 }
 
 function stateMessage(state: SaveState) {
@@ -197,6 +203,7 @@ function EditorOverview({ page, saveState, activeItems }: { page: OwnedPage; sav
 function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [, setLocation] = useLocation();
   const auth = useAuth();
+  const { theme, setMode } = useTheme();
   const confirm = useConfirm();
   const utils = trpc.useUtils();
   const [section, setSection] = useState<SectionId>("profile");
@@ -213,6 +220,16 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [previewVersion, setPreviewVersion] = useState<"draft" | "published">("draft");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(() => {
+    const time = toTime(page.updatedAt);
+    return time > 0 ? time : null;
+  });
+  // Card Métricas da sidebar: valores reais desta página (30 dias).
+  const sidebarMetrics = trpc.presell.analytics.summary.useQuery(
+    { pageId: page.id, days: 30 },
+    { refetchOnWindowFocus: false },
+  );
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const saveDraft = trpc.presell.pages.saveDraft.useMutation();
@@ -272,6 +289,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     const run = async () => {
       const savedPage = await saveDraft.mutateAsync({ pageId: page.id, config: snapshot, recordHistory, expectedUpdatedAt: serverUpdatedAtRef.current });
       serverUpdatedAtRef.current = savedPage.updatedAt;
+      setSavedAt(toTime(savedPage.updatedAt) || Date.now());
       lastSavedRef.current = JSON.stringify(savedPage.draftConfig);
       utils.presell.pages.get.setData({ pageId: page.id }, savedPage);
       void utils.presell.pages.list.invalidate();
@@ -457,17 +475,37 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     <aside className="paridade-sidebar">
       <a className="paridade-brand" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><span className="paridade-brand-mark">↗</span><span className="paridade-brand-name">LinkMach</span></a>
       <nav className="paridade-sidebar-nav" aria-label="LinkMach">
-        <div className="paridade-sidebar-section">PLATAFORMA</div>
-        <button type="button" className="paridade-sidebar-item paridade-sidebar-item--active" onClick={() => void returnToDashboard()}>Link bio</button>
+        <div className="paridade-sidebar-section">PRESELL</div>
+        <button type="button" className="paridade-sidebar-item" onClick={() => void returnToDashboard()}><Link2 size={17} /><span>Link bio</span></button>
+        <button type="button" className="paridade-sidebar-item paridade-sidebar-item--active" aria-current="page" onClick={() => setSection("profile")}><LayoutGrid size={17} /><span>Editor</span></button>
+        <div className="paridade-side-card" aria-label="Métricas desta página nos últimos 30 dias">
+          <div className="paridade-side-card-title"><BarChart3 size={18} /><span>Métricas</span></div>
+          <div className="paridade-side-metrics">
+            <div><b>{sidebarMetrics.isLoading || sidebarMetrics.error ? "—" : sidebarMetrics.data?.totalViews ?? 0}</b><span>Visualizações</span></div>
+            <div><b>{sidebarMetrics.isLoading || sidebarMetrics.error ? "—" : sidebarMetrics.data?.totalClicks ?? 0}</b><span>Cliques</span></div>
+          </div>
+        </div>
         <div className="paridade-sidebar-section">CONFIGURAÇÕES</div>
-        <a className="paridade-sidebar-item" href="/configuracoes">Personalização</a>
-        {editorSections.filter(item => item.id === "overview" || item.id === "leads").map(item => <button type="button" key={item.id} className={`paridade-sidebar-item ${section === item.id ? "paridade-sidebar-item--active" : ""}`} onClick={() => setSection(item.id)}><item.Icon size={15} /><span>{item.title}</span></button>)}
+        <button type="button" className="paridade-sidebar-item" onClick={() => { void (async () => { if (await saveBeforeLeaving()) setLocation("/configuracoes"); })(); }}><Settings size={17} /><span>Personalização</span></button>
+        {editorSections.filter(item => item.id === "overview" || item.id === "leads").map(item => <button type="button" key={item.id} className={`paridade-sidebar-item ${section === item.id ? "paridade-sidebar-item--active" : ""}`} aria-current={section === item.id ? "page" : undefined} onClick={() => setSection(item.id)}><item.Icon size={17} /><span>{item.title}</span></button>)}
       </nav>
-      <div className="paridade-sidebar-bottom"><button type="button" className="paridade-sidebar-item" onClick={() => void logout()}><LogOut size={15} />Sair da conta</button></div>
     </aside>
 
     <main className="studio-main editor-main paridade-editor-main">
-      <div className="paridade-topbar"><div className="paridade-topbar-greeting"><strong className="paridade-topbar-hello">{(new Date().getHours() < 12 ? "Bom dia" : new Date().getHours() < 18 ? "Boa tarde" : "Boa noite")}{auth.user?.name ? `, ${auth.user.name.split(" ")[0]}` : ""}</strong><span className="paridade-topbar-date">{new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).replace(/(^|[\s-])(\p{L})/gu, (_m: string, sep: string, l: string) => sep + l.toLocaleUpperCase("pt-BR"))}</span></div></div>
+      <header className="paridade-topbar">
+        <div className="paridade-topbar-greeting"><strong className="paridade-topbar-hello">{(new Date().getHours() < 12 ? "Bom dia" : new Date().getHours() < 18 ? "Boa tarde" : "Boa noite")}{auth.user?.name ? `, ${auth.user.name.split(" ")[0]}` : ""}</strong><span className="paridade-topbar-date">{new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).replace(/(^|[\s-])(\p{L})/gu, (_m: string, sep: string, l: string) => sep + l.toLocaleUpperCase("pt-BR"))}</span></div>
+        <div className="paridade-topbar-actions">
+          <button type="button" className="paridade-theme-toggle" aria-label={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"} title={theme === "dark" ? "Tema claro" : "Tema escuro"} onClick={() => setMode(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
+          <span className="paridade-saved-note" aria-live="polite">{saveState === "saved" && savedAt !== null ? `Salvo às ${new Date(savedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : stateMessage(saveState)}</span>
+          <div className="paridade-account">
+            <button type="button" className="paridade-account-avatar" aria-haspopup="menu" aria-expanded={accountMenuOpen} aria-label="Menu da conta" onClick={() => setAccountMenuOpen(value => !value)}>{initials(auth.user?.name)}<span className="paridade-account-dot" aria-hidden="true" /></button>
+            {accountMenuOpen && <div className="paridade-menu paridade-account-menu" role="menu">
+              <button type="button" role="menuitem" className="paridade-menu-item" disabled={page.status !== "published"} title={page.status !== "published" ? "Publique a página para ver no ar" : undefined} onClick={() => { setAccountMenuOpen(false); window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer"); }}><ArrowUpRight size={15} />Ver página pública</button>
+              <button type="button" role="menuitem" className="paridade-menu-item" onClick={() => { setAccountMenuOpen(false); void logout(); }}><LogOut size={15} />Sair</button>
+            </div>}
+          </div>
+        </div>
+      </header>
       <div className="editor-workspace with-preview paridade-workspace">
         <section className="editor-pane paridade-editor-col" aria-label={`Editor: ${sectionTitle}`}>
           <header className="paridade-editor-head">
@@ -477,7 +515,6 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
               <small className="paridade-head-address">/p/{page.slug}</small>
             </div>
             <div className="paridade-head-actions">
-              <span className={`editor-save-indicator paridade-save-state ${saveState}`} aria-live="polite">{stateMessage(saveState)}</span>
               <button type="button" className="paridade-btn-ghost"
                 title={page.status === "published" ? "Abrir a página pública" : "A página ainda é rascunho: abre a prévia privada"}
                 onClick={() => page.status === "published" ? window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer") : openPreview()}>↗ Ver no ar</button>
@@ -491,8 +528,6 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
                   <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { setMenuOpen(false); redo(); }}><Redo2 size={14} />Refazer</button>
                   <button type="button" role="menuitem" disabled={publishing || publishPage.isPending} onClick={() => { setMenuOpen(false); void publish(); }}><ArrowUpRight size={14} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
                   {page.status === "published" && <button type="button" role="menuitem" disabled={publishing} onClick={() => { setMenuOpen(false); void unpublish(); }}><X size={14} />Despublicar</button>}
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("overview"); }}><LayoutDashboard size={14} />Métricas</button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("leads"); }}><Users size={14} />Leads</button>
                 </div>}
               </div>
             </div>

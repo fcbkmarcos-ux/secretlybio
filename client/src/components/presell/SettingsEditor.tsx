@@ -195,51 +195,62 @@ export function SettingsEditor({
     }
   };
 
+  const realAddress = publicOrigin.data ? `${publicOrigin.data.replace(/\/$/, "")}/p/${slug.trim() || pageSlug}` : `/p/${slug.trim() || pageSlug}`;
+  const domainLabel = publicOrigin.data ? `${publicOrigin.data.replace(/^https?:\/\//, "").replace(/\/$/, "")} — Padrão da LinkMach` : "Padrão da LinkMach (/p/)";
   const changeLabel = (changeType: string) => ({ save: "Salvamento manual", publish: "Publicação", unpublish: "Despublicação", restore: "Restauração" }[changeType] || "Alteração");
 
   return <>
     <Group title="Endereço da página" description="O endereço que você cola na bio.">
-      <div className="editor-fields-grid">
-        <label className="field"><span>Domínio</span><select value="padrao" aria-label="Domínio" onChange={() => undefined}>
-          <option value="padrao">linkmach — Padrão da LinkMach</option>
+      <label className="field molde-field"><span style={{ color: "var(--orion-ink)" }}>Domínio</span>
+        <select className="molde-select" value="padrao" aria-label="Domínio" disabled title="Domínio próprio fica no avançado abaixo"
+          style={{ width: "100%", minHeight: 44, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--orion-line)", background: "transparent", color: "var(--orion-ink)", fontSize: 13.5 }}>
+          <option value="padrao">{domainLabel}</option>
         </select></label>
-        <div className="field"><span>Endereço</span><div className="slug-input paridade-endereco"><span>linkmach/b/</span><input value={slug} maxLength={120} aria-label="Endereço" onChange={event => { setSlug(event.target.value); setSlugState("idle"); }} placeholder="minha-pagina" /><button type="button" className="subtle-action" onClick={() => void copyRelativeAddress()}>Copiar</button></div><small className="field-help">linkmach/b/{pageSlug}</small></div>
+      <div className="field molde-field" style={{ marginTop: 16 }}><span style={{ color: "var(--orion-ink)" }}>Endereço</span>
+        <div className="molde-copy-row" style={{ display: "flex", gap: 10 }}>
+          <input value={slug} maxLength={120} aria-label="Endereço" spellCheck={false}
+            style={{ flex: 1, minWidth: 0, minHeight: 44, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--orion-line)", background: "transparent", color: "var(--orion-ink)", fontSize: 13.5 }}
+            onChange={event => { setSlug(event.target.value); setSlugState("idle"); }} placeholder="minha-pagina" />
+          <button type="button" className="paridade-btn-soft molde-copiar" onClick={() => void copyRelativeAddress()}>Copiar</button>
+        </div>
+        <div className="molde-seo-full" style={{ fontFamily: "'Space Mono',ui-monospace,monospace", fontSize: 12.5, color: "var(--orion-muted)", marginTop: 9, wordBreak: "break-all" }}>{realAddress}</div>
       </div>
-      <p className="field-help paridade-aviso-endereco">Trocar isso quebra o link que já estiver na sua bio do Instagram. Quem abrir o endereço antigo vai ver uma página de erro.</p>
-      <div className="paridade-dominio-proprio">
-        <span>Domínio próprio</span>
-        <button type="button" disabled>Em breve</button>
+      <p className="paridade-aviso-endereco molde-seo-warn">Trocar isso quebra o link que já estiver na sua bio do Instagram. Quem abrir o endereço antigo vai ver uma página de erro.</p>
+      <div className="paridade-dominio-proprio molde-dominio-proprio" style={{ marginTop: 14 }}>
+        <h4 style={{ color: "var(--orion-ink)", fontSize: 13.5, margin: "0 0 10px" }}>Domínio próprio</h4>
+        <button type="button" className="paridade-secondary-button" disabled aria-disabled="true">Em breve</button>
+        <small className="field-help" style={{ color: "var(--orion-muted)", display: "block", marginTop: 7 }}>Quem já tem domínio próprio cadastrado continua valendo; o campo fica no avançado abaixo.</small>
       </div>
-      <details className="advanced-details paridade-avancado"><summary>Avançado</summary>
+      <details className="paridade-avancado molde-avancado"><summary>Avançado</summary>
         <div className="editor-fields-grid">
           <Field label="Nome interno" value={name} maxLength={160} onChange={setName} />
-          <div className="field"><span>Gerar endereço do nome</span><button type="button" className="subtle-action" onClick={() => { setSlug(generatedSlug); setSlugState("idle"); }}><RefreshCw size={14} />Gerar do nome</button><small className="field-help">Letras sem acento, números e hífens · 3–120 caracteres. Endereço real atual: /p/{pageSlug}</small></div>
+          <div className="field"><span>Gerar endereço do nome</span><button type="button" className="paridade-secondary-button molde-btn-ghost" onClick={() => { setSlug(generatedSlug); setSlugState("idle"); }}><RefreshCw size={14} />Gerar do nome</button><small className="field-help">Letras sem acento, números e hífens · 3–120 caracteres. Endereço real atual: /p/{pageSlug}</small></div>
           <Field label="Domínio próprio (opcional)" value={domain} maxLength={255} placeholder="links.meudominio.com" onChange={setDomain} help="Só o hostname, sem https:// e sem caminho. Vazio = sem domínio próprio." />
         </div>
         {customDomain && <p className="field-help">Domínio atual: <strong>{customDomain}</strong> — responda na raiz quando a presell estiver publicada.</p>}
       </details>
-      <div className="metadata-actions"><button type="button" className="subtle-action" disabled={checking || !slug.trim()} onClick={() => void checkSlug()}>{checking ? "Verificando…" : "Verificar disponibilidade"}</button>
+      <div className="metadata-actions"><button type="button" className="paridade-secondary-button molde-btn-ghost" disabled={checking || !slug.trim()} onClick={() => void checkSlug()}>{checking ? "Verificando…" : "Verificar disponibilidade"}</button>
         {slugState === "available" && <span className="inline-state state-good"><Check size={14} /> {slug.trim().toLowerCase() === pageSlug ? "É o seu endereço atual" : "Disponível"}</span>}
         {slugState === "unavailable" && <span className="inline-state state-bad">Ocupado</span>}
         {slugState === "invalid" && <span className="inline-state state-bad">Formato inválido ou reservado</span>}
-        <button type="button" className="save-btn" disabled={!changed || updateMetadata.isPending} onClick={() => void saveNameAndSlug()}><Save size={15} />Salvar endereço</button>
+        <button type="button" className="paridade-btn-soft molde-btn-soft" disabled={!changed || updateMetadata.isPending} onClick={() => void saveNameAndSlug()}><Save size={15} />Salvar endereço</button>
       </div>
-      <details className="advanced-details paridade-avancado"><summary>Avançado — estado e QR code</summary><div className="public-path-card"><div><Link2 size={16} /><span><strong>{pageStatus === "published" ? "Presell publicada" : "Rascunho privado"}</strong><small>{publicOrigin.data ? `${publicOrigin.data}/p/${pageSlug}` : `/p/${pageSlug}`} · somente a configuração publicada é visível publicamente</small></span></div><button type="button" className="subtle-action" disabled={pageStatus !== "published"} title={pageStatus !== "published" ? "Publique a presell antes de copiar o link" : publicOrigin.data ? "Copiar URL pública completa" : "Copiar o caminho; configure o domínio público para obter uma URL completa"} onClick={() => void copyRelativeAddress()}><Copy size={14} />{publicOrigin.data ? "Copiar URL" : "Copiar caminho"}</button></div>
-      {pageStatus === "published" ? <div className="qr-card"><img alt={`QR code de /p/${pageSlug}`} width={132} height={132} src={`https://api.qrserver.com/v1/create-qr-code/?size=264x264&margin=8&data=${encodeURIComponent(publicOrigin.data ? `${publicOrigin.data}/p/${pageSlug}` : `${typeof window !== "undefined" ? window.location.origin : ""}/p/${pageSlug}`)}`} /><span><strong>QR code da página</strong><small>Imprima ou compartilhe; aponta para o endereço público.</small><a className="subtle-action" download={`qr-${pageSlug}.png`} target="_blank" rel="noopener noreferrer" href={`https://api.qrserver.com/v1/create-qr-code/?size=1024x1024&margin=16&data=${encodeURIComponent(publicOrigin.data ? `${publicOrigin.data}/p/${pageSlug}` : `${typeof window !== "undefined" ? window.location.origin : ""}/p/${pageSlug}`)}`}><Download size={14} />Baixar PNG</a></span></div> : <div className="qr-card qr-card-draft"><span><strong>QR code disponível após publicar</strong><small>Em rascunho o endereço público ainda não abre, então o QR não é gerado para não compartilhar link quebrado.</small></span></div>}
+      <details className="paridade-avancado molde-avancado"><summary>Avançado — estado e QR code</summary><div className="paridade-busca-card molde-path-card" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><Link2 size={16} /><span><strong>{pageStatus === "published" ? "Presell publicada" : "Rascunho privado"}</strong><small>{publicOrigin.data ? `${publicOrigin.data}/p/${pageSlug}` : `/p/${pageSlug}`} · somente a configuração publicada é visível publicamente</small></span></div><button type="button" className="paridade-secondary-button molde-btn-ghost" disabled={pageStatus !== "published"} title={pageStatus !== "published" ? "Publique a presell antes de copiar o link" : publicOrigin.data ? "Copiar URL pública completa" : "Copiar o caminho; configure o domínio público para obter uma URL completa"} onClick={() => void copyRelativeAddress()}><Copy size={14} />{publicOrigin.data ? "Copiar URL" : "Copiar caminho"}</button></div>
+      {pageStatus === "published" ? <div className="paridade-busca-card molde-qr-card" style={{display:"flex",gap:14,alignItems:"center",flexWrap:"wrap"}}><img alt={`QR code de /p/${pageSlug}`} width={132} height={132} src={`https://api.qrserver.com/v1/create-qr-code/?size=264x264&margin=8&data=${encodeURIComponent(publicOrigin.data ? `${publicOrigin.data}/p/${pageSlug}` : `${typeof window !== "undefined" ? window.location.origin : ""}/p/${pageSlug}`)}`} /><span><strong>QR code da página</strong><small>Imprima ou compartilhe; aponta para o endereço público.</small><a className="paridade-secondary-button molde-btn-ghost" download={`qr-${pageSlug}.png`} target="_blank" rel="noopener noreferrer" href={`https://api.qrserver.com/v1/create-qr-code/?size=1024x1024&margin=16&data=${encodeURIComponent(publicOrigin.data ? `${publicOrigin.data}/p/${pageSlug}` : `${typeof window !== "undefined" ? window.location.origin : ""}/p/${pageSlug}`)}`}><Download size={14} />Baixar PNG</a></span></div> : <div className="paridade-busca-card molde-qr-card"><span><strong>QR code disponível após publicar</strong><small>Em rascunho o endereço público ainda não abre, então o QR não é gerado para não compartilhar link quebrado.</small></span></div>}
       <p className="field-help">O endereço de produção depende da publicação do aplicativo e de um domínio público real; nenhum host de Preview é usado nos metadados.</p>
       {!publicOrigin.data && <p role="note" className="field-help">Sem PUBLIC_SITE_ORIGIN configurado, o botão acima copia só o caminho /p/{pageSlug} — não uma URL completa. Configure o domínio HTTPS real (veja o README) para compartilhar uma URL pública válida.</p>}
       </details>
     </Group>
 
 
-    <details className="advanced-details paridade-avancado"><summary>Avançado — prévia compartilhável</summary><Group title="Prévia compartilhável" description="Link do rascunho para revisão. Expira sozinho e pode ser revogado.">
+    <details className="paridade-avancado molde-avancado"><summary>Avançado — prévia compartilhável</summary><Group title="Prévia compartilhável" description="Link do rascunho para revisão. Expira sozinho e pode ser revogado.">
       <div className="metadata-actions">
         <label className="field"><span>Validade do link</span><select value={previewHours} onChange={event => setPreviewHours(Number(event.target.value))}>
           <option value={24}>24 horas</option>
           <option value={72}>72 horas (3 dias)</option>
           <option value={168}>7 dias</option>
         </select></label>
-        <button type="button" className="save-btn" disabled={createPreview.isPending} onClick={async () => {
+        <button type="button" className="paridade-btn-soft molde-btn-soft" disabled={createPreview.isPending} onClick={async () => {
           try {
             const result = await createPreview.mutateAsync({ pageId, expiresInHours: previewHours });
             const url = `${window.location.origin}${result.url}`;
@@ -249,29 +260,29 @@ export function SettingsEditor({
           } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível criar a prévia."); }
         }}><Eye size={15} />{createPreview.isPending ? "Criando…" : "Criar link de prévia"}</button>
       </div>
-      {previewUrl && <div className="public-path-card"><div><Link2 size={16} /><span><strong>Link de prévia ativo</strong><small>{previewUrl}</small></span></div><button type="button" className="subtle-action" onClick={async () => { try { await navigator.clipboard.writeText(previewUrl); toast.success("Link de prévia copiado."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={14} />Copiar link</button></div>}
+      {previewUrl && <div className="paridade-busca-card molde-path-card" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><Link2 size={16} /><span><strong>Link de prévia ativo</strong><small>{previewUrl}</small></span></div><button type="button" className="paridade-secondary-button molde-btn-ghost" onClick={async () => { try { await navigator.clipboard.writeText(previewUrl); toast.success("Link de prévia copiado."); } catch { toast.error("Não foi possível copiar automaticamente."); } }}><Copy size={14} />Copiar link</button></div>}
       {previewTokensQuery.isLoading ? <p className="muted-text">Carregando prévias…</p> : previewTokensQuery.error ? <p role="alert" className="form-error">{previewTokensQuery.error.message}</p> : (previewTokensQuery.data ?? []).length === 0 ? <p className="muted-text">Nenhum link de prévia criado ainda.</p> : <div className="history-list">{(previewTokensQuery.data ?? []).map(item => {
         const expired = new Date(item.expiresAt).getTime() <= Date.now();
         const revoked = Boolean(item.revokedAt);
-        return <div className="history-row" key={item.id}><div className="history-icon"><Eye size={16} /></div><div><strong>{revoked ? "Revogado" : expired ? "Expirado" : "Ativo"}</strong><small>Expira em {new Date(item.expiresAt).toLocaleString("pt-BR")}</small></div>{!revoked && !expired && <button type="button" className="subtle-action" disabled={revokePreview.isPending} onClick={async () => { if (!await confirm("Revogar este link de prévia? Quem tiver o link deixará de abrir o rascunho.", { danger: true })) return; try { await revokePreview.mutateAsync({ pageId, tokenId: item.id }); await utils.presell.preview.list.invalidate({ pageId }); toast.success("Link de prévia revogado."); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível revogar."); } }}>Revogar</button>}</div>;
+        return <div className="history-row" key={item.id}><div className="history-icon"><Eye size={16} /></div><div><strong>{revoked ? "Revogado" : expired ? "Expirado" : "Ativo"}</strong><small>Expira em {new Date(item.expiresAt).toLocaleString("pt-BR")}</small></div>{!revoked && !expired && <button type="button" className="paridade-secondary-button molde-btn-ghost" disabled={revokePreview.isPending} onClick={async () => { if (!await confirm("Revogar este link de prévia? Quem tiver o link deixará de abrir o rascunho.", { danger: true })) return; try { await revokePreview.mutateAsync({ pageId, tokenId: item.id }); await utils.presell.preview.list.invalidate({ pageId }); toast.success("Link de prévia revogado."); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível revogar."); } }}>Revogar</button>}</div>;
       })}</div>}
     </Group></details>
 
-    <details className="advanced-details paridade-avancado"><summary>Avançado — histórico e restauração</summary><Group title="Histórico e restauração" description="Versões anteriores do rascunho. Restaurar não mexe no publicado.">
-      {historyQuery.isLoading ? <p className="muted-text">Carregando versões…</p> : historyQuery.error ? <p role="alert" className="form-error">{historyQuery.error.message}</p> : !historyQuery.data?.length ? <div className="empty-state-inline"><History size={17} />As versões aparecem depois de um salvamento manual ou publicação.</div> : <div className="history-list">{historyQuery.data.map(item => <div className="history-row" key={item.id}><div className="history-icon"><Clock3 size={16} /></div><div><strong>{changeLabel(item.changeType)}</strong><small>{new Date(item.createdAt).toLocaleString("pt-BR")}</small></div><button type="button" className="subtle-action" disabled={restore.isPending} onClick={async () => { if (await confirm(`Restaurar esta versão para o rascunho? A versão pública atual não será alterada.`)) restore.mutate({ pageId, historyId: item.id }); }}><RefreshCw size={13} />Restaurar rascunho</button></div>)}</div>}
+    <details className="paridade-avancado molde-avancado"><summary>Avançado — histórico e restauração</summary><Group title="Histórico e restauração" description="Versões anteriores do rascunho. Restaurar não mexe no publicado.">
+      {historyQuery.isLoading ? <p className="muted-text">Carregando versões…</p> : historyQuery.error ? <p role="alert" className="form-error">{historyQuery.error.message}</p> : !historyQuery.data?.length ? <div className="empty-state-inline"><History size={17} />As versões aparecem depois de um salvamento manual ou publicação.</div> : <div className="history-list">{historyQuery.data.map(item => <div className="history-row" key={item.id}><div className="history-icon"><Clock3 size={16} /></div><div><strong>{changeLabel(item.changeType)}</strong><small>{new Date(item.createdAt).toLocaleString("pt-BR")}</small></div><button type="button" className="paridade-secondary-button molde-btn-ghost" disabled={restore.isPending} onClick={async () => { if (await confirm(`Restaurar esta versão para o rascunho? A versão pública atual não será alterada.`)) restore.mutate({ pageId, historyId: item.id }); }}><RefreshCw size={13} />Restaurar rascunho</button></div>)}</div>}
     </Group></details>
 
-    <details className="advanced-details paridade-avancado"><summary>Avançado — exportar e restaurar cópias</summary><Group title="Exportar e restaurar cópias" description="Baixe ou restaure uma cópia desta presell.">
+    <details className="paridade-avancado molde-avancado"><summary>Avançado — exportar e restaurar cópias</summary><Group title="Exportar e restaurar cópias" description="Baixe ou restaure uma cópia desta presell.">
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => void importFile(event.target.files?.[0])} />
       <div className="settings-actions">
-        <button type="button" className="setting-action" disabled={exportPage.isFetching} onClick={() => void downloadBackup()}><FileDown size={17} /><span><strong>Exportar backup completo</strong><small>Rascunho, última publicação e histórico</small></span><Download size={15} /></button>
-        <button type="button" className="setting-action" disabled={importPage.isPending} onClick={() => fileRef.current?.click()}><Upload size={17} /><span><strong>Restaurar backup como nova presell</strong><small>Valida o JSON e não substitui nenhum dado existente</small></span><Plus size={15} /></button>
+        <button type="button" className="setting-action molde-setting-action" style={{color:"var(--orion-ink)",borderColor:"var(--orion-line)"}} disabled={exportPage.isFetching} onClick={() => void downloadBackup()}><FileDown size={17} /><span><strong>Exportar backup completo</strong><small>Rascunho, última publicação e histórico</small></span><Download size={15} /></button>
+        <button type="button" className="setting-action molde-setting-action" style={{color:"var(--orion-ink)",borderColor:"var(--orion-line)"}} disabled={importPage.isPending} onClick={() => fileRef.current?.click()}><Upload size={17} /><span><strong>Restaurar backup como nova presell</strong><small>Valida o JSON e não substitui nenhum dado existente</small></span><Plus size={15} /></button>
       </div>
       <p className="field-help">Não é possível importar um arquivo inválido, inserir URLs JavaScript ou gravar fotos Base64 no banco.</p>
     </Group></details>
 
-    {localLegacy && <details className="advanced-details paridade-avancado"><summary>Avançado — configuração antiga</summary><Group title="Configuração antiga neste navegador" description="Uma versão anterior foi encontrada. Ela está neste navegador; o banco não a substituirá automaticamente.">
-      <button type="button" className="save-btn" disabled={importPage.isPending} onClick={() => void importLegacy()}><Upload size={15} />Migrar como uma nova presell</button>
+    {localLegacy && <details className="paridade-avancado molde-avancado"><summary>Avançado — configuração antiga</summary><Group title="Configuração antiga neste navegador" description="Uma versão anterior foi encontrada. Ela está neste navegador; o banco não a substituirá automaticamente.">
+      <button type="button" className="paridade-btn-soft molde-btn-soft" disabled={importPage.isPending} onClick={() => void importLegacy()}><Upload size={15} />Migrar como uma nova presell</button>
     </Group></details>}
 
     {/*
@@ -279,8 +290,8 @@ export function SettingsEditor({
       de volta ao painel — a exclusão de fato já vive no gerenciador (Home),
       com confirmação. Nada muda no comportamento.
     */}
-    <details className="advanced-details paridade-avancado"><summary>Avançado — redefinir conteúdo do rascunho</summary><Group title="Redefinir conteúdo do rascunho" description="Limpa os dados e escolhas desta edição, mas preserva a página publicada e o histórico anterior.">
-      <button type="button" className="danger-action" onClick={onReset}><RefreshCw size={14} />Redefinir rascunho para o padrão</button>
+    <details className="paridade-avancado molde-avancado"><summary>Avançado — redefinir conteúdo do rascunho</summary><Group title="Redefinir conteúdo do rascunho" description="Limpa os dados e escolhas desta edição, mas preserva a página publicada e o histórico anterior.">
+      <button type="button" className="paridade-secondary-button molde-danger" style={{color:"#e11d48",borderColor:"#e11d4855"}} onClick={onReset}><RefreshCw size={14} />Redefinir rascunho para o padrão</button>
     </Group></details>
   </>;
 }

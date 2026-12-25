@@ -21,9 +21,10 @@ function unlinkImageReferences(setConfig: ConfigSetter, imageUrl: string) {
 
 export type PageMeta = { pageId: string; pageName: string; pageSlug: string; customDomain: string | null };
 
+/** Iniciais do molde: maiúsculas, só letras (emoji do nome não entra). */
 function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "") || "?";
+  const parts = name.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
 /**
@@ -88,10 +89,12 @@ export function ProfileEditor({ config, setConfig, pageMeta }: { config: Presell
         ? <img src={avatarUrl} alt="" />
         : <span className="paridade-avatar-initials">{initials(config.profile.name || pageMeta?.pageName || "")}</span>}</span>
       <div className="paridade-avatar-actions">
-        <label className="paridade-btn-soft">{uploading ? "Enviando…" : "Enviar foto"}
+        <label className="paridade-btn-soft" style={{ display: "inline-flex", alignItems: "center", cursor: uploading || !pageMeta ? "not-allowed" : "pointer" }}>{uploading ? "Enviando…" : "Enviar foto"}
           <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden disabled={uploading || !pageMeta}
             aria-label="Enviar foto de perfil" onChange={event => { void sendPhoto(event.target.files?.[0]); event.currentTarget.value = ""; }} />
         </label>
+        {avatarUrl && <button type="button" className="paridade-secondary-button" style={{ marginLeft: 8, minHeight: 40 }}
+          onClick={() => update("avatar", { ...config.profile.avatar, url: "" })}>Remover</button>}
         <small className="paridade-field-help">JPG, PNG ou WebP. Quadrada fica melhor.</small>
       </div>
     </div>
@@ -118,7 +121,7 @@ export function ProfileAdvancedFields({ config, setConfig }: { config: PresellCo
   const update = <K extends keyof PresellConfig["profile"]>(key: K, value: PresellConfig["profile"][K]) => {
     setConfig(current => ({ ...current, profile: { ...current.profile, [key]: value } }));
   };
-  return <div className="editor-fields-grid">
+  return <div className="editor-fields-grid molde-perfil-avancado">
     <Field label="Handle" value={config.profile.handle} maxLength={240} placeholder="@seuusuario" onChange={handle => update("handle", handle)} />
     <Field label="Subtítulo" value={config.profile.subtitle} maxLength={240} placeholder="Uma frase curta sobre você" onChange={subtitle => update("subtitle", subtitle)} />
     <Field label="Status" value={config.profile.status} maxLength={240} placeholder="Disponível para projetos" onChange={status => update("status", status)} />

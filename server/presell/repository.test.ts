@@ -340,19 +340,19 @@ describe("normalizeSlug / isValidSlug", () => {
     }
   });
 
-  it("usa o preset Midnight Blue (Secret Ly) como padrão para páginas novas", () => {
+  it("usa o padrão Âmbar/vidro do molde para páginas novas", () => {
     const config = createDefaultPresellConfig();
     expect(config.appearance).toMatchObject({
-      backgroundType: "radial",
-      backgroundColor: "#09090B",
-      gradientStart: "#09090B",
-      gradientEnd: "#18181D",
-      accent: "#6366F1",
-      accent2: "#8B5CF6",
-      textColor: "#FFFFFF",
-      buttonColor: "#6366F1",
-      borderColor: "#27272A",
-      highlightColor: "#E4E4E7",
+      backgroundType: "solid",
+      backgroundColor: "#171106",
+      gradientStart: "#171106",
+      gradientEnd: "#231A02",
+      accent: "#F59E0B",
+      accent2: "#D97706",
+      textColor: "#FFFBEB",
+      buttonColor: "#F59E0B",
+      borderColor: "#786020",
+      highlightColor: "#F59E0B",
     });
   });
 });
