@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, GripVertical, ImagePlus, Link2, MessageCircle, Plus, Trash2, Zap, Phone, Mail, CalendarDays, Download, Sparkles, Globe2 } from "lucide-react";
 import { SiDiscord, SiFacebook, SiInstagram, SiOnlyfans, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiThreads, SiTiktok, SiTwitch, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
@@ -8,6 +8,28 @@ import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButt
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
 import { duplicateId, moveItem, socialNetworkOptions, validatePublicLink, type ConfigSetter } from "./editor-utils";
+
+
+// Gaveta: card nasce fechado; bloco novo abre sozinho (fechando os outros) e a tela rola ate ele.
+function useGaveta(ids: string[], prefix: string) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (known.current === null) { known.current = new Set(ids); return; }
+    const fresh = ids.filter(id => !known.current!.has(id));
+    known.current = new Set(ids);
+    if (fresh.length) {
+      const openId = fresh[fresh.length - 1];
+      setCollapsed(Object.fromEntries(ids.map(id => [id, id !== openId])));
+      setTimeout(() => document.getElementById(`${prefix}-${openId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    }
+  }, [ids.join(","), prefix]);
+  const concluir = (id: string) => {
+    setCollapsed(c => ({ ...c, [id]: true }));
+    setTimeout(() => document.getElementById(`${prefix}-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+  };
+  return { collapsed, setCollapsed, concluir };
+}
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
 
@@ -182,7 +204,7 @@ const destinationOptions: Array<{ value: PresellButton["destinationType"]; label
 export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const { collapsed, setCollapsed, concluir } = useGaveta(config.buttons.map(b => b.id), "botao-card");
   const [scheduleOn, setScheduleOn] = useState<Record<string, boolean>>({});
   const add = () => {
     if (config.buttons.length >= 50) return toast.error("Limite de 50 botões por presell.");
@@ -205,10 +227,10 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
     {config.buttons.length === 0 ? <p className="paridade-empty">Não há botão nesta presell. Adicione apenas destinos que você configurou.</p>
     : <div className="collection-stack">{config.buttons.map((item, index) => {
       const linkError = validatePublicLink(item.url);
-      const expanded = !collapsed[item.id];
+      const expanded = !(collapsed[item.id] ?? true);
       const scheduling = scheduleOn[item.id] ?? Boolean(item.showFrom || item.showUntil);
       const ownColor = !item.inheritGlobalBackground;
-      return <article key={item.id} className={`collection-card paridade-block-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
+      return <article key={item.id} id={`botao-card-${item.id}`} className={`collection-card paridade-block-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
         <BlockCardHeader index={index} title={item.title || item.internalName || "Novo botão"} expanded={expanded} enabled={item.enabled}
           canMoveUp={index > 0} canMoveDown={index < config.buttons.length - 1}
           onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: expanded }))}
@@ -320,6 +342,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             </div>
             <button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar botão</button>
           </details>
+          <button type="button" className="paridade-btn-primary" style={{ marginTop: 12 }} onClick={() => concluir(item.id)}>Concluir este botão</button>
         </div>}
       </article>;
     })}</div>}
@@ -337,7 +360,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const { collapsed, setCollapsed, concluir } = useGaveta(config.highlights.map(h => h.id), "destaque-card");
   useEffect(() => {
     setSelectedId(current => current && config.highlights.some(item => item.id === current) ? current : config.highlights[0]?.id ?? null);
   }, [config.highlights]);
@@ -377,14 +400,14 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
       const linkError = validatePublicLink(item.destination);
       const effectiveAspect = item.aspectRatio === "auto" ? config.layout.highlightAspect : item.aspectRatio;
       const [width, height] = item.shape === "square" ? [1000, 1000] : effectiveAspect === "custom" ? [1200, Math.round(1200 / item.customAspectRatio)] : ratioDimensions[effectiveAspect];
-      return <article key={item.id} className={`collection-card ${dragOver === index ? "drag-over" : ""} ${selectedId === item.id ? "selected-collection-card" : ""}`} onClick={() => setSelectedId(item.id)} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
-        <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={!collapsed[item.id]} enabled={item.enabled}
+      return <article key={item.id} id={`destaque-card-${item.id}`} className={`collection-card ${dragOver === index ? "drag-over" : ""} ${selectedId === item.id ? "selected-collection-card" : ""}`} onClick={() => setSelectedId(item.id)} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
+        <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={!(collapsed[item.id] ?? true)} enabled={item.enabled}
           canMoveUp={index > 0} canMoveDown={index < config.highlights.length - 1}
-          onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: !collapsed[item.id] }))}
+          onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: !(collapsed[item.id] ?? true) }))}
           onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)}
           onToggleEnabled={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })}
           onDelete={() => void remove(item)} />
-        {!collapsed[item.id] && <>
+        {!(collapsed[item.id] ?? true) && <>
         <div className="editor-fields-grid compact-fields">
           <Field label="Nome interno" value={item.internalName} maxLength={240} onChange={internalName => update(item.id, { internalName })} />
           <Field label="Título público" value={item.title} maxLength={240} onChange={title => update(item.id, { title })} />
@@ -420,7 +443,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
             <SelectField label="Posição do texto" value={item.textPosition} options={[{ value: "top", label: "Topo" }, { value: "center", label: "Centro" }, { value: "bottom", label: "Base" }]} onChange={textPosition => update(item.id, { textPosition })} />
           </div>
         </details>
-        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button></footer>
+        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button><button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este destaque</button></footer>
         </>}
       </article>;
     })}</div></>}
