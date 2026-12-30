@@ -3,7 +3,7 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { PresellConfig, TextStyle } from "@shared/presell";
 import { trpc } from "@/lib/trpc";
-import { ColorField, EmojiField, Field, Group, RangeField, SelectField, SwitchCard, TextStyleEditor, Toggle } from "./EditorControls";
+import { ColorField, EmojiField, Field, Group, RangeField, SelectField, TextStyleEditor, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
 import type { ConfigSetter } from "./editor-utils";
@@ -110,7 +110,7 @@ export function ProfileEditor({ config, setConfig, pageMeta }: { config: Presell
     <EmojiField label="Bio" value={config.profile.description} maxLength={4000} multiline
       help="Suas quebras de linha aparecem exatamente assim na página."
       onChange={description => update("description", description)} />
-    <SwitchCard title="Selo de verificado" help="Um selo na cor do seu tema, ao lado do nome"
+    <ToggleControl variant="card" label="Selo de verificado" help="Um selo na cor do seu tema, ao lado do nome"
       checked={config.profile.showVerified}
       onChange={checked => setConfig(current => ({ ...current, profile: { ...current.profile, showVerified: checked, visibility: { ...current.profile.visibility, badge: checked } } }))} />
   </div>;

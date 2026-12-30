@@ -6,7 +6,7 @@ import { Check, Search, X } from "lucide-react";
 import type { PresellConfig } from "@shared/presell";
 import { countryName, formatCountryCodes, parseCountryCodes, searchCountries } from "@shared/countries";
 import type { ConfigSetter } from "./editor-utils";
-import { ColorField, Field, Group, SelectField, SwitchToggle, Toggle } from "./EditorControls";
+import { ColorField, Field, Group, SelectField, ToggleControl } from "./EditorControls";
 
 /**
  * Conversão: captura de lead, teste A/B do botão principal e SEO por
@@ -19,7 +19,7 @@ export function LeadCaptureEditor({ config, setConfig }: { config: PresellConfig
   const update = <K extends keyof typeof capture>(key: K, value: (typeof capture)[K]) =>
     setConfig(prev => ({ ...prev, leadCapture: { ...prev.leadCapture, [key]: value } }));
   return <Group title="Captura de lead" description="Nome + WhatsApp na página pública. Os contatos aparecem em Leads.">
-    <Toggle label="Ativar captura de lead" checked={capture.enabled} onChange={enabled => update("enabled", enabled)} help="Desligado, a página pública não mostra o formulário." />
+    <ToggleControl label="Ativar captura de lead" checked={capture.enabled} onChange={enabled => update("enabled", enabled)} help="Desligado, a página pública não mostra o formulário." />
     <div className="editor-fields-grid">
       <Field label="Título do formulário" value={capture.title} maxLength={240} onChange={value => update("title", value)} />
       <Field label="Texto de apoio" value={capture.subtitle} maxLength={400} multiline onChange={value => update("subtitle", value)} />
@@ -35,7 +35,7 @@ export function AbTestEditor({ config, setConfig }: { config: PresellConfig; set
     setConfig(prev => ({ ...prev, abTest: { ...prev.abTest, [key]: value } }));
   const mainButton = config.buttons.find(item => item.enabled && item.visible);
   return <Group title="Teste A/B do botão principal" description="Duas versões do botão principal, 50/50. O painel mostra qual converte mais.">
-    <Toggle label="Ativar teste A/B" checked={ab.enabled} onChange={enabled => update("enabled", enabled)} help="Desligado, todos os visitantes veem a variante A (o botão como está)." />
+    <ToggleControl label="Ativar teste A/B" checked={ab.enabled} onChange={enabled => update("enabled", enabled)} help="Desligado, todos os visitantes veem a variante A (o botão como está)." />
     <p className="field-help">Variante A (atual): {mainButton ? `“${mainButton.title}”` : "nenhum botão ativo — ative um botão para testar."}</p>
     <div className="editor-fields-grid">
       <Field label="Título da variante B" value={ab.variantBTitle} maxLength={240} placeholder="Ex.: Quero garantir o meu" onChange={value => update("variantBTitle", value)} help="Sem título, o teste não distribui a variante B." />
@@ -100,7 +100,7 @@ export function SeoEditor({ config, setConfig, pageId, slug }: { config: Presell
     </div>
   </Group>
   <Group title="Privacidade">
-    <Toggle label="Aparecer no Google" checked={!seo.noindex} onChange={value => update("noindex", !value)}
+    <ToggleControl label="Aparecer no Google" checked={!seo.noindex} onChange={value => update("noindex", !value)}
       help="Ligado, a página pode aparecer nas buscas. Desligado, ela some dos buscadores (meta robots noindex) e quem tem o link continua abrindo normalmente." />
   </Group>
   <Group title="Seus pixels" description="Os IDs ficam salvos nesta página e disparam na página publicada.">
@@ -217,7 +217,7 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
           <h4 style={{ color: "var(--orion-ink)", fontSize: 12, letterSpacing: ".07em", margin: 0 }}>FILTRO POR PAÍS</h4>
           <p style={{ color: "var(--orion-muted)", fontSize: 12.5, marginTop: 4, lineHeight: 1.55 }}>Escolha de quais países as pessoas podem abrir a sua página.</p>
         </div>
-        <SwitchToggle label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
+        <ToggleControl variant="bare" label="Filtro por país" checked={p.countryFilterEnabled} onChange={v => update("countryFilterEnabled", v)} />
       </div>
       {p.countryFilterEnabled && <>
         <div className="paridade-busca-card molde-como-fica" style={{ margin: "14px 0", borderColor: "var(--orion-line)" }}>
@@ -252,23 +252,23 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
           { value: "not-found", label: "Bloquear" },
         ]} onChange={v => update("blockDestination", v)} />
         {p.blockDestination === "redirect" && <Field label="Endereço" value={p.blockRedirectUrl} maxLength={2048} placeholder="https://…" onChange={v => update("blockRedirectUrl", v.trim())} help="Quem for de outro país vai para este endereço." />}
-        <Toggle label="Conferir também o idioma do navegador" checked={p.checkBrowserLanguage} onChange={v => update("checkBrowserLanguage", v)}
+        <ToggleControl label="Conferir também o idioma do navegador" checked={p.checkBrowserLanguage} onChange={v => update("checkBrowserLanguage", v)}
           help="Pode pegar gente de verdade que usa o celular em outro idioma, como um brasileiro morando fora. Quem o filtro de robô barrar continua recebendo o que está configurado nele." />
       </>}
     </div>
     <details className="paridade-avancado molde-avancado"><summary>Avançado</summary>
-      <Toggle label="Pedir confirmação de idade (+18)" checked={p.ageGate} onChange={v => update("ageGate", v)} />
+      <ToggleControl label="Pedir confirmação de idade (+18)" checked={p.ageGate} onChange={v => update("ageGate", v)} />
       <div className="editor-fields-grid">
         <Field label={p.passwordHash ? "Senha ativa — digite para trocar, vazio remove" : "Senha da página (opcional)"} type="password" value="" maxLength={128} onChange={v => void setPassword(v)} help="Guardada só como hash; quem abre digita a senha." />
         <Field label="Expira em" type="datetime-local" value={p.expiresAt} onChange={v => update("expiresAt", v)} />
       </div>
-      <Toggle label="Horário de funcionamento" checked={p.scheduleEnabled} onChange={v => update("scheduleEnabled", v)} />
+      <ToggleControl label="Horário de funcionamento" checked={p.scheduleEnabled} onChange={v => update("scheduleEnabled", v)} />
       {p.scheduleEnabled && <div className="editor-fields-grid">
         <Field label="Dias (0=dom … 6=sáb)" value={p.scheduleDays} maxLength={40} onChange={v => update("scheduleDays", v)} />
         <Field label="Abre às" type="time" value={p.scheduleStart} onChange={v => update("scheduleStart", v)} />
         <Field label="Fecha às" type="time" value={p.scheduleEnd} onChange={v => update("scheduleEnd", v)} />
       </div>}
-      <Toggle label="Proteção contra cópia (clique direito/seleção)" checked={p.copyProtection} onChange={v => update("copyProtection", v)} />
+      <ToggleControl label="Proteção contra cópia (clique direito/seleção)" checked={p.copyProtection} onChange={v => update("copyProtection", v)} />
     </details>
   </Group>;
 }

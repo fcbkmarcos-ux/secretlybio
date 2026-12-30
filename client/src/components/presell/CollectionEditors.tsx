@@ -4,7 +4,7 @@ import { SiDiscord, SiFacebook, SiInstagram, SiOnlyfans, SiPinterest, SiSnapchat
 import type { IconType } from "react-icons";
 import { toast } from "sonner";
 import { buttonDestination, type PresellConfig, type PresellButton, type PresellHighlight, type PresellSocial } from "@shared/presell";
-import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButtons, SelectField, SwitchCard, Toggle } from "./EditorControls";
+import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButtons, SelectField, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
 import { duplicateId, moveItem, socialNetworkOptions, validatePublicLink, type ConfigSetter } from "./editor-utils";
@@ -128,7 +128,7 @@ export function SocialsEditor({ config, setConfig }: { config: PresellConfig; se
           <ColorField label="Cor do ícone" value={social.color} onChange={color => update(social.id, { color })} />
           <RangeField label="Tamanho do ícone" value={social.size} min={18} max={64} onChange={size => update(social.id, { size })} unit="px" />
         </div>
-        <footer className="collection-card-footer"><Toggle label="Ativar esta rede" checked={social.enabled} onChange={enabled => update(social.id, { enabled })} /><button type="button" className="subtle-action" onClick={() => duplicate(social)}>Duplicar</button></footer>
+        <footer className="collection-card-footer"><ToggleControl label="Ativar esta rede" checked={social.enabled} onChange={enabled => update(social.id, { enabled })} /><button type="button" className="subtle-action" onClick={() => duplicate(social)}>Duplicar</button></footer>
       </article>;
     })}</div>}
   </section>;
@@ -290,11 +290,11 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "heartbeat", label: "Batida de coração" }, { value: "jump", label: "Pular" }, { value: "shake", label: "Tremer" }, { value: "bounce", label: "Balançar" }, { value: "glowPulse", label: "Brilho pulsando" }, { value: "shine", label: "Brilho passando" }]} onChange={animation => updateStyle(item.id, { animation })} />
             <small className="field-help paridade-field-help">Um movimento que chama o olho, com pausa entre uma vez e outra</small>
           </div>
-          <SwitchCard title="Clique automático"
+          <ToggleControl variant="card" label="Clique automático"
             help="A página abre este botão sozinha. Vale um por página: se mais de um estiver ligado, só o primeiro abre."
             checked={item.autoClick} onChange={autoClick => update(item.id, { autoClick })}>
             {item.autoClick && <RangeField label="Contador do clique automático" value={item.autoClickSeconds} min={1} max={60} unit="s" onChange={autoClickSeconds => update(item.id, { autoClickSeconds })} />}
-          </SwitchCard>
+          </ToggleControl>
           <div className="paridade-field-group">
             <span className="paridade-field-label">🎨 Cor do botão</span>
             <div className="paridade-segmented" role="group" aria-label="Cor do botão">
@@ -326,7 +326,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             ]} onChange={audience => update(item.id, { audience })} />
             <small className="field-help paridade-field-help">Na página pública, quem não passou na verificação de robô não vê este botão. Na prévia ele aparece com um aviso.</small>
           </div>
-          <SwitchCard title="Agendar exibição"
+          <ToggleControl variant="card" label="Agendar exibição"
             help="Fora do período, o botão some da página pública. Na prévia ele aparece com um aviso."
             checked={scheduling}
             onChange={on => { setScheduleOn(c => ({ ...c, [item.id]: on })); if (!on) update(item.id, { showFrom: "", showUntil: "" }); }}>
@@ -334,7 +334,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
               <Field label="Mostrar a partir de" type="datetime-local" value={item.showFrom} onChange={showFrom => update(item.id, { showFrom })} />
               <Field label="Mostrar até" type="datetime-local" value={item.showUntil} onChange={showUntil => update(item.id, { showUntil })} />
             </div>}
-          </SwitchCard>
+          </ToggleControl>
           <details className="advanced-details paridade-advanced">
             <summary>Mais opções deste botão (avançado)</summary>
             <div className="editor-fields-grid compact-fields">
@@ -438,13 +438,13 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         <Field label="Vídeo do destaque (opcional)" value={item.videoUrl} maxLength={2048} placeholder="https://.../video.mp4"
           help="Link direto de um MP4. Com vídeo, ele toca sozinho, mudo e em loop no lugar da foto — e borra junto se o ofuscar estiver ligado."
           onChange={videoUrl => update(item.id, { videoUrl })} />
-        <SwitchCard title="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
+        <ToggleControl variant="card" label="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
           checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
-        {item.blurred && <SwitchCard title="Sombra sobre a foto" help="Escurece embaixo da foto pra legenda ler melhor. Desligado, a foto fica limpa, sem overlay."
+        {item.blurred && <ToggleControl variant="card" label="Sombra sobre a foto" help="Escurece embaixo da foto pra legenda ler melhor. Desligado, a foto fica limpa, sem overlay."
           checked={item.overlayOpacity > 0} onChange={on => update(item.id, { overlayOpacity: on ? 0.75 : 0 })}>
           {item.overlayOpacity > 0 && <RangeField label="Intensidade da sombra" value={Math.round(item.overlayOpacity * 100)} min={5} max={100} step={5} unit="%"
             onChange={v => update(item.id, { overlayOpacity: v / 100 })} />}
-        </SwitchCard>}
+        </ToggleControl>}
         {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Conteúdo exclusivo", label: "Conteúdo exclusivo" }, { value: "Só para assinantes", label: "Só para assinantes" }, { value: "Prévia bloqueada", label: "Prévia bloqueada" }, { value: "", label: "Sem texto (só o cadeado)" }]} onChange={lockText => update(item.id, { lockText })} />}
         {item.blurred && <RangeField label="Intensidade do borrão" value={item.blurIntensity ?? 70} min={0} max={100} step={5} unit="%"
           onChange={blurIntensity => update(item.id, { blurIntensity })} />}
@@ -453,11 +453,11 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           placeholder="Ex.: clica aqui e veja tudo 🔥"
           help="Se escrever aqui, vale este texto em vez da opção acima."
           onChange={lockText => update(item.id, { lockText })} />}
-        <SwitchCard title="Passar sozinho" help="Troca de foto sozinho, usando a imagem principal e as fotos extras abaixo."
+        <ToggleControl variant="card" label="Passar sozinho" help="Troca de foto sozinho, usando a imagem principal e as fotos extras abaixo."
           checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })}>
           {item.autoPlay && <RangeField label="Intervalo entre fotos" value={item.autoPlayInterval ?? 5} min={2} max={15} unit="s"
             onChange={autoPlayInterval => update(item.id, { autoPlayInterval })} />}
-        </SwitchCard>
+        </ToggleControl>
         <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}
           onSelect={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })}
           onSelectExisting={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })} />
@@ -478,7 +478,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           <div className="editor-fields-grid compact-fields">
             <SelectField label="Formato" value={item.shape} options={[{ value: "card", label: "Cartão" }, { value: "wide", label: "Largo" }, { value: "square", label: "Quadrado" }]} onChange={shape => update(item.id, { shape })} />
             {item.shape === "square" ? <p className="field-help">Proporção fixa: 1:1.</p> : <><SelectField label="Proporção" value={item.aspectRatio} options={[{ value: "1:1", label: "1:1 · Quadrado" }, { value: "4:5", label: "4:5 · Retrato" }, { value: "3:4", label: "3:4 · Retrato" }, { value: "9:16", label: "9:16 · Stories" }, { value: "2:3", label: "2:3 · Vertical" }, { value: "4:3", label: "4:3 · Paisagem" }, { value: "3:2", label: "3:2" }, { value: "16:9", label: "16:9 · Paisagem" }, { value: "custom", label: "Personalizado" }, { value: "auto", label: "Usar layout" }]} onChange={aspectRatio => update(item.id, { aspectRatio })} />{item.aspectRatio === "custom" && <RangeField label="Proporção personalizada" value={item.customAspectRatio} min={0.25} max={4} step={0.01} onChange={customAspectRatio => update(item.id, { customAspectRatio })} unit=":1" />}</>}
-            <Toggle label="Herdar cor global dos destaques" checked={item.inheritGlobalBorderColor} onChange={inheritGlobalBorderColor => update(item.id, { inheritGlobalBorderColor })} />
+            <ToggleControl label="Herdar cor global dos destaques" checked={item.inheritGlobalBorderColor} onChange={inheritGlobalBorderColor => update(item.id, { inheritGlobalBorderColor })} />
             {!item.inheritGlobalBorderColor && <ColorField label="Cor da borda" value={item.borderColor} onChange={borderColor => update(item.id, { borderColor })} />}
             <RangeField label="Largura máxima" value={item.width} min={80} max={800} onChange={width => update(item.id, { width })} unit="px" />
             <RangeField label="Borda" value={item.borderWidth} min={0} max={8} onChange={borderWidth => update(item.id, { borderWidth })} unit="px" />

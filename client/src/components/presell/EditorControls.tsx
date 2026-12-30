@@ -59,14 +59,35 @@ export function SelectField<T extends string>({
   </label>;
 }
 
-/** Interruptor do molde: 46×26, roxo quando ligado (sem card em volta). */
-export function SwitchToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label}
+/**
+ * Interruptor único do editor (substitui os antigos SwitchToggle, Toggle e SwitchCard).
+ * Uma implementação central, três apresentações com o markup de sempre:
+ * - "bare": só o interruptor 46×26, roxo quando ligado (cabeçalhos, linhas).
+ * - "field": linha com rótulo + ajuda e o interruptor ao lado.
+ * - "card": card com título + ajuda, interruptor e conteúdo opcional embaixo.
+ */
+export function ToggleControl({ label, help, extraHelp, checked, onChange, variant = "field", children }: {
+  label: string; help?: string; extraHelp?: string; checked: boolean;
+  onChange: (checked: boolean) => void; variant?: "bare" | "field" | "card"; children?: ReactNode;
+}) {
+  const control = <button type="button" role="switch" aria-checked={checked} aria-label={label}
     className={`toggle paridade-switch molde-switch ${checked ? "on" : ""}`}
     style={{ width: 46, height: 26, flex: "0 0 46px", padding: 3, borderRadius: 999, background: checked ? "var(--paridade-accent,#5b3df5)" : undefined }}
     onClick={() => onChange(!checked)}>
     <i style={{ width: 20, height: 20, transform: checked ? "translateX(20px)" : "none", background: "#fff" }} />
   </button>;
+  if (variant === "bare") return control;
+  if (variant === "card") return <div className="paridade-switch-card molde-switch-card" style={{ borderColor: "var(--orion-line)" }}>
+    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, width: "100%" }}>
+      <div className="paridade-switch-text"><strong style={{ color: "var(--orion-ink)" }}>{label}</strong>{help && <small>{help}</small>}{extraHelp && <small>{extraHelp}</small>}</div>
+      {control}
+    </div>
+    {children}
+  </div>;
+  return <div className="toggle-field molde-toggle-field" style={{ background: "transparent", borderColor: "var(--orion-line)", borderRadius: 12, padding: "13px 15px" }}>
+    <div><strong style={{ color: "var(--orion-ink)", fontSize: 13.5 }}>{label}</strong>{help && <small style={{ color: "var(--orion-muted)" }}>{help}</small>}</div>
+    {control}
+  </div>;
 }
 
 export function ColorField({ label, value, onChange, disabled = false }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
@@ -98,13 +119,6 @@ export function RangeField({
   </label>;
 }
 
-export function Toggle({ label, checked, onChange, help }: { label: string; checked: boolean; onChange: (checked: boolean) => void; help?: string }) {
-  return <div className="toggle-field molde-toggle-field" style={{ background: "transparent", borderColor: "var(--orion-line)", borderRadius: 12, padding: "13px 15px" }}>
-    <div><strong style={{ color: "var(--orion-ink)", fontSize: 13.5 }}>{label}</strong>{help && <small style={{ color: "var(--orion-muted)" }}>{help}</small>}</div>
-    <SwitchToggle label={label} checked={checked} onChange={onChange} />
-  </div>;
-}
-
 export function Group({ title, description, actions, children, className = "" }: { title: string; description?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={`editor-group molde-box ${className}`}
     style={{ background: "transparent", borderColor: "var(--orion-line)", borderRadius: 14, padding: 18, color: "var(--orion-ink)" }}>
@@ -122,10 +136,10 @@ export function TextStyleEditor({ value, onChange, appearance, itemStyleOverride
     <summary>Estilo deste texto</summary>
     <div className="editor-fields-grid">
       {!itemStyleOverrides && <>
-        <Toggle label="Usar cor global" checked={value.inheritGlobalColor} onChange={inheritGlobalColor => update("inheritGlobalColor", inheritGlobalColor)} />
+        <ToggleControl label="Usar cor global" checked={value.inheritGlobalColor} onChange={inheritGlobalColor => update("inheritGlobalColor", inheritGlobalColor)} />
         <ColorField label="Cor" value={value.inheritGlobalColor ? appearance.textColor : value.color} disabled={value.inheritGlobalColor} onChange={color => update("color", color)} />
       </>}
-      <Toggle label="Usar fonte global" checked={value.inheritGlobalFont} onChange={inheritGlobalFont => update("inheritGlobalFont", inheritGlobalFont)} />
+      <ToggleControl label="Usar fonte global" checked={value.inheritGlobalFont} onChange={inheritGlobalFont => update("inheritGlobalFont", inheritGlobalFont)} />
       <SelectField label="Fonte" value={value.inheritGlobalFont ? appearance.fontFamily : value.fontFamily} options={[
         { value: "DM Sans", label: "DM Sans" },
         { value: "Manrope", label: "Manrope" },
@@ -144,8 +158,8 @@ export function TextStyleEditor({ value, onChange, appearance, itemStyleOverride
       <RangeField label="Espaçamento de letras" value={value.letterSpacing} min={-2} max={12} step={0.1} onChange={letterSpacing => update("letterSpacing", letterSpacing)} unit="px" />
       <RangeField label="Margem superior" value={value.marginTop} min={0} max={120} onChange={marginTop => update("marginTop", marginTop)} unit="px" />
       <RangeField label="Margem inferior" value={value.marginBottom} min={0} max={120} onChange={marginBottom => update("marginBottom", marginBottom)} unit="px" />
-      {showPreserveLineBreaks && <Toggle label="Preservar quebras de linha" checked={value.preserveLineBreaks} onChange={preserve => update("preserveLineBreaks", preserve)} />}
-      <Toggle label="Exibir este texto" checked={value.visible} onChange={visible => update("visible", visible)} />
+      {showPreserveLineBreaks && <ToggleControl label="Preservar quebras de linha" checked={value.preserveLineBreaks} onChange={preserve => update("preserveLineBreaks", preserve)} />}
+      <ToggleControl label="Exibir este texto" checked={value.visible} onChange={visible => update("visible", visible)} />
     </div>
   </details>;
 }
@@ -181,20 +195,6 @@ export function EmojiField({ label, value, maxLength, placeholder, help, multili
   </label>;
 }
 
-/** Card com switch do ZIP (selo, abrir no app, clique automático etc.). */
-export function SwitchCard({ title, help, extraHelp, checked, onChange, children }: {
-  title: string; help?: string; extraHelp?: string; checked: boolean;
-  onChange: (checked: boolean) => void; children?: ReactNode;
-}) {
-  return <div className="paridade-switch-card molde-switch-card" style={{ borderColor: "var(--orion-line)" }}>
-    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, width: "100%" }}>
-      <div className="paridade-switch-text"><strong style={{ color: "var(--orion-ink)" }}>{title}</strong>{help && <small>{help}</small>}{extraHelp && <small>{extraHelp}</small>}</div>
-      <SwitchToggle label={title} checked={checked} onChange={onChange} />
-    </div>
-    {children}
-  </div>;
-}
-
 /** Cabeçalho de bloco do ZIP: ⠿ #N título ↑ ↓ ⌃/⌄ switch 🗑. */
 export function BlockCardHeader({ index, title, expanded, enabled, canMoveUp, canMoveDown, onToggleExpand, onMoveUp, onMoveDown, onToggleEnabled, onDelete }: {
   index: number; title: string; expanded: boolean; enabled: boolean;
@@ -209,7 +209,7 @@ export function BlockCardHeader({ index, title, expanded, enabled, canMoveUp, ca
     {onMoveUp && <button type="button" className="paridade-mini-btn" aria-label="Mover para cima" disabled={!canMoveUp} onClick={onMoveUp}>↑</button>}
     {onMoveDown && <button type="button" className="paridade-mini-btn" aria-label="Mover para baixo" disabled={!canMoveDown} onClick={onMoveDown}>↓</button>}
     <button type="button" className="paridade-mini-btn" aria-label={expanded ? "Recolher bloco" : "Expandir bloco"} aria-expanded={expanded} onClick={onToggleExpand}>{expanded ? "⌃" : "⌄"}</button>
-    <SwitchToggle label="Mostrar bloco na página" checked={enabled} onChange={onToggleEnabled} />
+    <ToggleControl variant="bare" label="Mostrar bloco na página" checked={enabled} onChange={onToggleEnabled} />
     <button type="button" className="paridade-mini-btn paridade-danger" aria-label="Excluir bloco" onClick={onDelete}>🗑</button>
   </header>;
 }

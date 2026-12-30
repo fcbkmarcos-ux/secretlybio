@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { moveBlockToken, orderedBlockTokens, type PresellBlock, type PresellConfig } from "@shared/presell";
-import { BlockCardHeader, Field, RangeField, SelectField, SwitchCard } from "./EditorControls";
+import { BlockCardHeader, Field, RangeField, SelectField, ToggleControl } from "./EditorControls";
 import { duplicateId, moveItem, type ConfigSetter } from "./editor-utils";
 import { createDefaultButton, createDefaultHighlight, useGaveta } from "./CollectionEditors";
 import { useConfirm } from "../ui/confirm-dialog";
@@ -69,10 +69,10 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
     const b = blocks.find(x => x.id === id); return b ? `${typeLabel(b.type)}${b.title ? ` · ${b.title}` : ""}` : "Bloco"; };
   return <div className="paridade-blocks">
     <div className="molde-switch-rows">
-      <SwitchCard title="Abrir os botões direto no app"
+      <ToggleControl variant="card" label="Abrir os botões direto no app"
         help="Link de Telegram, Instagram, TikTok, YouTube ou Kwai abre no app."
         checked={linkBehavior.openInApp} onChange={openInApp => setLinkBehavior({ openInApp })} />
-      <SwitchCard title="Levar a página para o navegador do celular"
+      <ToggleControl variant="card" label="Levar a página para o navegador do celular"
         help="Quem chega por outro app vê a sua bio no navegador do próprio celular."
         extraHelp="Em alguns celulares a pessoa confirma com um toque antes de abrir."
         checked={linkBehavior.forceBrowser} onChange={forceBrowser => setLinkBehavior({ forceBrowser })} />

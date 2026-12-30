@@ -3,7 +3,7 @@ import { Check, GripVertical, LoaderCircle, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner";
 import type { PresellConfig } from "@shared/presell";
 import { DARK_PALETTES, LIGHT_PALETTES, MODELS, NAME_FONTS, TEXT_FONTS, type PaletteRow } from "@shared/appearance-data";
-import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
+import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
 import { trpc } from "@/lib/trpc";
@@ -349,7 +349,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <RangeField label="Desfoque do brilho" value={appearance.blur} min={0} max={40} onChange={blur => update("blur", blur)} unit="px" />
         <RangeField label="Brilho de borda" value={appearance.borderGlow} min={0} max={40} onChange={borderGlow => update("borderGlow", borderGlow)} unit="px" />
         <RangeField label="Opacidade do pano de fundo" value={appearance.opacity} min={0.25} max={1} step={0.01} onChange={opacity => update("opacity", opacity)} />
-        <Toggle label="Transições suaves" checked={appearance.transitions} onChange={transitions => update("transitions", transitions)} />
+        <ToggleControl label="Transições suaves" checked={appearance.transitions} onChange={transitions => update("transitions", transitions)} />
       </div>
       <p className="field-help">A opacidade e a transparência são aplicadas às superfícies de fundo, sem reduzir a leitura do texto.</p>
     </Group></details>
@@ -400,7 +400,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
           { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
         ]} onChange={nameFontSize => update("nameFontSize", nameFontSize)} />
         <ColorField label="Cor do nome" value={config.textStyles.name.color} onChange={color => setConfig(c => ({ ...c, textStyles: { ...c.textStyles, name: { ...c.textStyles.name, color } } }))} />
-        <Toggle label="Nome em caixa alta" checked={appearance.nameUppercase} onChange={nameUppercase => update("nameUppercase", nameUppercase)} help="Combina com as fontes condensadas, como Bebas e Oswald" />
+        <ToggleControl label="Nome em caixa alta" checked={appearance.nameUppercase} onChange={nameUppercase => update("nameUppercase", nameUppercase)} help="Combina com as fontes condensadas, como Bebas e Oswald" />
       </div>
       <details className="paridade-avancado molde-avancado"><summary>Avançado</summary><div className="editor-fields-grid">
         {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
@@ -409,10 +409,10 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <SelectField label="Tamanho do texto" value={appearance.textFontSize} options={[
           { value: "small", label: "Pequeno" }, { value: "medium", label: "Médio" }, { value: "large", label: "Grande" },
         ]} onChange={textFontSize => update("textFontSize", textFontSize)} />
-        <Toggle label="Nome em negrito" checked={appearance.nameBold} onChange={nameBold => update("nameBold", nameBold)} />
-        <Toggle label="Selo de verificado ao lado do nome" checked={config.profile.showVerified}
+        <ToggleControl label="Nome em negrito" checked={appearance.nameBold} onChange={nameBold => update("nameBold", nameBold)} />
+        <ToggleControl label="Selo de verificado ao lado do nome" checked={config.profile.showVerified}
           onChange={showVerified => setConfig(c => ({ ...c, profile: { ...c.profile, showVerified } }))} />
-        <Toggle label="Rodapé LinkMach · MachBox" checked={appearance.showMachBoxSeal} onChange={showMachBoxSeal => update("showMachBoxSeal", showMachBoxSeal)} />
+        <ToggleControl label="Rodapé LinkMach · MachBox" checked={appearance.showMachBoxSeal} onChange={showMachBoxSeal => update("showMachBoxSeal", showMachBoxSeal)} />
       </div><p className="field-help">Mostrar nome, bio e redes fica em Layout → Visibilidade das seções.</p></details>
     </Group>}
     {tab === "buttons" && <Group title="Botões" description="O estilo de todos os botões da página. Cada botão ainda tem layout e animação próprios.">
@@ -459,8 +459,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
               onClick={() => update("blockEntry", value)}>{label}</button>)}
         </div></div>
         <ColorField label="Cor da sombra" value={appearance.buttonShadowColor} onChange={buttonShadowColor => update("buttonShadowColor", buttonShadowColor)} />
-        <Toggle label="Texto em caixa alta" checked={appearance.buttonUppercase} onChange={buttonUppercase => update("buttonUppercase", buttonUppercase)} />
-        <Toggle label="Brilho nos botões" checked={appearance.buttonShine} onChange={buttonShine => update("buttonShine", buttonShine)} help="Um halo na cor de destaque em volta de cada botão" />
+        <ToggleControl label="Texto em caixa alta" checked={appearance.buttonUppercase} onChange={buttonUppercase => update("buttonUppercase", buttonUppercase)} />
+        <ToggleControl label="Brilho nos botões" checked={appearance.buttonShine} onChange={buttonShine => update("buttonShine", buttonShine)} help="Um halo na cor de destaque em volta de cada botão" />
       </div>
       <details className="paridade-avancado molde-avancado"><summary>Avançado</summary><div className="editor-fields-grid">
         <SelectField label="Largura" value={appearance.buttonWidth} options={[
@@ -469,7 +469,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <SelectField label="Espaçamento entre blocos" value={appearance.blockSpacing} options={[
           { value: "compact", label: "Compacto" }, { value: "normal", label: "Normal" }, { value: "wide", label: "Amplo" },
         ]} onChange={blockSpacing => update("blockSpacing", blockSpacing)} />
-        <Toggle label="Seta no botão" checked={appearance.buttonArrow} onChange={buttonArrow => update("buttonArrow", buttonArrow)} />
+        <ToggleControl label="Seta no botão" checked={appearance.buttonArrow} onChange={buttonArrow => update("buttonArrow", buttonArrow)} />
       </div></details>
     </Group>}
     {/* "Restaurar tema padrão" foi removido: aplicar o preset Midnight Blue
@@ -528,7 +528,7 @@ export function LayoutEditor({ config, setConfig }: { config: PresellConfig; set
       </div>
     </Group>
     <Group title="Visibilidade das seções" description="Mostre ou esconda seções sem apagar o conteúdo.">
-      <div className="visibility-grid">{visibilityKeys.map(key => <Toggle key={key} label={sectionTitles[key]} checked={isSectionEffectivelyVisible(key)} onChange={checked => setSectionVisible(key, checked)} />)}</div>
+      <div className="visibility-grid">{visibilityKeys.map(key => <ToggleControl key={key} label={sectionTitles[key]} checked={isSectionEffectivelyVisible(key)} onChange={checked => setSectionVisible(key, checked)} />)}</div>
     </Group>
     <Group title="Ordem e posição" description="Arraste o controle de pegada ou use as setas para mover seções. A ordem aparece também na prévia.">
       <div className="section-order-list">{layout.sectionOrder.map((key, index) => <div key={`${key}-${index}`} className={`section-order-row ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { event.preventDefault(); setDragOver(null); const from = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(from)) reorder(from, index); }}>

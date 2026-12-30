@@ -129,6 +129,10 @@ function LazyEditorSection({ children }: { children: ReactNode }) {
   return <Suspense fallback={<div className="editor-module-loading" role="status"><span className="loading-spinner" />Carregando controles…</div>}>{children}</Suspense>;
 }
 
+function PreviewZoomControl({ zoom, onZoom }: { zoom: number; onZoom: (zoom: number) => void }) {
+  return <label className="preview-zoom-control"><span>Zoom</span><input type="range" min={50} max={100} step={5} value={zoom} onChange={event => onZoom(Number(event.target.value))} /><output>{zoom}%</output></label>;
+}
+
 function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
   config: PresellConfig;
   mode: PreviewMode;
@@ -188,7 +192,7 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false }: {
         </div>
       </div>
     </div>
-    {onZoom && <label className="preview-zoom-control"><span>Zoom</span><input type="range" min={50} max={100} step={5} value={zoom} onChange={event => onZoom(Number(event.target.value))} /><output>{zoom}%</output></label>}
+    {onZoom && <PreviewZoomControl zoom={zoom} onZoom={onZoom} />}
   </>;
 }
 
@@ -607,7 +611,7 @@ export function StandalonePreview() {
   const versionLabel = published ? "Versão publicada" : "Prévia privada do rascunho";
   return <main className="standalone-studio-preview">
     <header className="standalone-preview-bar"><button type="button" className="back-to-list" onClick={() => setLocation(`/editor/${page.id}`)}><ArrowLeft size={15} />Voltar ao editor</button><div><strong>{page.name}</strong><span>{versionLabel}</span></div>{page.status === "published" && <a href={`/p/${page.slug}`} target="_blank" rel="noopener noreferrer" className="toolbar-secondary">Abrir página pública<ArrowUpRight size={14} /></a>}</header>
-    <div className="standalone-preview-toolbar"><div className="device-switcher" role="group" aria-label="Tamanho da prévia"><button type="button" aria-pressed={mode === "mobile"} className={mode === "mobile" ? "active" : ""} onClick={() => setMode("mobile")}><Smartphone size={14} />Mobile</button><button type="button" aria-pressed={mode === "tablet"} className={mode === "tablet" ? "active" : ""} onClick={() => setMode("tablet")}><Tablet size={14} />Tablet</button><button type="button" aria-pressed={mode === "desktop"} className={mode === "desktop" ? "active" : ""} onClick={() => setMode("desktop")}><Monitor size={14} />Desktop</button></div><label className="preview-zoom-control"><span>Zoom</span><input type="range" min={50} max={100} step={5} value={zoom} onChange={event => setZoom(Number(event.target.value))} /><output>{zoom}%</output></label></div>
+    <div className="standalone-preview-toolbar"><div className="device-switcher" role="group" aria-label="Tamanho da prévia"><button type="button" aria-pressed={mode === "mobile"} className={mode === "mobile" ? "active" : ""} onClick={() => setMode("mobile")}><Smartphone size={14} />Mobile</button><button type="button" aria-pressed={mode === "tablet"} className={mode === "tablet" ? "active" : ""} onClick={() => setMode("tablet")}><Tablet size={14} />Tablet</button><button type="button" aria-pressed={mode === "desktop"} className={mode === "desktop" ? "active" : ""} onClick={() => setMode("desktop")}><Monitor size={14} />Desktop</button></div><PreviewZoomControl zoom={zoom} onZoom={setZoom} /></div>
     <div className="standalone-preview-stage"><PreviewFrame config={config} mode={mode} zoom={zoom} /></div>
   </main>;
 }
