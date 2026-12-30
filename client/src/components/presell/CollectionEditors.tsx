@@ -354,7 +354,7 @@ const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | 
 export const createDefaultHighlight = (config: PresellConfig): PresellHighlight => ({
   id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
-  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom",
+  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false,
 });
 export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0 }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number }) {
   const confirm = useConfirm();
@@ -416,6 +416,8 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           <Field label="Descrição" value={item.description} maxLength={4000} multiline onChange={description => update(item.id, { description })} />
           <Field label="URL de destino" value={item.destination} maxLength={2048} placeholder="Opcional: https://..." onChange={destination => update(item.id, { destination })} help={linkError || "Sem URL, o cartão não executará ação nem terá href vazio."} />
         </div>
+        <SwitchCard title="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
+          checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
         <MediaPicker pageId={pageId} label="Imagem do destaque" currentUrl={item.imageUrl} images={images} targetWidth={width} targetHeight={height} imagePositionX={item.imagePositionX} imagePositionY={item.imagePositionY} imageZoom={item.imageZoom} imageRotation={item.imageRotation} imageFlipX={item.imageFlipX} imageFlipY={item.imageFlipY} imageFitMode={item.imageFitMode} onTransformChange={patch => update(item.id, patch)} onSelect={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onSelectExisting={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onRemoveImage={image => setConfig(current => ({
           ...current,
           profile: { ...current.profile, avatar: { ...current.profile.avatar, url: current.profile.avatar.url === image.imageUrl ? "" : current.profile.avatar.url } },

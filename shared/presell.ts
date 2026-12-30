@@ -233,6 +233,7 @@ const highlightSchema = z.object({
   overlayOpacity: z.number().min(0).max(1),
   textAlignment: z.enum(["left", "center", "right"]),
   textPosition: z.enum(["top", "center", "bottom"]),
+  blurred: z.boolean().default(false),
 });
 
 const textStylesSchema = z.object({
@@ -791,7 +792,7 @@ export function createTemplateConfig(kind: PresellTemplateId): PresellConfig {
       imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5,
       inheritGlobalBorderColor: false, width: 360, height: 240, aspectRatio: "3:2", shape: "card",
       borderColor: "#27272A", borderWidth: 1, borderRadius: 10, shadow: 16, overlayColor: "#100d16",
-      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom",
+      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false,
     }];
     config.leadCapture.enabled = true;
     return config;
@@ -863,7 +864,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       overlayColor: "#100d16",
       overlayOpacity: 0.75,
       textAlignment: "left" as const,
-      textPosition: "bottom" as const,
+      textPosition: "bottom" as const, blurred: item.blurred === true,
     };
   }) : [];
   const buttons: PresellButton[] = [];
