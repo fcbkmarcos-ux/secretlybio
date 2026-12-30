@@ -1342,3 +1342,9 @@ html.dark .molde-model-card,html.light .molde-model-card{background:transparent!
 .pv-lock-center small{font-size:11px!important;font-weight:800;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
 .pv-lock-caption{position:absolute;left:12px;right:12px;bottom:10px;color:#fff;font-size:13px;font-weight:600;text-align:left;text-shadow:0 1px 6px rgba(0,0,0,.8);z-index:3;pointer-events:none}
 .pv-lock-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.55),transparent 55%);z-index:2;pointer-events:none}
+
+/* Fundo da página: vídeo */
+.fundo-video{display:grid;gap:10px;margin-top:10px}
+.fundo-video-preview{width:100%;max-height:320px;object-fit:contain;background:#000;border-radius:14px}
+.fundo-video-acoes{display:flex;gap:10px;align-items:center}
+.fundo-video-excluir{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;border:1px solid var(--orion-line,#ffffff2a);background:transparent;color:inherit;cursor:pointer}

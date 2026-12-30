@@ -7,7 +7,7 @@ import { presellImages } from "../../drizzle/schema";
 import { createDefaultPresellConfig, createTemplateConfig, presellConfigSchema, type PresellTemplateId } from "../../shared/presell";
 import { getDb } from "../db";
 import { configuredPublicOrigin } from "../_core/seo";
-import { storageIsConfigured, storageProvider, storagePut } from "../storage";
+import { signCloudinaryVideoUpload, storageIsConfigured, storageProvider, storagePut } from "../storage";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { analyticsEventTypes, getAnalyticsOverview, getAnalyticsSummary, recordAnalyticsEvent } from "./analytics";
 import { countLeadsByPage, exportLeadsCsv, listLeads, submitLead } from "./leads";
@@ -184,6 +184,25 @@ export const presellRouter = router({
     delete: protectedProcedure.input(z.object({ pageId, imageId: z.string().uuid() })).mutation(async ({ ctx, input }) => {
       const result = await (await import("./repository")).removePageImage(input.pageId, ctx.user.id, input.imageId);
       return { ...result, note: "A referência foi removida; o objeto físico permanece no Storage gerenciado." };
+    }),
+  }),
+  videos: router({
+    // Assina o upload direto do vídeo de fundo (MP4/WebM até 50 MB) do
+    // navegador para o Cloudinary. Valida dono, formato e tamanho declarado
+    // antes de assinar; o arquivo não passa pela função serverless.
+    signUpload: protectedProcedure.input(z.object({
+      pageId,
+      fileName: z.string().min(1).max(255),
+      mimeType: z.enum(["video/mp4", "video/webm"]),
+      fileSize: z.number().int().positive().max(50 * 1024 * 1024),
+    })).mutation(async ({ ctx, input }) => {
+      const page = await getOwnedPage(input.pageId, ctx.user.id);
+      const extension = input.mimeType === "video/mp4" ? "mp4" : "webm";
+      const signed = signCloudinaryVideoUpload(`presells/${ctx.user.id}/${page.id}/fundo-${randomUUID()}.${extension}`);
+      if (!signed) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "O envio de vídeo precisa do Cloudinary configurado. Use o link do vídeo por enquanto." });
+      }
+      return signed;
     }),
   }),
   publicPage: router({

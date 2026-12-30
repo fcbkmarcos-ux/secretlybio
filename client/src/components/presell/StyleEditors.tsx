@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
-import { Check, GripVertical } from "lucide-react";
+import { Check, GripVertical, LoaderCircle, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import type { PresellConfig } from "@shared/presell";
 import { DARK_PALETTES, LIGHT_PALETTES, MODELS, NAME_FONTS, TEXT_FONTS, type PaletteRow } from "@shared/appearance-data";
 import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, Toggle } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
+import { trpc } from "@/lib/trpc";
 import { moveItem, sectionTitles, type ConfigSetter } from "./editor-utils";
 
 type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
@@ -127,6 +128,72 @@ function ButtonOptionGroup<T extends string | number>({ title, value, options, o
   </fieldset>;
 }
 
+
+const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+
+/** Fundo em vídeo: upload MP4/WebM até 50 MB direto ao Cloudinary (assinado
+ * pelo servidor), miniatura, trocar/excluir e link como alternativa discreta. */
+function BackgroundVideoUploader({ pageId, currentUrl, onChange }: { pageId: string; currentUrl: string; onChange: (url: string) => void }) {
+  const signUpload = trpc.presell.videos.signUpload.useMutation();
+  const [error, setError] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
+  const send = async (file?: File) => {
+    setError("");
+    if (!file) return;
+    if (!["video/mp4", "video/webm"].includes(file.type)) { setError("Escolha um vídeo MP4 (ou WebM)."); return; }
+    if (file.size > VIDEO_MAX_BYTES) { setError(`O vídeo tem ${(file.size / 1024 / 1024).toFixed(1)} MB. O limite é 50 MB — use um MP4 curto e leve.`); return; }
+    try {
+      setProgress(0);
+      const signed = await signUpload.mutateAsync({ pageId, fileName: file.name, mimeType: file.type as "video/mp4" | "video/webm", fileSize: file.size });
+      const form = new FormData();
+      form.append("file", file);
+      form.append("api_key", signed.apiKey);
+      form.append("timestamp", signed.timestamp);
+      form.append("folder", signed.folder);
+      form.append("public_id", signed.publicId);
+      form.append("signature", signed.signature);
+      const url = await new Promise<string>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `https://api.cloudinary.com/v1_1/${signed.cloudName}/video/upload`);
+        xhr.upload.onprogress = event => { if (event.lengthComputable) setProgress(Math.round(event.loaded / event.total * 100)); };
+        xhr.onload = () => {
+          try {
+            const result = JSON.parse(xhr.responseText) as { secure_url?: string; error?: { message?: string } };
+            if (xhr.status >= 200 && xhr.status < 300 && result.secure_url) resolve(result.secure_url);
+            else reject(new Error(result.error?.message ? `O armazenamento recusou o vídeo: ${result.error.message}` : "Não foi possível enviar o vídeo. Tente novamente."));
+          } catch { reject(new Error("Não foi possível enviar o vídeo. Tente novamente.")); }
+        };
+        xhr.onerror = () => reject(new Error("Falha de rede ao enviar o vídeo. Confira a conexão e tente de novo."));
+        xhr.send(form);
+      });
+      onChange(url);
+      toast.success("Vídeo de fundo enviado.");
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Não foi possível enviar o vídeo.";
+      setError(message); toast.error(message);
+    } finally { setProgress(null); }
+  };
+  return <div className="fundo-video">
+    <strong>Vídeo do fundo</strong>
+    {currentUrl && <video className="fundo-video-preview" src={currentUrl} autoPlay muted loop playsInline preload="metadata" aria-label="Prévia do vídeo do fundo" />}
+    <div className="fundo-video-acoes">
+      <label className="small-add media-file-label">
+        {progress !== null ? <LoaderCircle size={14} className="spin" /> : <Upload size={14} />}
+        {progress !== null ? `Enviando... ${progress}%` : currentUrl ? "Trocar o vídeo" : "Enviar vídeo"}
+        <input aria-label="Enviar vídeo do fundo" type="file" accept="video/mp4,video/webm,.mp4,.webm" disabled={progress !== null}
+          onChange={event => { void send(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+      </label>
+      {currentUrl && <button type="button" className="fundo-video-excluir" aria-label="Excluir vídeo do fundo" disabled={progress !== null} onClick={() => onChange("")}><Trash2 size={14} /></button>}
+    </div>
+    <p className="field-help">MP4 curto e leve, até 50 MB. Ele toca sem som e se repete.</p>
+    {error && <p role="alert" className="form-error">{error}</p>}
+    <details className="paridade-avancado molde-avancado"><summary>Usar link em vez de enviar</summary>
+      <Field label="Link do vídeo (MP4/WebM)" value={currentUrl} maxLength={2048} placeholder="https://.../fundo.mp4"
+        onChange={onChange} help="Toca mudo, em loop, atrás do conteúdo." />
+    </details>
+  </div>;
+}
+
 export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[] }) {
   const confirm = useConfirm();
   const [tab, setTab] = useState<"models" | "colors" | "header" | "buttons">("models");
@@ -208,10 +275,10 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <ColorField label="Selo de verificado" value={appearance.verifiedColor} onChange={verifiedColor => update("verifiedColor", verifiedColor)} />
       </div>
       <div className="paridade-fundo">
-        <h4>Fundo</h4>
-        <p>Cor sólida, degradê, foto ou vídeo atrás de tudo.</p>
-        <div className="paridade-opcoes-fundo" role="group" aria-label="Fundo">
-          {([["solid", "Cor sólida"], ["linear", "Degradê"], ["image", "Imagem"], ["video", "Vídeo"]] as const).map(([value, label]) =>
+        <h4>Fundo da página</h4>
+        <p>Uma cor, degradê, foto ou vídeo atrás de tudo.</p>
+        <div className="paridade-opcoes-fundo" role="group" aria-label="Fundo da página">
+          {([["solid", "Uma cor"], ["linear", "Degradê"], ["image", "Foto"], ["video", "Vídeo"]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={appearance.backgroundType === value || (value === "linear" && appearance.backgroundType === "radial")}
               className={`paridade-opcao ${appearance.backgroundType === value || (value === "linear" && appearance.backgroundType === "radial") ? "selected paridade-selecionado" : ""}`}
               onClick={() => update("backgroundType", value)}>{label}</button>)}
@@ -226,9 +293,6 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         </div>
         <details className="paridade-avancado molde-avancado"><summary>Avançado</summary>
           <div className="editor-fields-grid">
-            <SelectField label="Tipo de fundo" value={appearance.backgroundType} options={[
-              { value: "solid", label: "Cor sólida" }, { value: "linear", label: "Degradê" }, { value: "radial", label: "Degradê radial" }, { value: "image", label: "Imagem" }, { value: "video", label: "Vídeo" },
-            ]} onChange={backgroundType => update("backgroundType", backgroundType)} />
             <ColorField label="Cor de fundo" value={appearance.backgroundColor} onChange={backgroundColor => update("backgroundColor", backgroundColor)} />
             <ColorField label="Cor de borda" value={appearance.borderColor} onChange={borderColor => update("borderColor", borderColor)} />
             <ColorField label="Cor global dos destaques" value={appearance.highlightColor} onChange={highlightColor => update("highlightColor", highlightColor)} />
@@ -239,7 +303,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       {appearance.backgroundType === "image" && <>
         <MediaPicker
           pageId={pageId}
-          label="Imagem de fundo"
+          label="Foto do fundo"
           currentUrl={appearance.backgroundImageUrl}
           images={images}
           targetWidth={1600}
@@ -270,11 +334,11 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <RangeField label="Desfoque" value={appearance.backgroundBlur} min={0} max={40} onChange={backgroundBlur => update("backgroundBlur", backgroundBlur)} unit="px" />
         <RangeField label="Escurecer" value={appearance.backgroundDarken} min={0} max={100} onChange={backgroundDarken => update("backgroundDarken", backgroundDarken)} unit="%" />
       </>}
-      {appearance.backgroundType === "video" && <div className="editor-fields-grid">
-        <Field label="Vídeo de fundo (URL MP4/WebM)" value={appearance.backgroundVideoUrl} maxLength={2048} placeholder="https://.../fundo.mp4" onChange={backgroundVideoUrl => update("backgroundVideoUrl", backgroundVideoUrl)} help="Toca mudo, em loop, atrás do conteúdo." />
+      {appearance.backgroundType === "video" && <>
+        <BackgroundVideoUploader pageId={pageId} currentUrl={appearance.backgroundVideoUrl} onChange={backgroundVideoUrl => update("backgroundVideoUrl", backgroundVideoUrl)} />
         <RangeField label="Desfoque" value={appearance.backgroundBlur} min={0} max={40} onChange={backgroundBlur => update("backgroundBlur", backgroundBlur)} unit="px" />
         <RangeField label="Escurecer" value={appearance.backgroundDarken} min={0} max={100} onChange={backgroundDarken => update("backgroundDarken", backgroundDarken)} unit="%" />
-      </div>}
+      </>}
     </Group>
     <details className="paridade-avancado molde-avancado"><summary>Avançado — efeitos e superfícies</summary><Group title="Efeitos e superfícies" description="Ajustes leves que mantêm o texto legível em qualquer tema.">
       <div className="editor-fields-grid">

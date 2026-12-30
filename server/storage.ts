@@ -181,3 +181,26 @@ export async function storageReadLocal(relKey: string): Promise<{ buffer: Buffer
     return null;
   }
 }
+
+/**
+ * Assinatura para upload DIRETO do navegador ao Cloudinary (vídeo de fundo).
+ * Vídeo de até 50 MB não passa pela função serverless (limite de payload),
+ * então o servidor só assina e o arquivo vai do navegador pro Cloudinary.
+ * A api_key vai ao cliente (é pública em upload assinado); o segredo, nunca.
+ * Retorna null quando o Cloudinary não está configurado.
+ */
+export function signCloudinaryVideoUpload(relKey: string) {
+  if (!cloudinaryIsConfigured()) return null;
+  const key = appendHashSuffix(normalizeKey(relKey));
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const publicId = cloudinaryPublicId(key);
+  const params = { folder: "secretly", public_id: publicId, timestamp };
+  return {
+    cloudName: ENV.cloudinaryCloudName,
+    apiKey: ENV.cloudinaryApiKey,
+    timestamp,
+    folder: "secretly",
+    publicId,
+    signature: cloudinarySignature(params, ENV.cloudinaryApiSecret),
+  };
+}
