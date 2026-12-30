@@ -356,7 +356,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <ButtonOptionGroup title="Preenchimento" value={appearance.buttonFill} options={[
           { value: "solid", label: "Sólido", previewClass: "fill-solid" },
           { value: "outline", label: "Contorno", previewClass: "fill-outline" },
-          { value: "glass", label: "Vidro", previewClass: "fill-glass" },
+          { value: "glass", label: "Vidro (transparente)", previewClass: "fill-glass" },
         ]} onChange={buttonFill => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonFill, buttonShape: buttonFill === "outline" ? "outline" : buttonFill === "glass" ? "glass" : current.appearance.buttonCornerRadius === 999 ? "pill" : current.appearance.buttonCornerRadius === 0 ? "square" : "rounded" } }))} />
         <ButtonOptionGroup title="Borda" value={appearance.buttonBorderStyle} options={[
           { value: "smooth", label: "Lisa", previewClass: "border-smooth" },

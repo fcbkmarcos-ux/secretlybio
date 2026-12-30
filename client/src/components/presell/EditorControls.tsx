@@ -198,16 +198,16 @@ export function SwitchCard({ title, help, extraHelp, checked, onChange, children
 /** Cabeçalho de bloco do ZIP: ⠿ #N título ↑ ↓ ⌃/⌄ switch 🗑. */
 export function BlockCardHeader({ index, title, expanded, enabled, canMoveUp, canMoveDown, onToggleExpand, onMoveUp, onMoveDown, onToggleEnabled, onDelete }: {
   index: number; title: string; expanded: boolean; enabled: boolean;
-  canMoveUp: boolean; canMoveDown: boolean;
-  onToggleExpand: () => void; onMoveUp: () => void; onMoveDown: () => void;
+  canMoveUp?: boolean; canMoveDown?: boolean;
+  onToggleExpand: () => void; onMoveUp?: () => void; onMoveDown?: () => void;
   onToggleEnabled: (enabled: boolean) => void; onDelete: () => void;
 }) {
   return <header className="paridade-block-head">
     <span className="paridade-drag" aria-hidden="true">⠿</span>
     <span className="paridade-block-num">#{index + 1}</span>
     <strong className="paridade-block-title">{title}</strong>
-    <button type="button" className="paridade-mini-btn" aria-label="Mover para cima" disabled={!canMoveUp} onClick={onMoveUp}>↑</button>
-    <button type="button" className="paridade-mini-btn" aria-label="Mover para baixo" disabled={!canMoveDown} onClick={onMoveDown}>↓</button>
+    {onMoveUp && <button type="button" className="paridade-mini-btn" aria-label="Mover para cima" disabled={!canMoveUp} onClick={onMoveUp}>↑</button>}
+    {onMoveDown && <button type="button" className="paridade-mini-btn" aria-label="Mover para baixo" disabled={!canMoveDown} onClick={onMoveDown}>↓</button>}
     <button type="button" className="paridade-mini-btn" aria-label={expanded ? "Recolher bloco" : "Expandir bloco"} aria-expanded={expanded} onClick={onToggleExpand}>{expanded ? "⌃" : "⌄"}</button>
     <SwitchToggle label="Mostrar bloco na página" checked={enabled} onChange={onToggleEnabled} />
     <button type="button" className="paridade-mini-btn paridade-danger" aria-label="Excluir bloco" onClick={onDelete}>🗑</button>

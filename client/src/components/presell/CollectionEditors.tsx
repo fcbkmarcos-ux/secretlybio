@@ -3,7 +3,7 @@ import { ArrowUpRight, GripVertical, ImagePlus, Link2, MessageCircle, Plus, Tras
 import { SiDiscord, SiFacebook, SiInstagram, SiOnlyfans, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiThreads, SiTiktok, SiTwitch, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
 import { toast } from "sonner";
-import type { PresellConfig, PresellButton, PresellHighlight, PresellSocial } from "@shared/presell";
+import { buttonDestination, type PresellConfig, type PresellButton, type PresellHighlight, type PresellSocial } from "@shared/presell";
 import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButtons, SelectField, SwitchCard, Toggle } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { useConfirm } from "../ui/confirm-dialog";
@@ -232,9 +232,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
       const ownColor = !item.inheritGlobalBackground;
       return <article key={item.id} id={`botao-card-${item.id}`} className={`collection-card paridade-block-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
         <BlockCardHeader index={index} title={item.title || item.internalName || "Novo botão"} expanded={expanded} enabled={item.enabled}
-          canMoveUp={index > 0} canMoveDown={index < config.buttons.length - 1}
           onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: expanded }))}
-          onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)}
           onToggleEnabled={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })}
           onDelete={() => void remove(item)} />
         {expanded && <div className="paridade-block-body">
@@ -257,6 +255,8 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
           {item.destinationType === "email" && <Field label="E-mail" value={item.emailAddress} maxLength={160} placeholder="voce@exemplo.com" onChange={emailAddress => update(item.id, { emailAddress })} />}
           {item.destinationType === "phone" && <Field label="Telefone" value={item.phoneNumber} maxLength={32} placeholder="+55 11 99999-9999" onChange={phoneNumber => update(item.id, { phoneNumber })} />}
           {item.destinationType === "copy" && <Field label="Texto para copiar" value={item.copyText} maxLength={500} placeholder="Ex.: cupom ou chave" onChange={copyText => update(item.id, { copyText })} help="Ao tocar, o texto é copiado." />}
+          {!(item.destinationType === "copy" ? item.copyText.trim() : buttonDestination(item).trim()) &&
+            <p className="field-help paridade-field-help" role="alert">⚠️ Sem destino: este botão não aparece na página até você preencher para onde ele leva.</p>}
           <EmojiField label="Texto de apoio (opcional)" value={item.description} maxLength={60} showCount
             help="A segunda linha, menorzinha." onChange={description => update(item.id, { description })} />
           <div className="paridade-field-group">
@@ -293,17 +293,30 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             checked={item.autoClick} onChange={autoClick => update(item.id, { autoClick })}>
             {item.autoClick && <RangeField label="Contador do clique automático" value={item.autoClickSeconds} min={1} max={60} unit="s" onChange={autoClickSeconds => update(item.id, { autoClickSeconds })} />}
           </SwitchCard>
-          <SwitchCard title="Cor própria" help="Uma cor só deste botão, por cima da cor do tema."
-            checked={ownColor} onChange={on => update(item.id, { inheritGlobalBackground: !on })}>
-            {ownColor && <div className="editor-fields-grid compact-fields">
+          <div className="paridade-field-group">
+            <span className="paridade-field-label">🎨 Cor do botão</span>
+            <div className="paridade-segmented" role="group" aria-label="Cor do botão">
+              <button type="button" aria-pressed={!ownColor && !item.featured} className={!ownColor && !item.featured ? "active" : ""}
+                onClick={() => update(item.id, { inheritGlobalBackground: true, featured: false })}>Cor da página (todos)</button>
+              <button type="button" aria-pressed={ownColor} className={ownColor ? "active" : ""}
+                onClick={() => update(item.id, { inheritGlobalBackground: false, featured: false })}>Cor só deste botão</button>
+              <button type="button" aria-pressed={item.featured} className={item.featured ? "active" : ""}
+                onClick={() => update(item.id, { featured: true })}>Em destaque (cor do tema)</button>
+            </div>
+            {!ownColor && !item.featured && <>
+              <div className="editor-fields-grid compact-fields">
+                <ColorField label="Fundo atual (todos)" value={config.appearance.buttonColor} disabled onChange={() => {}} />
+                <ColorField label="Texto atual (todos)" value={config.appearance.buttonTextColor} disabled onChange={() => {}} />
+              </div>
+              <p className="field-help paridade-field-help">Pra mudar a cor de todos os botões, vai em Aparência → Botões.</p>
+            </>}
+            {(ownColor || item.featured) && <div className="editor-fields-grid compact-fields">
               <SelectField label="Fundo" value={item.style.backgroundType} options={[{ value: "solid", label: "Cor sólida" }, { value: "gradient", label: "Gradiente" }]} onChange={backgroundType => updateStyle(item.id, { backgroundType })} />
               <ColorField label="Cor de fundo" value={item.style.backgroundColor} onChange={backgroundColor => updateStyle(item.id, { backgroundColor })} />
               <ColorField label="Gradiente: início" value={item.style.gradientStart} onChange={gradientStart => updateStyle(item.id, { gradientStart })} />
               <ColorField label="Gradiente: fim" value={item.style.gradientEnd} onChange={gradientEnd => updateStyle(item.id, { gradientEnd })} />
             </div>}
-          </SwitchCard>
-          <SwitchCard title="Botão em destaque" help="Pinta na cor do tema."
-            checked={item.featured} onChange={featured => update(item.id, { featured })} />
+          </div>
           <div className="paridade-field-group">
             <SelectField label="Mostrar só para..." value={item.audience} options={[
               { value: "all", label: "Todo mundo vê" },
@@ -402,9 +415,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
       const [width, height] = item.shape === "square" ? [1000, 1000] : effectiveAspect === "custom" ? [1200, Math.round(1200 / item.customAspectRatio)] : ratioDimensions[effectiveAspect];
       return <article key={item.id} id={`destaque-card-${item.id}`} className={`collection-card ${dragOver === index ? "drag-over" : ""} ${selectedId === item.id ? "selected-collection-card" : ""}`} onClick={() => setSelectedId(item.id)} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
         <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={!(collapsed[item.id] ?? true)} enabled={item.enabled}
-          canMoveUp={index > 0} canMoveDown={index < config.highlights.length - 1}
           onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: !(collapsed[item.id] ?? true) }))}
-          onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)}
           onToggleEnabled={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })}
           onDelete={() => void remove(item)} />
         {!(collapsed[item.id] ?? true) && <>
@@ -425,7 +436,10 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         <SwitchCard title="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
           checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
         {item.blurred && <SwitchCard title="Sombra sobre a foto" help="Escurece embaixo da foto pra legenda ler melhor. Desligado, a foto fica limpa, sem overlay."
-          checked={item.overlayOpacity > 0} onChange={on => update(item.id, { overlayOpacity: on ? 0.75 : 0 })} />}
+          checked={item.overlayOpacity > 0} onChange={on => update(item.id, { overlayOpacity: on ? 0.75 : 0 })}>
+          {item.overlayOpacity > 0 && <RangeField label="Intensidade da sombra" value={Math.round(item.overlayOpacity * 100)} min={5} max={100} step={5} unit="%"
+            onChange={v => update(item.id, { overlayOpacity: v / 100 })} />}
+        </SwitchCard>}
         {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Conteúdo exclusivo", label: "Conteúdo exclusivo" }, { value: "Só para assinantes", label: "Só para assinantes" }, { value: "Prévia bloqueada", label: "Prévia bloqueada" }, { value: "", label: "Sem texto (só o cadeado)" }]} onChange={lockText => update(item.id, { lockText })} />}
         <SwitchCard title="Passar sozinho" help="Troca de foto a cada 5 segundos, usando a imagem principal e as fotos extras abaixo."
           checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })} />
@@ -445,19 +459,16 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           highlights: current.highlights.map(highlight => highlight.imageUrl === image.imageUrl ? { ...highlight, imageUrl: "" } : highlight),
           appearance: { ...current.appearance, backgroundImageUrl: current.appearance.backgroundImageUrl === image.imageUrl ? "" : current.appearance.backgroundImageUrl },
         }))} />
-        <details className="style-details"><summary>Formato, imagem, overlay e textos</summary>
+        <details className="style-details"><summary>Formato, imagem e textos</summary>
           <div className="editor-fields-grid compact-fields">
             <SelectField label="Formato" value={item.shape} options={[{ value: "card", label: "Cartão" }, { value: "wide", label: "Largo" }, { value: "square", label: "Quadrado" }]} onChange={shape => update(item.id, { shape })} />
             {item.shape === "square" ? <p className="field-help">Proporção fixa: 1:1.</p> : <><SelectField label="Proporção" value={item.aspectRatio} options={[{ value: "1:1", label: "1:1 · Quadrado" }, { value: "4:5", label: "4:5 · Retrato" }, { value: "3:4", label: "3:4 · Retrato" }, { value: "9:16", label: "9:16 · Stories" }, { value: "2:3", label: "2:3 · Vertical" }, { value: "4:3", label: "4:3 · Paisagem" }, { value: "3:2", label: "3:2" }, { value: "16:9", label: "16:9 · Paisagem" }, { value: "custom", label: "Personalizado" }, { value: "auto", label: "Usar layout" }]} onChange={aspectRatio => update(item.id, { aspectRatio })} />{item.aspectRatio === "custom" && <RangeField label="Proporção personalizada" value={item.customAspectRatio} min={0.25} max={4} step={0.01} onChange={customAspectRatio => update(item.id, { customAspectRatio })} unit=":1" />}</>}
             <Toggle label="Herdar cor global dos destaques" checked={item.inheritGlobalBorderColor} onChange={inheritGlobalBorderColor => update(item.id, { inheritGlobalBorderColor })} />
             {!item.inheritGlobalBorderColor && <ColorField label="Cor da borda" value={item.borderColor} onChange={borderColor => update(item.id, { borderColor })} />}
-            <ColorField label="Overlay" value={item.overlayColor} onChange={overlayColor => update(item.id, { overlayColor })} />
             <RangeField label="Largura máxima" value={item.width} min={80} max={800} onChange={width => update(item.id, { width })} unit="px" />
-            {item.shape === "square" ? <p className="field-help">A altura acompanha a largura no formato quadrado.</p> : <RangeField label="Altura mínima" value={item.height} min={80} max={1000} onChange={height => update(item.id, { height })} unit="px" />}
             <RangeField label="Borda" value={item.borderWidth} min={0} max={8} onChange={borderWidth => update(item.id, { borderWidth })} unit="px" />
             <RangeField label="Arredondamento" value={item.borderRadius} min={0} max={48} onChange={borderRadius => update(item.id, { borderRadius })} unit="px" />
             <RangeField label="Sombra" value={item.shadow} min={0} max={40} onChange={shadow => update(item.id, { shadow })} unit="px" />
-            <RangeField label="Opacidade do overlay" value={item.overlayOpacity} min={0} max={1} step={0.05} onChange={overlayOpacity => update(item.id, { overlayOpacity })} />
             {/*
               Posição da imagem: o stage do MediaPicker acima já permite
               arrastar/zoom — os sliders repetidos foram removidos.

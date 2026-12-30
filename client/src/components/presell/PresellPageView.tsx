@@ -264,7 +264,7 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
       const background = isMain
         ? ab.variantBBackgroundColor
         : item.featured ? (style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor) : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
-      const textColor = isMain ? ab.variantBTextColor : item.inheritGlobalBackground ? config.appearance.buttonTextColor : style.textColor;
+      const textColor = isMain ? ab.variantBTextColor : item.featured || !item.inheritGlobalBackground ? style.textColor : config.appearance.buttonTextColor;
       const shape = config.appearance.buttonShape;
       // Compatibilidade: páginas antigas só tinham buttonShape/buttonShadow.
       const fill = shape === "outline" || shape === "glass" ? shape : config.appearance.buttonFill;
@@ -282,7 +282,7 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
         minHeight: `${Math.round(style.height * sizeScale)}px`, textAlign,
         marginTop: `${style.marginTop}px`, marginBottom: `${style.marginBottom}px`,
         borderRadius: `${cornerRadius}px`, border: `${Math.max(style.borderWidth, fill === "outline" ? 1.5 : 0)}px solid ${style.borderColor}`,
-        background: fill === "outline" ? "transparent" : fill === "glass" ? `${config.appearance.buttonColor}33` : background,
+        background: fill === "outline" ? "transparent" : fill === "glass" ? `${!item.inheritGlobalBackground || item.featured ? (style.backgroundType === "gradient" ? style.gradientStart : style.backgroundColor) : config.appearance.buttonColor}33` : background,
         color: style.textColor, fontSize: `${Math.round(style.fontSize * sizeScale)}px`, fontWeight: style.fontWeight,
         backdropFilter: fill === "glass" ? "blur(10px) saturate(1.4)" : undefined,
         clipPath: borderStyle === "torn"
@@ -366,15 +366,15 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   // foto desfocada, cadeado + texto no centro, legenda embaixo dentro do
   // card. Sem botão "Ver agora", sem play, sem selo.
   const heroContents = hero.blurred ? <>
-    <span className="pv-hero-locked-title">{config.sectionTitles.highlights || "Destaques"}</span>
+    <span className="pv-hero-locked-title">{hero.title || config.sectionTitles.highlights || "Destaques"}</span>
     <span className="pv-hero-media pv-hero-media-locked" style={{ height: hero.cardHeight ?? 480 }}>
       {heroImg}
-      {hero.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" />}
+      {hero.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${hero.overlayColor}${Math.round(hero.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
       <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{hero.lockText && <small>{hero.lockText}</small>}</span>
       <span className="pv-lock-caption">{hero.description || hero.label || "Clique para desbloquear"}</span>
     </span>
   </> : <>
-    <span className="pv-hero-media">
+    <span className="pv-hero-media" style={{ height: hero.cardHeight ?? 480 }}>
       {heroImg}
       <span className="pv-hero-badge">DESTAQUE</span>
       <span className="pv-hero-play" aria-hidden="true">▶</span>
@@ -393,7 +393,7 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
       {rest.map(item => {
         const style: CSSProperties = {
           aspectRatio: item.shape === "square" ? "1 / 1" : item.aspectRatio === "auto" ? aspect : item.aspectRatio === "custom" ? String(item.customAspectRatio) : item.aspectRatio.replace(":", " / "),
-          width: "100%", maxWidth: `${item.width}px`, minHeight: item.shape === "square" ? undefined : `${item.height}px`,
+          width: "100%", maxWidth: `${item.width}px`, height: item.shape === "square" ? undefined : `${item.cardHeight ?? 480}px`,
           border: `${item.borderWidth}px solid ${item.inheritGlobalBorderColor ? config.appearance.highlightColor : item.borderColor}`, borderRadius: `${item.borderRadius}px`,
           boxShadow: `0 ${item.shadow / 3}px ${item.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${item.borderColor}55`,
           "--pv-overlay": item.overlayColor, "--pv-overlay-opacity": item.overlayOpacity,

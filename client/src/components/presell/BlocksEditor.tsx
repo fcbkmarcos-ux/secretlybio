@@ -105,10 +105,7 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
       <BlockCardHeader index={config.buttons.length + config.highlights.length + index}
         title={block.title ? `${typeLabel(block.type)} · ${block.title}` : typeLabel(block.type)}
         expanded={expanded} enabled={block.enabled}
-        canMoveUp={index > 0} canMoveDown={index < blocks.length - 1}
         onToggleExpand={() => setCollapsed(c => ({ ...c, [block.id]: expanded }))}
-        onMoveUp={() => setConfig(c => ({ ...c, blocks: moveItem(c.blocks ?? [], index, index - 1) }))}
-        onMoveDown={() => setConfig(c => ({ ...c, blocks: moveItem(c.blocks ?? [], index, index + 1) }))}
         onToggleEnabled={enabled => update(block.id, { enabled, ...(enabled ? { visible: true } : {}) })}
         onDelete={() => setConfig(c => ({ ...c, blocks: (c.blocks ?? []).filter(b => b.id !== block.id) }))} />
       {expanded && <div className="paridade-block-body">
