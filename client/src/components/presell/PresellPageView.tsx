@@ -364,6 +364,7 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
       {hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? "blur(14px) brightness(.75)" : undefined }} />}
       <span className="pv-hero-badge">DESTAQUE</span>
       <span className="pv-hero-play" aria-hidden="true">{hero.blurred ? "🔒" : "▶"}</span>
+      {hero.blurred && <span className="pv-highlight-lock">🔒 {hero.lockText || "Conteúdo bloqueado"}</span>}
     </span>
     <span className="pv-hero-copy">
       {hero.title && <strong>{hero.title}</strong>}
