@@ -484,6 +484,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .button-option-preview.corner-0 i{border-radius:0}.button-option-preview.corner-6 i{border-radius:6px}.button-option-preview.corner-14 i{border-radius:9px}.button-option-preview.corner-22 i{border-radius:12px}.button-option-preview.corner-999 i{border-radius:999px}
 .button-option-preview.text-auto,.button-option-preview.text-center{justify-items:center}
 .button-option-preview.text-left{justify-items:start}.button-option-preview.text-left i{width:34px;margin-left:5px}
+.button-option-preview.text-right{justify-items:end}.button-option-preview.text-right i{width:34px;margin-right:5px}
 @media(max-width:760px){.button-options-layout{grid-template-columns:1fr}}
 /* Opções globais vencem o padrão visual da árvore */
 .public-page .pv-button{min-height:58px;padding:14px 18px}

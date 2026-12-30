@@ -274,7 +274,7 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
         : config.appearance.buttonCornerRadius;
       const borderStyle = config.appearance.buttonBorderStyle;
       const textAlign = config.appearance.buttonTextAlign === "auto"
-        ? (item.icon !== "none" && item.iconPosition === "left" ? "left" : "center")
+        ? ((item.iconMode === "library" || (item.iconMode === "url" && item.iconUrl) || (item.icon !== "none" && item.iconPosition === "left")) ? "left" : "center")
         : config.appearance.buttonTextAlign;
       const sizeScale = config.appearance.buttonSize === "small" ? 0.85 : config.appearance.buttonSize === "large" ? 1.2 : 1;
       const buttonStyle: CSSProperties = {

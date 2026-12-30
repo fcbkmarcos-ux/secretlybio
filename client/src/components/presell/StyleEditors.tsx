@@ -382,8 +382,9 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         ]} onChange={buttonCornerRadius => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonCornerRadius, buttonShape: current.appearance.buttonFill !== "solid" ? current.appearance.buttonShape : buttonCornerRadius === 999 ? "pill" : buttonCornerRadius === 0 ? "square" : "rounded" } }))} />
         <ButtonOptionGroup title="Texto do botão" span value={appearance.buttonTextAlign} options={[
           { value: "auto", label: "Automático", hint: "à esquerda com ícone", previewClass: "text-auto" },
-          { value: "center", label: "Centro", hint: "sempre no meio", previewClass: "text-center" },
           { value: "left", label: "Esquerda", hint: "sempre à esquerda", previewClass: "text-left" },
+          { value: "center", label: "Centro", hint: "sempre no meio", previewClass: "text-center" },
+          { value: "right", label: "Direita", hint: "sempre à direita", previewClass: "text-right" },
         ]} onChange={buttonTextAlign => update("buttonTextAlign", buttonTextAlign)} />
       </div>
       <div className="editor-fields-grid">
