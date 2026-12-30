@@ -1337,7 +1337,7 @@ html.dark .molde-model-card,html.light .molde-model-card{background:transparent!
 .pv-highlight{position:relative}
 
 /* Editor A/B/prévia: lateral (A) = lista de partes, centro (B) = edição */
-.editor-studio-layout .paridade-sidebar{width:248px;overflow-y:auto}
+.editor-studio-layout .paridade-sidebar{width:272px;flex-basis:272px;overflow-y:auto}
 .paridade-editor-main{margin-left:248px}
 .paridade-workspace{grid-template-columns:minmax(0,648px) 356px}
 .paridade-parts{display:flex;flex-direction:column;gap:2px;padding-bottom:16px}
@@ -1349,8 +1349,8 @@ html.dark .molde-model-card,html.light .molde-model-card{background:transparent!
 .paridade-part-main{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--orion-ink);text-align:left;padding:6px 4px;cursor:pointer;border-radius:8px}
 .paridade-part-icon{flex:none;font-size:14px}
 .paridade-part-text{min-width:0}
-.paridade-part-text strong{display:block;font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.paridade-part-text small{display:block;font-size:11px;color:var(--orion-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paridade-part-text strong{display:block;font-size:13px;font-weight:650;line-height:1.25}
+.paridade-part-text small{display:block;font-size:11.5px;color:var(--orion-muted);line-height:1.3}
 .paridade-part-actions{display:flex;flex:none;opacity:0;transition:opacity .12s}
 .paridade-part-row:hover .paridade-part-actions,.paridade-part-row.active .paridade-part-actions,.paridade-part-actions:focus-within{opacity:1}
 .paridade-part-actions button{border:0;background:transparent;color:var(--orion-muted);padding:3px;cursor:pointer;border-radius:6px;display:grid;place-items:center}

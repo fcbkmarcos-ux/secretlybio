@@ -534,11 +534,10 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
         })}
         <button type="button" className={`paridade-part-add ${view.kind === "add" ? "active" : ""}`} onClick={() => setSelection({ kind: "add" })}><Plus size={15} />Adicionar bloco</button>
         <div className="paridade-sidebar-section">Em toda a página</div>
-        {editorSections.filter(item => item.id !== "profile").map(item =>
+        {editorSections.filter(item => ["appearance", "settings", "protection"].includes(item.id)).map(item =>
           <button type="button" key={item.id} className={`paridade-sidebar-item ${view.kind === "section" && view.id === item.id ? "paridade-sidebar-item--active" : ""}`}
             aria-current={view.kind === "section" && view.id === item.id ? "page" : undefined} onClick={() => setSection(item.id)}>
             <item.Icon size={16} /><span>{item.title}</span></button>)}
-        <button type="button" className="paridade-sidebar-item" onClick={() => { void (async () => { if (await saveBeforeLeaving()) setLocation("/configuracoes"); })(); }}><Settings size={16} /><span>Personalização</span></button>
       </nav>
     </aside>
 
@@ -579,6 +578,9 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
                   <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { setMenuOpen(false); redo(); }}><Redo2 size={14} />Refazer</button>
                   <button type="button" role="menuitem" disabled={publishing || publishPage.isPending} onClick={() => { setMenuOpen(false); void publish(); }}><ArrowUpRight size={14} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
                   {page.status === "published" && <button type="button" role="menuitem" disabled={publishing} onClick={() => { setMenuOpen(false); void unpublish(); }}><X size={14} />Despublicar</button>}
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("overview"); }}><BarChart3 size={14} />Métricas</button>
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("leads"); }}><Users size={14} />Leads</button>
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void (async () => { if (await saveBeforeLeaving()) setLocation("/configuracoes"); })(); }}><Settings size={14} />Personalização</button>
                 </div>}
               </div>
             </div>
