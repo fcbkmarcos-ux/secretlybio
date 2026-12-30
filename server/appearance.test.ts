@@ -30,9 +30,9 @@ describe("listas exatas do visual aprovado", () => {
     expect(MODELS[47][0]).toBe("Horta");
     expect(MODELS.map(m => m[0]).slice(0, 5)).toEqual(["Padaria", "Palco", "Pôr do sol", "Brechó", "Maré"]);
   });
-  it("paletas Escuras 14 e Claras 11 com nomes exatos", () => {
-    expect(DARK_PALETTES.map(p => p[1])).toEqual(["Meia-noite", "Violeta", "Vinho", "Rosa", "Oceano", "Esmeralda", "Âmbar", "Preto e branco", "Grafite", "Floresta", "Cereja", "Ouro", "Petróleo", "Anil"]);
-    expect(LIGHT_PALETTES.map(p => p[1])).toEqual(["Neve", "Céu", "Blush", "Menta", "Sol", "Lilás", "Pêssego", "Nuvem", "Limão", "Coral", "Água"]);
+  it("paletas Escuras 17 e Claras 14 com nomes exatos", () => {
+    expect(DARK_PALETTES.map(p => p[1])).toEqual(["Preto", "Preto total", "Cinza", "Meia-noite", "Violeta", "Vinho", "Rosa", "Oceano", "Esmeralda", "Âmbar", "Preto e branco", "Grafite", "Floresta", "Cereja", "Ouro", "Petróleo", "Anil"]);
+    expect(LIGHT_PALETTES.map(p => p[1])).toEqual(["Branco", "Branco total", "Areia", "Neve", "Céu", "Blush", "Menta", "Sol", "Lilás", "Pêssego", "Nuvem", "Limão", "Coral", "Água"]);
   });
   it("fontes 24 no nome e 17 no texto", () => {
     expect(NAME_FONTS).toHaveLength(24);
