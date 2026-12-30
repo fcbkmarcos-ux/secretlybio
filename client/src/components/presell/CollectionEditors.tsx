@@ -201,7 +201,7 @@ const destinationOptions: Array<{ value: PresellButton["destinationType"]; label
   { value: "copy", label: "Copiar texto", Icon: Link2 },
 ];
 
-export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean }) {
+export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean; onlyId?: string }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const { collapsed, setCollapsed, concluir } = useGaveta(config.buttons.map(b => b.id), "botao-card");
@@ -225,9 +225,9 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
     {!hideAdd && <div className="paridade-section-head"><div><h3>Botões de ação</h3><p>{config.buttons.length}/50 botões</p></div>
       <button type="button" className="paridade-btn-soft" onClick={add}>+ Novo botão</button></div>}
     {config.buttons.length === 0 ? <p className="paridade-empty">Não há botão nesta presell. Adicione apenas destinos que você configurou.</p>
-    : <div className="collection-stack">{config.buttons.map((item, index) => {
+    : <div className="collection-stack">{config.buttons.map((item, index) => { if (onlyId && item.id !== onlyId) return null;
       const linkError = validatePublicLink(item.url);
-      const expanded = !(collapsed[item.id] ?? true);
+      const expanded = onlyId ? true : !(collapsed[item.id] ?? true);
       const scheduling = scheduleOn[item.id] ?? Boolean(item.showFrom || item.showUntil);
       const ownColor = !item.inheritGlobalBackground;
       return <article key={item.id} id={`botao-card-${item.id}`} className={`collection-card paridade-block-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
@@ -342,7 +342,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             </div>
             <button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar botão</button>
           </details>
-          <button type="button" className="paridade-btn-primary" style={{ marginTop: 12 }} onClick={() => concluir(item.id)}>Concluir este botão</button>
+          {!onlyId && <button type="button" className="paridade-btn-primary" style={{ marginTop: 12 }} onClick={() => concluir(item.id)}>Concluir este botão</button>}
         </div>}
       </article>;
     })}</div>}
@@ -356,7 +356,7 @@ export const createDefaultHighlight = (config: PresellConfig): PresellHighlight 
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
   overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [],
 });
-export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0 }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number }) {
+export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0, onlyId }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number; onlyId?: string }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
@@ -385,7 +385,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
     {!hideAdd && <div className="paridade-section-head"><div><h3>Destaques</h3><p>{config.highlights.length}/40 destaques</p></div>
       <button type="button" className="paridade-btn-soft" onClick={add}>+ Novo destaque</button></div>}
     {config.highlights.length === 0 ? (hideAdd ? null : <p className="paridade-empty">Adicione os trabalhos que queira mostrar; um cartão sem destino não será um link clicável.</p>) : <>
-      <details className="advanced-details paridade-advanced"><summary>Mapa visual dos destaques (avançado)</summary>
+      {!onlyId && <details className="advanced-details paridade-advanced"><summary>Mapa visual dos destaques (avançado)</summary>
       <div className="highlights-minimap" aria-label="Mapa visual dos destaques">
         <div className="highlights-minimap-heading"><strong>Mapa dos destaques</strong><span>{config.highlights.length}/40</span></div>
         <div className="highlights-minimap-grid">
@@ -395,19 +395,19 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           </button>)}
           {!hideAdd && <button type="button" className="highlights-minimap-add" onClick={add}><Plus size={16} /><small>Novo</small></button>}
         </div>
-      </div></details>
-      <div className="collection-stack">{config.highlights.map((item, index) => {
+      </div></details>}
+      <div className="collection-stack">{config.highlights.map((item, index) => { if (onlyId && item.id !== onlyId) return null;
       const linkError = validatePublicLink(item.destination);
       const effectiveAspect = item.aspectRatio === "auto" ? config.layout.highlightAspect : item.aspectRatio;
       const [width, height] = item.shape === "square" ? [1000, 1000] : effectiveAspect === "custom" ? [1200, Math.round(1200 / item.customAspectRatio)] : ratioDimensions[effectiveAspect];
       return <article key={item.id} id={`destaque-card-${item.id}`} className={`collection-card ${dragOver === index ? "drag-over" : ""} ${selectedId === item.id ? "selected-collection-card" : ""}`} onClick={() => setSelectedId(item.id)} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
-        <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={!(collapsed[item.id] ?? true)} enabled={item.enabled}
+        <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={onlyId ? true : !(collapsed[item.id] ?? true)} enabled={item.enabled}
           canMoveUp={index > 0} canMoveDown={index < config.highlights.length - 1}
           onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: !(collapsed[item.id] ?? true) }))}
           onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)}
           onToggleEnabled={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })}
           onDelete={() => void remove(item)} />
-        {!(collapsed[item.id] ?? true) && <>
+        {(onlyId ? true : !(collapsed[item.id] ?? true)) && <>
         <div className="editor-fields-grid compact-fields">
           <Field label="Nome interno" value={item.internalName} maxLength={240} onChange={internalName => update(item.id, { internalName })} />
           <Field label="Título público" value={item.title} maxLength={240} onChange={title => update(item.id, { title })} />
@@ -458,7 +458,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
             <SelectField label="Posição do texto" value={item.textPosition} options={[{ value: "top", label: "Topo" }, { value: "center", label: "Centro" }, { value: "bottom", label: "Base" }]} onChange={textPosition => update(item.id, { textPosition })} />
           </div>
         </details>
-        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button><button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este destaque</button></footer>
+        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button>{!onlyId && <button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este destaque</button>}</footer>
         </>}
       </article>;
     })}</div></>}

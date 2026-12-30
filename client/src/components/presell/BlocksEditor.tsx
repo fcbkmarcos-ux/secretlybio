@@ -41,7 +41,14 @@ const newBlock = (type: PresellBlock["type"]): PresellBlock => ({
 });
 const newItem = () => ({ id: duplicateId(), name: "", text: "", imageUrl: "", destination: "", badge: "", rating: 5, question: "", answer: "" });
 
-export function BlocksEditor({ config, setConfig, children }: { config: PresellConfig; setConfig: ConfigSetter; children?: ReactNode }) {
+export function BlocksEditor({ config, setConfig, children, onlyId, catalog = false, onAdded }: {
+  config: PresellConfig; setConfig: ConfigSetter; children?: ReactNode;
+  /** Só o card deste bloco genérico (centro B do editor). */
+  onlyId?: string;
+  /** Só o catálogo de tipos + "Mais opções" dos blocos. */
+  catalog?: boolean;
+  onAdded?: (token: string) => void;
+}) {
   const blocks = config.blocks ?? [];
   const total = config.buttons.length + config.highlights.length + blocks.length;
   const [gridOpen, setGridOpen] = useState(false);
@@ -52,9 +59,15 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
   const add = (type: string) => {
     if (total >= 30) return toast.error("Limite de 30 blocos por página (botões + destaques + blocos).");
     setGridOpen(false);
-    if (type === "button") return setConfig(c => { const b = createDefaultButton(c.appearance); return { ...c, buttons: [...c.buttons, b], blockOrder: [...orderedBlockTokens(c), `button:${b.id}`] }; });
-    if (type === "highlights") return setConfig(c => { const h = createDefaultHighlight(c); return { ...c, highlights: [...c.highlights, h], blockOrder: [...orderedBlockTokens(c), `highlight:${h.id}`] }; });
-    setConfig(c => { const b = newBlock(type as PresellBlock["type"]); return { ...c, blocks: [...(c.blocks ?? []), b], blockOrder: [...orderedBlockTokens(c), `block:${b.id}`] }; });
+    if (type === "button") { const b = createDefaultButton(config.appearance);
+      setConfig(c => ({ ...c, buttons: [...c.buttons, b], blockOrder: [...orderedBlockTokens(c), `button:${b.id}`] }));
+      return onAdded?.(`button:${b.id}`); }
+    if (type === "highlights") { const h = createDefaultHighlight(config);
+      setConfig(c => ({ ...c, highlights: [...c.highlights, h], blockOrder: [...orderedBlockTokens(c), `highlight:${h.id}`] }));
+      return onAdded?.(`highlight:${h.id}`); }
+    const b = newBlock(type as PresellBlock["type"]);
+    setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), b], blockOrder: [...orderedBlockTokens(c), `block:${b.id}`] }));
+    onAdded?.(`block:${b.id}`);
   };
   const update = (id: string, patch: Partial<PresellBlock>) =>
     setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(b => b.id === id ? { ...b, ...patch } : b) }));
@@ -65,7 +78,8 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
     if (kind === "button") return `🔗 ${config.buttons.find(b => b.id === id)?.title || "Botão"}`;
     if (kind === "highlight") return `🎁 ${config.highlights.find(h => h.id === id)?.title || "Destaque"}`;
     const b = blocks.find(x => x.id === id); return b ? `${typeLabel(b.type)}${b.title ? ` · ${b.title}` : ""}` : "Bloco"; };
-  return <div className="paridade-blocks">
+  const linkOptions = <details className="advanced-details paridade-advanced">
+    <summary>Mais opções dos blocos</summary>
     <div className="molde-switch-rows">
       <SwitchCard title="Abrir os botões direto no app"
         help="Link de Telegram, Instagram, TikTok, YouTube ou Kwai abre no app."
@@ -75,7 +89,23 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
         extraHelp="Em alguns celulares a pessoa confirma com um toque antes de abrir."
         checked={linkBehavior.forceBrowser} onChange={forceBrowser => setLinkBehavior({ forceBrowser })} />
     </div>
-    {order.length > 1 && <div className="molde-order" aria-label="Ordem dos blocos na página">
+  </details>;
+  if (catalog) return <div className="paridade-blocks">
+    <div className="paridade-section-head">
+      <div><h3>Adicionar bloco</h3><p>Escolha o tipo. Ele entra no fim da página e já abre pra editar. {total}/30</p></div>
+    </div>
+    <div className="paridade-type-grid">
+      {types.map(type =>
+        <button key={type.value} type="button" className="paridade-type-card" onClick={() => add(type.value)}>
+          <span className="paridade-type-icon" aria-hidden="true">{type.icon}</span>
+          <span className="paridade-type-text"><strong>{type.label}</strong><small>{type.description}</small></span>
+        </button>)}
+    </div>
+    {linkOptions}
+  </div>;
+  return <div className="paridade-blocks">
+    {!onlyId && linkOptions}
+    {!onlyId && order.length > 1 && <div className="molde-order" aria-label="Ordem dos blocos na página">
       <p className="molde-order-help">Arraste para intercalar botões, destaques e blocos na ordem da página.</p>
       {order.map((token, i) => <div key={token} className="molde-order-row" draggable
         onDragStart={e => e.dataTransfer.setData("text/plain", String(i))}
@@ -87,11 +117,11 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
         <button type="button" aria-label="Mover para baixo" disabled={i === order.length - 1} onClick={() => setConfig(c => ({ ...c, blockOrder: moveBlockToken(c, i, i + 1) }))}>↓</button>
       </div>)}
     </div>}
-    <div className="paridade-section-head">
+    {!onlyId && <div className="paridade-section-head">
       <div><h3>▦ Blocos da página</h3><p>Eles aparecem na ordem desta lista. {total}/30</p></div>
       <button type="button" className="paridade-btn-primary" aria-expanded={gridOpen} onClick={() => setGridOpen(v => !v)}>+ Adicionar</button>
-    </div>
-    {gridOpen && <div className="paridade-type-grid">
+    </div>}
+    {!onlyId && gridOpen && <div className="paridade-type-grid">
       {types.map(type =>
         <button key={type.value} type="button" className="paridade-type-card" onClick={() => add(type.value)}>
           <span className="paridade-type-icon" aria-hidden="true">{type.icon}</span>
@@ -99,8 +129,8 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
         </button>)}
     </div>}
     {children}
-    <div className="collection-stack">{blocks.map((block, index) => {
-      const expanded = !collapsed[block.id];
+    <div className="collection-stack">{blocks.map((block, index) => { if (onlyId && block.id !== onlyId) return null;
+      const expanded = onlyId ? true : !collapsed[block.id];
       return <article key={block.id} className="collection-card paridade-block-card">
       <BlockCardHeader index={config.buttons.length + config.highlights.length + index}
         title={block.title ? `${typeLabel(block.type)} · ${block.title}` : typeLabel(block.type)}
