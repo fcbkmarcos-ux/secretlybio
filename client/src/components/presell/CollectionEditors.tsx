@@ -11,7 +11,7 @@ import { duplicateId, moveItem, socialNetworkOptions, validatePublicLink, type C
 
 
 // Gaveta: card nasce fechado; bloco novo abre sozinho (fechando os outros) e a tela rola ate ele.
-function useGaveta(ids: string[], prefix: string) {
+export function useGaveta(ids: string[], prefix: string) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const known = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -216,6 +216,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
   const duplicate = (item: PresellButton) => {
     if (config.buttons.length >= 50) return toast.error("Limite de 50 botões por presell.");
     setConfig(current => ({ ...current, buttons: [...current.buttons, { ...structuredClone(item), id: duplicateId(), internalName: `${item.internalName} (cópia)`, enabled: false }] }));
+    toast.info("Cópia criada desativada. Ligue o interruptor dela pra aparecer na página.");
   };
   const remove = async (item: PresellButton) => {
     if (!await confirm(`Excluir o botão “${item.internalName || item.title || "sem nome"}” desta presell?`, { danger: true })) return;
@@ -354,9 +355,11 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
               <RangeField label="Margem superior" value={item.style.marginTop} min={0} max={80} onChange={marginTop => updateStyle(item.id, { marginTop })} unit="px" />
               <RangeField label="Margem inferior" value={item.style.marginBottom} min={0} max={80} onChange={marginBottom => updateStyle(item.id, { marginBottom })} unit="px" />
             </div>
-            <button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar botão</button>
           </details>
-          <button type="button" className="paridade-btn-primary" style={{ marginTop: 12 }} onClick={() => concluir(item.id)}>Concluir este botão</button>
+          <footer className="collection-card-footer" style={{ marginTop: 12 }}>
+            <button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar botão</button>
+            <button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este botão</button>
+          </footer>
         </div>}
       </article>;
     })}</div>}
@@ -389,6 +392,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
   const duplicate = (item: PresellHighlight) => {
     if (config.highlights.length >= 40) return toast.error("Limite de 40 destaques por presell.");
     setConfig(current => ({ ...current, highlights: [...current.highlights, { ...structuredClone(item), id: duplicateId(), internalName: `${item.internalName} (cópia)`, enabled: false }] }));
+    toast.info("Cópia criada desativada. Ligue o interruptor dela pra aparecer na página.");
   };
   const remove = async (item: PresellHighlight) => {
     if (!await confirm(`Excluir o destaque “${item.internalName || item.title || "sem nome"}”?`, { danger: true })) return;

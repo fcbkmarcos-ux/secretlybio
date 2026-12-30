@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { moveBlockToken, orderedBlockTokens, type PresellBlock, type PresellConfig } from "@shared/presell";
 import { BlockCardHeader, Field, RangeField, SelectField, SwitchCard } from "./EditorControls";
 import { duplicateId, moveItem, type ConfigSetter } from "./editor-utils";
-import { createDefaultButton, createDefaultHighlight } from "./CollectionEditors";
+import { createDefaultButton, createDefaultHighlight, useGaveta } from "./CollectionEditors";
+import { useConfirm } from "../ui/confirm-dialog";
 
 // Grade "+ Adicionar" do ZIP aprovado: ícone, nome e descrição de cada tipo.
 // Botão adaptado ao escopo presell (sem robô/checkout).
@@ -45,7 +46,8 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
   const blocks = config.blocks ?? [];
   const total = config.buttons.length + config.highlights.length + blocks.length;
   const [gridOpen, setGridOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const confirm = useConfirm();
+  const { collapsed, setCollapsed, concluir } = useGaveta(blocks.map(b => b.id), "bloco-card");
   const linkBehavior = config.linkBehavior ?? { openInApp: true, forceBrowser: false };
   const setLinkBehavior = (patch: Partial<typeof linkBehavior>) =>
     setConfig(c => ({ ...c, linkBehavior: { ...(c.linkBehavior ?? linkBehavior), ...patch } }));
@@ -100,14 +102,14 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
     </div>}
     {children}
     <div className="collection-stack">{blocks.map((block, index) => {
-      const expanded = !collapsed[block.id];
-      return <article key={block.id} className="collection-card paridade-block-card">
+      const expanded = !(collapsed[block.id] ?? true);
+      return <article key={block.id} id={`bloco-card-${block.id}`} className="collection-card paridade-block-card">
       <BlockCardHeader index={config.buttons.length + config.highlights.length + index}
         title={block.title ? `${typeLabel(block.type)} · ${block.title}` : typeLabel(block.type)}
         expanded={expanded} enabled={block.enabled}
         onToggleExpand={() => setCollapsed(c => ({ ...c, [block.id]: expanded }))}
         onToggleEnabled={enabled => update(block.id, { enabled, ...(enabled ? { visible: true } : {}) })}
-        onDelete={() => setConfig(c => ({ ...c, blocks: (c.blocks ?? []).filter(b => b.id !== block.id) }))} />
+        onDelete={() => void (async () => { if (await confirm(`Excluir o bloco “${typeLabel(block.type)}${block.title ? ` · ${block.title}` : ""}”?`, { danger: true })) setConfig(c => ({ ...c, blocks: (c.blocks ?? []).filter(b => b.id !== block.id) })); })()} />
       {expanded && <div className="paridade-block-body">
       <div className="editor-fields-grid compact-fields">
         {block.type !== "separator" && block.type !== "spacer" && <>
@@ -169,7 +171,8 @@ export function BlocksEditor({ config, setConfig, children }: { config: PresellC
         <button type="button" className="small-add" onClick={() => update(block.id, { items: [...block.items, newItem()] })}><Plus size={14} />Adicionar item</button>
       </>}
       <footer className="collection-card-footer">
-        <button type="button" className="subtle-action" disabled={total >= 30} onClick={() => setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false, items: block.items.map(item => ({ ...item, id: duplicateId() })) }] }))}>Duplicar bloco</button>
+        <button type="button" className="subtle-action" disabled={total >= 30} onClick={() => { setConfig(c => ({ ...c, blocks: [...(c.blocks ?? []), { ...structuredClone(block), id: duplicateId(), enabled: false, items: block.items.map(item => ({ ...item, id: duplicateId() })) }] })); toast.info("Cópia criada desativada. Ligue o interruptor dela pra aparecer na página."); }}>Duplicar bloco</button>
+        <button type="button" className="paridade-btn-primary" onClick={() => concluir(block.id)}>Concluir este bloco</button>
       </footer>
       </div>}
     </article>;
