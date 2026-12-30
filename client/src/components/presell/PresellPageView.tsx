@@ -346,6 +346,12 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   // Destaque aberto em tela cheia. Começa fechado; o clique abre na hora
   // porque a capa já está em cache (pré-carregada junto com a página).
   const [openId, setOpenId] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick(v => v + 1), 5000); return () => clearInterval(t); }, []);
+  const cycleSrc = (item: PresellConfig["highlights"][number]) => {
+    const all = [item.imageUrl, ...item.gallery].filter(Boolean);
+    return all.length ? all[item.autoPlay ? tick % all.length : 0] : "";
+  };
   const openItem = openId ? items.find(item => item.id === openId) : undefined;
   if (!items.length) return null;
   const aspect = config.layout.highlightAspect.replace(":", " / ");
@@ -355,14 +361,14 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   const [hero, ...rest] = items;
   const heroContents = <>
     <span className="pv-hero-media">
-      {hero.imageUrl && <img src={hero.imageUrl} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? "blur(14px) brightness(.75)" : undefined }} />}
+      {hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? "blur(14px) brightness(.75)" : undefined }} />}
       <span className="pv-hero-badge">DESTAQUE</span>
       <span className="pv-hero-play" aria-hidden="true">{hero.blurred ? "🔒" : "▶"}</span>
     </span>
     <span className="pv-hero-copy">
       {hero.title && <strong>{hero.title}</strong>}
       {(hero.description || hero.category) && <span>{hero.description || hero.category}</span>}
-      <span className="pv-hero-cta">{hero.blurred ? "Toque para ver →" : "Ver agora →"}</span>
+      <span className="pv-hero-cta">{hero.blurred ? `${hero.lockText || "Conteúdo bloqueado"} →` : "Ver agora →"}</span>
     </span>
   </>;
   return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
@@ -382,13 +388,13 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
           "--pv-text-block-align": item.textAlignment === "left" ? "flex-start" : item.textAlignment === "right" ? "flex-end" : "center",
         } as CSSProperties;
         const contents = <>
-          {item.imageUrl && <img src={item.imageUrl} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? "blur(14px) brightness(.75)" : undefined }} />}
+          {item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? "blur(14px) brightness(.75)" : undefined }} />}
           <div className="highlight-overlay" style={{ textAlign: item.textAlignment }}>
             {item.category && <small style={textStyle(config.textStyles.highlightCategory)}>{item.category}</small>}
             {item.title && <strong style={textStyle(config.textStyles.highlightTitle)}>{item.title}</strong>}
             {item.description && <span style={textStyle(config.textStyles.highlightDescription)}>{item.description}</span>}
             {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)}>{item.label}</small>}
-            {item.blurred && <span className="pv-highlight-lock" aria-hidden="true">🔒 Toque para ver</span>}
+            {item.blurred && <span className="pv-highlight-lock" aria-hidden="true">🔒 {item.lockText || "Conteúdo bloqueado"}</span>}
           </div>
         </>;
         return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => { const href = item.blurred ? taggedHref(item.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(item.id); }} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;

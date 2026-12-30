@@ -354,7 +354,7 @@ const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | 
 export const createDefaultHighlight = (config: PresellConfig): PresellHighlight => ({
   id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
-  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false,
+  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [],
 });
 export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0 }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number }) {
   const confirm = useConfirm();
@@ -418,6 +418,19 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         </div>
         <SwitchCard title="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
           checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
+        {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Toque para ver", label: "Toque para ver" }, { value: "Ver agora", label: "Ver agora" }, { value: "Clique para desbloquear", label: "Clique para desbloquear" }]} onChange={lockText => update(item.id, { lockText })} />}
+        <SwitchCard title="Passar sozinho" help="Troca de foto a cada 5 segundos, usando a imagem principal e as fotos extras abaixo."
+          checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })} />
+        <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}
+          onSelect={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })}
+          onSelectExisting={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })} />
+        {item.gallery.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          {item.gallery.map(url => <span key={url} style={{ position: "relative" }}>
+            <img src={url} alt="" style={{ width: 54, height: 54, objectFit: "cover", borderRadius: 8 }} />
+            <button type="button" aria-label="Remover foto do carrossel" onClick={() => update(item.id, { gallery: item.gallery.filter(g => g !== url) })}
+              style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", border: 0, background: "#000c", color: "#fff", cursor: "pointer" }}>✕</button>
+          </span>)}
+        </div>}
         <MediaPicker pageId={pageId} label="Imagem do destaque" currentUrl={item.imageUrl} images={images} targetWidth={width} targetHeight={height} imagePositionX={item.imagePositionX} imagePositionY={item.imagePositionY} imageZoom={item.imageZoom} imageRotation={item.imageRotation} imageFlipX={item.imageFlipX} imageFlipY={item.imageFlipY} imageFitMode={item.imageFitMode} onTransformChange={patch => update(item.id, patch)} onSelect={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onSelectExisting={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onRemoveImage={image => setConfig(current => ({
           ...current,
           profile: { ...current.profile, avatar: { ...current.profile.avatar, url: current.profile.avatar.url === image.imageUrl ? "" : current.profile.avatar.url } },

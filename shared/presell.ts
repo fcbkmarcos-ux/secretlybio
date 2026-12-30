@@ -234,6 +234,9 @@ const highlightSchema = z.object({
   textAlignment: z.enum(["left", "center", "right"]),
   textPosition: z.enum(["top", "center", "bottom"]),
   blurred: z.boolean().default(false),
+  lockText: shortText.default("Conteúdo bloqueado"),
+  autoPlay: z.boolean().default(true),
+  gallery: z.array(imageUrlSchema).max(20).default([]),
 });
 
 const textStylesSchema = z.object({
@@ -792,7 +795,7 @@ export function createTemplateConfig(kind: PresellTemplateId): PresellConfig {
       imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5,
       inheritGlobalBorderColor: false, width: 360, height: 240, aspectRatio: "3:2", shape: "card",
       borderColor: "#27272A", borderWidth: 1, borderRadius: 10, shadow: 16, overlayColor: "#100d16",
-      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false,
+      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [],
     }];
     config.leadCapture.enabled = true;
     return config;
@@ -864,7 +867,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       overlayColor: "#100d16",
       overlayOpacity: 0.75,
       textAlignment: "left" as const,
-      textPosition: "bottom" as const, blurred: item.blurred === true,
+      textPosition: "bottom" as const, blurred: item.blurred === true, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [],
     };
   }) : [];
   const buttons: PresellButton[] = [];
