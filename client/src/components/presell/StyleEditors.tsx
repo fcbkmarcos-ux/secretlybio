@@ -172,8 +172,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
     {tab === "colors" && <Group title="Paleta" description="A base de cores da página. O que você ajustar em Ajuste fino fica por cima dela.">
       <div className="molde-carousel-head" style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
         <div className="palette-tabs molde-pal-tabs" role="tablist" aria-label="Paletas" style={{ display: "flex", gap: 8, margin: 0, flex: 1 }}>
-          <button type="button" role="tab" aria-selected={paletteTab === "dark"} className={paletteTab === "dark" ? "active" : ""} onClick={() => setPaletteTab("dark")}>Escuras (14)</button>
-          <button type="button" role="tab" aria-selected={paletteTab === "light"} className={paletteTab === "light" ? "active" : ""} onClick={() => setPaletteTab("light")}>Claras (11)</button>
+          <button type="button" role="tab" aria-selected={paletteTab === "dark"} className={paletteTab === "dark" ? "active" : ""} onClick={() => setPaletteTab("dark")}>Escuras ({DARK_PALETTES.length})</button>
+          <button type="button" role="tab" aria-selected={paletteTab === "light"} className={paletteTab === "light" ? "active" : ""} onClick={() => setPaletteTab("light")}>Claras ({LIGHT_PALETTES.length})</button>
         </div>
         <button type="button" className="paridade-proximos molde-proximos" onClick={() => paletteCarousel.current?.scrollBy({ left: paletteCarousel.current.clientWidth * 0.9, behavior: "smooth" })}>Próximos ›</button>
       </div>
