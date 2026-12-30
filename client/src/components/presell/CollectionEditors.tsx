@@ -142,7 +142,7 @@ export const createDefaultButton = (appearance: PresellConfig["appearance"]): Pr
     description: "",
     url: "", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
     icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
-    iconPosition: "left",
+    iconPosition: "left", cardBlur: 0,
     enabled: true,
     visible: true,
     openInNewTab: true,
@@ -284,6 +284,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
                   <span className={`layout-art layout-art-${option.art}`} aria-hidden="true"><i /><i /></span>
                   <strong>{option.label}</strong><small>{option.hint}</small></button>)}
             </div>
+            {item.layout === "card" && <RangeField label="Borrar a foto" value={item.cardBlur ?? 0} min={0} max={100} step={5} unit="%" onChange={cardBlur => update(item.id, { cardBlur })} />}
             {item.layout === "card" && <Field label="URL da foto do card" value={item.imageUrl} maxLength={2048} placeholder="https://..." onChange={imageUrl => update(item.id, { imageUrl })} help="Foto grande em cima do texto." />}
             <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "heartbeat", label: "Batida de coração" }, { value: "jump", label: "Pular" }, { value: "shake", label: "Tremer" }, { value: "bounce", label: "Balançar" }, { value: "glowPulse", label: "Brilho pulsando" }, { value: "shine", label: "Brilho passando" }]} onChange={animation => updateStyle(item.id, { animation })} />
             <small className="field-help paridade-field-help">Um movimento que chama o olho, com pausa entre uma vez e outra</small>
@@ -367,7 +368,7 @@ const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | 
 export const createDefaultHighlight = (config: PresellConfig): PresellHighlight => ({
   id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
-  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480,
+  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
 });
 export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0 }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number }) {
   const confirm = useConfirm();
@@ -441,8 +442,18 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
             onChange={v => update(item.id, { overlayOpacity: v / 100 })} />}
         </SwitchCard>}
         {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Conteúdo exclusivo", label: "Conteúdo exclusivo" }, { value: "Só para assinantes", label: "Só para assinantes" }, { value: "Prévia bloqueada", label: "Prévia bloqueada" }, { value: "", label: "Sem texto (só o cadeado)" }]} onChange={lockText => update(item.id, { lockText })} />}
-        <SwitchCard title="Passar sozinho" help="Troca de foto a cada 5 segundos, usando a imagem principal e as fotos extras abaixo."
-          checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })} />
+        {item.blurred && <RangeField label="Intensidade do borrão" value={item.blurIntensity ?? 70} min={0} max={100} step={5} unit="%"
+          onChange={blurIntensity => update(item.id, { blurIntensity })} />}
+        {item.blurred && <Field label="Texto do cadeado personalizado (opcional)" maxLength={60}
+          value={["Conteúdo bloqueado", "Conteúdo exclusivo", "Só para assinantes", "Prévia bloqueada", ""].includes(item.lockText) ? "" : item.lockText}
+          placeholder="Ex.: clica aqui e veja tudo 🔥"
+          help="Se escrever aqui, vale este texto em vez da opção acima."
+          onChange={lockText => update(item.id, { lockText })} />}
+        <SwitchCard title="Passar sozinho" help="Troca de foto sozinho, usando a imagem principal e as fotos extras abaixo."
+          checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })}>
+          {item.autoPlay && <RangeField label="Intervalo entre fotos" value={item.autoPlayInterval ?? 5} min={2} max={15} unit="s"
+            onChange={autoPlayInterval => update(item.id, { autoPlayInterval })} />}
+        </SwitchCard>
         <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}
           onSelect={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })}
           onSelectExisting={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })} />

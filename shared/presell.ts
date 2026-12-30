@@ -171,6 +171,7 @@ const buttonSchema = z.object({
   iconNetwork: z.enum(["facebook", "instagram", "kwai", "pinterest", "snapchat", "spotify", "telegram", "tiktok", "whatsapp", "x", "youtube"]).default("telegram"),
   iconUrl: imageUrlSchema.default(""),
   layout: z.enum(["line", "card", "half"]).default("line"),
+  cardBlur: z.number().min(0).max(100).default(0),
   imageUrl: imageUrlSchema.default(""),
   iconPosition: z.enum(["left", "right"]),
   enabled: z.boolean(),
@@ -239,6 +240,8 @@ const highlightSchema = z.object({
   gallery: z.array(imageUrlSchema).max(20).default([]),
   videoUrl: z.string().max(2048).default(""),
   cardHeight: z.number().min(160).max(900).default(480),
+  blurIntensity: z.number().min(0).max(100).default(70),
+  autoPlayInterval: z.number().min(2).max(15).default(5),
 });
 
 const textStylesSchema = z.object({
@@ -749,7 +752,7 @@ export const PRESELL_TEMPLATES: Array<{ id: PresellTemplateId; title: string; de
 
 function templateButton(id: string, internalName: string, title: string, description: string, url: string): PresellButton {
   return {
-    id, internalName, title, description, url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right",
+    id, internalName, title, description, url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right", cardBlur: 0,
     enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
     style: {
       backgroundType: "gradient", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6",
@@ -797,7 +800,7 @@ export function createTemplateConfig(kind: PresellTemplateId): PresellConfig {
       imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5,
       inheritGlobalBorderColor: false, width: 360, height: 240, aspectRatio: "3:2", shape: "card",
       borderColor: "#27272A", borderWidth: 1, borderRadius: 10, shadow: 16, overlayColor: "#100d16",
-      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480,
+      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
     }];
     config.leadCapture.enabled = true;
     return config;
@@ -869,7 +872,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       overlayColor: "#100d16",
       overlayOpacity: 0.75,
       textAlignment: "left" as const,
-      textPosition: "bottom" as const, blurred: item.blurred === true, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480,
+      textPosition: "bottom" as const, blurred: item.blurred === true, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
     };
   }) : [];
   const buttons: PresellButton[] = [];
@@ -883,7 +886,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       description: "",
       url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
       icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
-      iconPosition: "right",
+      iconPosition: "right", cardBlur: 0,
       enabled: Boolean(url),
       visible: true,
       openInNewTab: true,

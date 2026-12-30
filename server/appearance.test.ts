@@ -9,7 +9,7 @@ function button(patch: Partial<PresellButton>): PresellButton {
     destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "",
     robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "",
     visibleFrom: "any", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library",
-    iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "left",
+    iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "left", cardBlur: 0,
     enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false,
     featured: false, autoClick: false, autoClickSeconds: 5,
     style: {

@@ -15,7 +15,7 @@ const testButton: PresellButton = {
   description: "",
   url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
   icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
-  iconPosition: "right",
+  iconPosition: "right", cardBlur: 0,
   enabled: true,
   visible: true,
   openInNewTab: true,

@@ -302,7 +302,7 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
-      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
+      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" style={(item.cardBlur ?? 0) > 0 ? { filter: `blur(${((item.cardBlur ?? 0) / 100) * 20}px)` } : undefined} />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
     })}
     </div>
   </section>;
@@ -347,10 +347,10 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   // porque a capa já está em cache (pré-carregada junto com a página).
   const [openId, setOpenId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  useEffect(() => { const t = setInterval(() => setTick(v => v + 1), 5000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setTick(v => v + 1), 1000); return () => clearInterval(t); }, []);
   const cycleSrc = (item: PresellConfig["highlights"][number]) => {
     const all = [item.imageUrl, ...item.gallery].filter(Boolean);
-    return all.length ? all[item.autoPlay ? tick % all.length : 0] : "";
+    return all.length ? all[item.autoPlay ? Math.floor(tick / (item.autoPlayInterval ?? 5)) % all.length : 0] : "";
   };
   const openItem = openId ? items.find(item => item.id === openId) : undefined;
   if (!items.length) return null;
@@ -360,8 +360,8 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   // da grade e os demais destaques seguem em cards (toque Beacons).
   const [hero, ...rest] = items;
   const heroImg = hero.videoUrl
-    ? <video src={hero.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: hero.blurred ? "blur(14px) brightness(.75)" : undefined }} />
-    : hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? "blur(14px) brightness(.75)" : undefined }} />;
+    ? <video src={hero.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />
+    : hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />;
   // Destaque ofuscado = igual ao print da Orion: título normal em cima,
   // foto desfocada, cadeado + texto no centro, legenda embaixo dentro do
   // card. Sem botão "Ver agora", sem play, sem selo.
@@ -403,8 +403,8 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
         } as CSSProperties;
         const contents = <>
           {item.videoUrl
-            ? <video src={item.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: item.blurred ? "blur(14px) brightness(.75)" : undefined }} />
-            : item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? "blur(14px) brightness(.75)" : undefined }} />}
+            ? <video src={item.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />
+            : item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />}
           <div className="highlight-overlay" style={{ textAlign: item.textAlignment }}>
             {item.category && <small style={textStyle(config.textStyles.highlightCategory)}>{item.category}</small>}
             {item.title && <strong style={textStyle(config.textStyles.highlightTitle)}>{item.title}</strong>}
