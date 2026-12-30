@@ -418,7 +418,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         </div>
         <SwitchCard title="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
           checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
-        {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Toque para ver", label: "Toque para ver" }, { value: "Ver agora", label: "Ver agora" }, { value: "Clique para desbloquear", label: "Clique para desbloquear" }]} onChange={lockText => update(item.id, { lockText })} />}
+        {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Conteúdo exclusivo", label: "Conteúdo exclusivo" }, { value: "Só para assinantes", label: "Só para assinantes" }, { value: "Prévia bloqueada", label: "Prévia bloqueada" }, { value: "", label: "Sem texto (só o cadeado)" }]} onChange={lockText => update(item.id, { lockText })} />}
         <SwitchCard title="Passar sozinho" help="Troca de foto a cada 5 segundos, usando a imagem principal e as fotos extras abaixo."
           checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })} />
         <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}

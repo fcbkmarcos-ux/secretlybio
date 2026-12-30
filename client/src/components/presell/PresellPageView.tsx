@@ -359,17 +359,27 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   // com selo DESTAQUE e "Ver agora". Sem campo novo e sem duplicar: ele sai
   // da grade e os demais destaques seguem em cards (toque Beacons).
   const [hero, ...rest] = items;
-  const heroContents = <>
+  const heroImg = hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? "blur(14px) brightness(.75)" : undefined }} />;
+  // Destaque ofuscado = igual ao print da Orion: título normal em cima,
+  // foto desfocada, cadeado + texto no centro, legenda embaixo dentro do
+  // card. Sem botão "Ver agora", sem play, sem selo.
+  const heroContents = hero.blurred ? <>
+    <span className="pv-hero-locked-title">{config.sectionTitles.highlights || "Destaques"}</span>
+    <span className="pv-hero-media pv-hero-media-locked">
+      {heroImg}
+      <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{hero.lockText && <small>{hero.lockText}</small>}</span>
+      <span className="pv-lock-caption">{hero.description || hero.label || "Clique para desbloquear"}</span>
+    </span>
+  </> : <>
     <span className="pv-hero-media">
-      {hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? "blur(14px) brightness(.75)" : undefined }} />}
+      {heroImg}
       <span className="pv-hero-badge">DESTAQUE</span>
-      <span className="pv-hero-play" aria-hidden="true">{hero.blurred ? "🔒" : "▶"}</span>
-      {hero.blurred && <span className="pv-highlight-lock">🔒 {hero.lockText || "Conteúdo bloqueado"}</span>}
+      <span className="pv-hero-play" aria-hidden="true">▶</span>
     </span>
     <span className="pv-hero-copy">
       {hero.title && <strong>{hero.title}</strong>}
       {(hero.description || hero.category) && <span>{hero.description || hero.category}</span>}
-      <span className="pv-hero-cta">{hero.blurred ? `${hero.lockText || "Conteúdo bloqueado"} →` : "Ver agora →"}</span>
+      <span className="pv-hero-cta">Ver agora →</span>
     </span>
   </>;
   return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
@@ -395,7 +405,7 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
             {item.title && <strong style={textStyle(config.textStyles.highlightTitle)}>{item.title}</strong>}
             {item.description && <span style={textStyle(config.textStyles.highlightDescription)}>{item.description}</span>}
             {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)}>{item.label}</small>}
-            {item.blurred && <span className="pv-highlight-lock" aria-hidden="true">🔒 {item.lockText || "Conteúdo bloqueado"}</span>}
+            {item.blurred && <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{item.lockText && <small>{item.lockText}</small>}</span>}
           </div>
         </>;
         return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => { const href = item.blurred ? taggedHref(item.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(item.id); }} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
