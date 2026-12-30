@@ -130,7 +130,7 @@ export const createDefaultButton = (appearance: PresellConfig["appearance"]): Pr
       backgroundColor: appearance.buttonColor,
       gradientStart: appearance.accent,
       gradientEnd: appearance.accent2,
-      textColor: "#21132c",
+      textColor: appearance.buttonTextColor,
       width: "full",
       height: 46,
       fontSize: 13,

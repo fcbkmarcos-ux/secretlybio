@@ -167,7 +167,7 @@ function ButtonContent({ config, item }: { config: PresellConfig; item: PresellC
   const NetworkIcon = buttonNetworkIcons[item.iconNetwork];
   const titleStyle: TextStyle = {
     ...config.textStyles.buttonTitle,
-    color: item.style.textColor,
+    color: item.inheritGlobalBackground ? config.appearance.buttonTextColor : item.style.textColor,
     fontSize: item.style.fontSize,
     fontWeight: item.style.fontWeight,
   };
@@ -264,7 +264,7 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
       const background = isMain
         ? ab.variantBBackgroundColor
         : item.featured ? (style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor) : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
-      const textColor = isMain ? ab.variantBTextColor : style.textColor;
+      const textColor = isMain ? ab.variantBTextColor : item.inheritGlobalBackground ? config.appearance.buttonTextColor : style.textColor;
       const shape = config.appearance.buttonShape;
       // Compatibilidade: páginas antigas só tinham buttonShape/buttonShadow.
       const fill = shape === "outline" || shape === "glass" ? shape : config.appearance.buttonFill;
