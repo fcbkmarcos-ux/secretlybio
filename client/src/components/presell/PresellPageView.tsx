@@ -365,15 +365,16 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   // Destaque ofuscado = igual ao print da Orion: título normal em cima,
   // foto desfocada, cadeado + texto no centro, legenda embaixo dentro do
   // card. Sem botão "Ver agora", sem play, sem selo.
-  const heroContents = hero.blurred ? <>
-    <span className="pv-hero-locked-title">{hero.title || config.sectionTitles.highlights || "Destaques"}</span>
+  const heroLockedTitle = hero.title || config.sectionTitles.highlights;
+  const heroContents = hero.blurred ? (
     <span className="pv-hero-media pv-hero-media-locked" style={{ height: hero.cardHeight ?? 480 }}>
       {heroImg}
       {hero.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${hero.overlayColor}${Math.round(hero.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
+      {heroLockedTitle && <span className="pv-lock-title">{heroLockedTitle}</span>}
       <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{hero.lockText && <small>{hero.lockText}</small>}</span>
-      <span className="pv-lock-caption">{hero.description || hero.label || "Clique para desbloquear"}</span>
+      {(hero.description || hero.label) && <span className="pv-lock-caption">{hero.description || hero.label}</span>}
     </span>
-  </> : <>
+  ) : <>
     <span className="pv-hero-media" style={{ height: hero.cardHeight ?? 480 }}>
       {heroImg}
       <span className="pv-hero-badge">DESTAQUE</span>
@@ -386,7 +387,7 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
     </span>
   </>;
   return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
-    <button type="button" className="pv-hero" key={hero.id} onClick={() => { const href = hero.blurred ? taggedHref(hero.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(hero.id); }} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={[hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal"}>{heroContents}</button>
+    <button type="button" className={hero.blurred ? "pv-hero pv-hero-locked" : "pv-hero"} key={hero.id} onClick={() => { const href = hero.blurred ? taggedHref(hero.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(hero.id); }} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={[hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal"}>{heroContents}</button>
     {rest.length > 0 && <>
     {config.textStyles.sectionTitle.visible && <h2 className="section-heading" style={textStyle(config.textStyles.sectionTitle)}><span>{config.sectionTitles.highlights || "EM DESTAQUE"}</span><i /></h2>}
     <div className={`highlight-grid pv-highlight-grid pv-highlight-cols-${config.layout.highlightColumns}`} style={{ gridTemplateColumns: `repeat(${config.layout.highlightColumns}, minmax(0, 1fr))`, gap: `${config.layout.spacingHorizontal}px` }}>
@@ -405,13 +406,17 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
           {item.videoUrl
             ? <video src={item.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />
             : item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />}
-          <div className="highlight-overlay" style={{ textAlign: item.textAlignment }}>
+          {item.blurred ? <>
+            {item.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${item.overlayColor}${Math.round(item.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
+            {(item.title || config.sectionTitles.highlights) && <span className="pv-lock-title">{item.title || config.sectionTitles.highlights}</span>}
+            <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{item.lockText && <small>{item.lockText}</small>}</span>
+            {(item.description || item.label) && <span className="pv-lock-caption">{item.description || item.label}</span>}
+          </> : <div className="highlight-overlay" style={{ textAlign: item.textAlignment }}>
             {item.category && <small style={textStyle(config.textStyles.highlightCategory)}>{item.category}</small>}
             {item.title && <strong style={textStyle(config.textStyles.highlightTitle)}>{item.title}</strong>}
             {item.description && <span style={textStyle(config.textStyles.highlightDescription)}>{item.description}</span>}
             {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)}>{item.label}</small>}
-            {item.blurred && <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{item.lockText && <small>{item.lockText}</small>}</span>}
-          </div>
+          </div>}
         </>;
         return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => { const href = item.blurred ? taggedHref(item.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(item.id); }} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
       })}
