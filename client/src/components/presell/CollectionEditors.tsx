@@ -201,7 +201,7 @@ const destinationOptions: Array<{ value: PresellButton["destinationType"]; label
   { value: "copy", label: "Copiar texto", Icon: Link2 },
 ];
 
-export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean; onlyId?: string }) {
+export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const { collapsed, setCollapsed, concluir } = useGaveta(config.buttons.map(b => b.id), "botao-card");
@@ -225,9 +225,9 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { 
     {!hideAdd && <div className="paridade-section-head"><div><h3>Botões de ação</h3><p>{config.buttons.length}/50 botões</p></div>
       <button type="button" className="paridade-btn-soft" onClick={add}>+ Novo botão</button></div>}
     {config.buttons.length === 0 ? <p className="paridade-empty">Não há botão nesta presell. Adicione apenas destinos que você configurou.</p>
-    : <div className="collection-stack">{config.buttons.map((item, index) => { if (onlyId && item.id !== onlyId) return null;
+    : <div className="collection-stack">{config.buttons.map((item, index) => {
       const linkError = validatePublicLink(item.url);
-      const expanded = onlyId ? true : !(collapsed[item.id] ?? true);
+      const expanded = !(collapsed[item.id] ?? true);
       const scheduling = scheduleOn[item.id] ?? Boolean(item.showFrom || item.showUntil);
       const ownColor = !item.inheritGlobalBackground;
       return <article key={item.id} id={`botao-card-${item.id}`} className={`collection-card paridade-block-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
@@ -293,24 +293,17 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { 
             checked={item.autoClick} onChange={autoClick => update(item.id, { autoClick })}>
             {item.autoClick && <RangeField label="Contador do clique automático" value={item.autoClickSeconds} min={1} max={60} unit="s" onChange={autoClickSeconds => update(item.id, { autoClickSeconds })} />}
           </SwitchCard>
-          <div className="paridade-field-group">
-            <span className="paridade-field-label">🎨 Cor do botão</span>
-            <div className="paridade-segmented" role="group" aria-label="Cor do botão">
-              <button type="button" aria-pressed={!ownColor} className={!ownColor ? "active" : ""} onClick={() => update(item.id, { inheritGlobalBackground: true })}>Cor da página (todos)</button>
-              <button type="button" aria-pressed={ownColor} className={ownColor ? "active" : ""} onClick={() => update(item.id, { inheritGlobalBackground: false })}>Cor só deste botão</button>
-            </div>
-            {!ownColor
-              ? <p className="field-help paridade-field-help">Este botão usa a cor de <b>todos os botões</b>: fundo <span style={{ display: "inline-block", width: 12, height: 12, borderRadius: 3, verticalAlign: -1, border: "1px solid #8886", background: config.appearance.buttonColor }} /> {config.appearance.buttonColor} · texto <span style={{ display: "inline-block", width: 12, height: 12, borderRadius: 3, verticalAlign: -1, border: "1px solid #8886", background: config.appearance.buttonTextColor }} /> {config.appearance.buttonTextColor}. Pra mudar todos de uma vez: <b>Aparência → Cores e fundo</b>. Aqui não precisa mexer.</p>
-              : <div className="editor-fields-grid compact-fields">
-                  <ColorField label="Fundo deste botão" value={item.style.backgroundColor} onChange={backgroundColor => updateStyle(item.id, { backgroundColor })} />
-                  <ColorField label="Texto deste botão" value={item.style.textColor} onChange={textColor => updateStyle(item.id, { textColor })} />
-                  <SelectField label="Tipo de fundo" value={item.style.backgroundType} options={[{ value: "solid", label: "Cor sólida" }, { value: "gradient", label: "Gradiente" }]} onChange={backgroundType => updateStyle(item.id, { backgroundType })} />
-                  {item.style.backgroundType === "gradient" && <>
-                    <ColorField label="Gradiente: início" value={item.style.gradientStart} onChange={gradientStart => updateStyle(item.id, { gradientStart })} />
-                    <ColorField label="Gradiente: fim" value={item.style.gradientEnd} onChange={gradientEnd => updateStyle(item.id, { gradientEnd })} />
-                  </>}
-                </div>}
-          </div>
+          <SwitchCard title="Cor própria" help="Uma cor só deste botão, por cima da cor do tema."
+            checked={ownColor} onChange={on => update(item.id, { inheritGlobalBackground: !on })}>
+            {ownColor && <div className="editor-fields-grid compact-fields">
+              <SelectField label="Fundo" value={item.style.backgroundType} options={[{ value: "solid", label: "Cor sólida" }, { value: "gradient", label: "Gradiente" }]} onChange={backgroundType => updateStyle(item.id, { backgroundType })} />
+              <ColorField label="Cor de fundo" value={item.style.backgroundColor} onChange={backgroundColor => updateStyle(item.id, { backgroundColor })} />
+              <ColorField label="Gradiente: início" value={item.style.gradientStart} onChange={gradientStart => updateStyle(item.id, { gradientStart })} />
+              <ColorField label="Gradiente: fim" value={item.style.gradientEnd} onChange={gradientEnd => updateStyle(item.id, { gradientEnd })} />
+            </div>}
+          </SwitchCard>
+          <SwitchCard title="Botão em destaque" help="Pinta na cor do tema."
+            checked={item.featured} onChange={featured => update(item.id, { featured })} />
           <div className="paridade-field-group">
             <SelectField label="Mostrar só para..." value={item.audience} options={[
               { value: "all", label: "Todo mundo vê" },
@@ -335,6 +328,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { 
               <SelectField label="Abertura do link" value={item.openInNewTab ? "new" : "same"} options={[{ value: "new", label: "Nova aba" }, { value: "same", label: "Mesma aba" }]} onChange={value => update(item.id, { openInNewTab: value === "new" })} />
               <SelectField label="Largura" value={item.style.width} options={[{ value: "full", label: "100%" }, { value: "auto", label: "Automática" }]} onChange={width => updateStyle(item.id, { width })} />
               <SelectField label="Ícone genérico" value={item.icon} options={buttonIconOptions} onChange={icon => update(item.id, { icon })} />
+              <ColorField label="Cor do texto" value={item.style.textColor} onChange={textColor => updateStyle(item.id, { textColor })} />
               <ColorField label="Cor da borda" value={item.style.borderColor} onChange={borderColor => updateStyle(item.id, { borderColor })} />
               <RangeField label="Altura" value={item.style.height} min={32} max={96} onChange={height => updateStyle(item.id, { height })} unit="px" />
               <RangeField label="Tamanho da fonte" value={item.style.fontSize} min={8} max={28} onChange={fontSize => updateStyle(item.id, { fontSize })} unit="px" />
@@ -348,7 +342,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { 
             </div>
             <button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar botão</button>
           </details>
-          {!onlyId && <button type="button" className="paridade-btn-primary" style={{ marginTop: 12 }} onClick={() => concluir(item.id)}>Concluir este botão</button>}
+          <button type="button" className="paridade-btn-primary" style={{ marginTop: 12 }} onClick={() => concluir(item.id)}>Concluir este botão</button>
         </div>}
       </article>;
     })}</div>}
@@ -362,7 +356,7 @@ export const createDefaultHighlight = (config: PresellConfig): PresellHighlight 
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
   overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [],
 });
-export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0, onlyId }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number; onlyId?: string }) {
+export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0 }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number }) {
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
@@ -391,7 +385,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
     {!hideAdd && <div className="paridade-section-head"><div><h3>Destaques</h3><p>{config.highlights.length}/40 destaques</p></div>
       <button type="button" className="paridade-btn-soft" onClick={add}>+ Novo destaque</button></div>}
     {config.highlights.length === 0 ? (hideAdd ? null : <p className="paridade-empty">Adicione os trabalhos que queira mostrar; um cartão sem destino não será um link clicável.</p>) : <>
-      {!onlyId && <details className="advanced-details paridade-advanced"><summary>Mapa visual dos destaques (avançado)</summary>
+      <details className="advanced-details paridade-advanced"><summary>Mapa visual dos destaques (avançado)</summary>
       <div className="highlights-minimap" aria-label="Mapa visual dos destaques">
         <div className="highlights-minimap-heading"><strong>Mapa dos destaques</strong><span>{config.highlights.length}/40</span></div>
         <div className="highlights-minimap-grid">
@@ -401,19 +395,19 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           </button>)}
           {!hideAdd && <button type="button" className="highlights-minimap-add" onClick={add}><Plus size={16} /><small>Novo</small></button>}
         </div>
-      </div></details>}
-      <div className="collection-stack">{config.highlights.map((item, index) => { if (onlyId && item.id !== onlyId) return null;
+      </div></details>
+      <div className="collection-stack">{config.highlights.map((item, index) => {
       const linkError = validatePublicLink(item.destination);
       const effectiveAspect = item.aspectRatio === "auto" ? config.layout.highlightAspect : item.aspectRatio;
       const [width, height] = item.shape === "square" ? [1000, 1000] : effectiveAspect === "custom" ? [1200, Math.round(1200 / item.customAspectRatio)] : ratioDimensions[effectiveAspect];
       return <article key={item.id} id={`destaque-card-${item.id}`} className={`collection-card ${dragOver === index ? "drag-over" : ""} ${selectedId === item.id ? "selected-collection-card" : ""}`} onClick={() => setSelectedId(item.id)} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
-        <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={onlyId ? true : !(collapsed[item.id] ?? true)} enabled={item.enabled}
+        <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={!(collapsed[item.id] ?? true)} enabled={item.enabled}
           canMoveUp={index > 0} canMoveDown={index < config.highlights.length - 1}
           onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: !(collapsed[item.id] ?? true) }))}
           onMoveUp={() => reorder(index, index - 1)} onMoveDown={() => reorder(index, index + 1)}
           onToggleEnabled={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })}
           onDelete={() => void remove(item)} />
-        {(onlyId ? true : !(collapsed[item.id] ?? true)) && <>
+        {!(collapsed[item.id] ?? true) && <>
         <div className="editor-fields-grid compact-fields">
           <Field label="Nome interno" value={item.internalName} maxLength={240} onChange={internalName => update(item.id, { internalName })} />
           <Field label="Título público" value={item.title} maxLength={240} onChange={title => update(item.id, { title })} />
@@ -424,7 +418,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         </div>
         <SwitchCard title="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
           checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
-        {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Conteúdo exclusivo", label: "Conteúdo exclusivo" }, { value: "Só para assinantes", label: "Só para assinantes" }, { value: "Prévia bloqueada", label: "Prévia bloqueada" }, { value: "", label: "Sem texto (só o cadeado)" }]} onChange={lockText => update(item.id, { lockText })} />}
+        {item.blurred && <SelectField label="Texto do cadeado" value={item.lockText} options={[{ value: "Conteúdo bloqueado", label: "Conteúdo bloqueado" }, { value: "Toque para ver", label: "Toque para ver" }, { value: "Ver agora", label: "Ver agora" }, { value: "Clique para desbloquear", label: "Clique para desbloquear" }]} onChange={lockText => update(item.id, { lockText })} />}
         <SwitchCard title="Passar sozinho" help="Troca de foto a cada 5 segundos, usando a imagem principal e as fotos extras abaixo."
           checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })} />
         <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}
@@ -464,7 +458,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
             <SelectField label="Posição do texto" value={item.textPosition} options={[{ value: "top", label: "Topo" }, { value: "center", label: "Centro" }, { value: "bottom", label: "Base" }]} onChange={textPosition => update(item.id, { textPosition })} />
           </div>
         </details>
-        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button>{!onlyId && <button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este destaque</button>}</footer>
+        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button><button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este destaque</button></footer>
         </>}
       </article>;
     })}</div></>}

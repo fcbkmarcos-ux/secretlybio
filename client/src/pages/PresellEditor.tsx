@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowUpRight, BarChart3, Check, ChevronDown, ChevronUp, Copy, ExternalLink, Eye, EyeOff, Globe, LayoutDashboard,
-  Link2, LogOut, Monitor, Moon, MoreHorizontal, Palette, Plus, Redo2, Settings, ShieldCheck, Smartphone, Sun, Tablet, Trash2, Undo2,
+  ArrowLeft, ArrowUpRight, BarChart3, Check, Copy, ExternalLink, Globe, LayoutDashboard, LayoutGrid,
+  Link2, LogOut, Monitor, Moon, MoreHorizontal, Palette, Redo2, Settings, ShieldCheck, Smartphone, Sun, Tablet, Undo2,
   Share2, User, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { createDefaultPresellConfig, moveBlockToken, normalizeCollectionIds, orderedBlockTokens, type PresellConfig } from "@shared/presell";
+import { createDefaultPresellConfig, normalizeCollectionIds, type PresellConfig } from "@shared/presell";
 import type { AppRouter } from "../../../server/routers";
 import type { ConfigSetter } from "@/components/presell/editor-utils";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -34,18 +34,14 @@ const SettingsEditor = lazy(() => import("@/components/presell/SettingsEditor").
 const LoginScreen = lazy(() => import("./Home").then(module => ({ default: module.LoginScreen })));
 
 type OwnedPage = inferRouterOutputs<AppRouter>["presell"]["pages"]["get"];
-type SectionId = "overview" | "profile" | "appearance" | "leads" | "protection" | "settings";
-/** O que o centro (B) está editando: uma parte fixa, um bloco ou o catálogo. */
-type Selection =
-  | { kind: "section"; id: SectionId }
-  | { kind: "button" | "highlight" | "block"; id: string }
-  | { kind: "add" };
+type SectionId = "overview" | "profile" | "content" | "appearance" | "leads" | "protection" | "settings";
 type PreviewMode = "mobile" | "tablet" | "desktop";
 type SaveState = "saved" | "pending" | "saving" | "error";
 
 const editorSections: Array<{ id: SectionId; title: string; Icon: typeof LayoutDashboard; summary: string }> = [
   { id: "overview", title: "Métricas", Icon: LayoutDashboard, summary: "Resumo e desempenho" },
   { id: "profile", title: "Perfil", Icon: User, summary: "Foto, nome, bio e redes sociais" },
+  { id: "content", title: "Blocos", Icon: LayoutGrid, summary: "11 tipos de bloco, até 30 no total" },
   { id: "appearance", title: "Aparência", Icon: Palette, summary: "Modelos, cores, fundo, cabeçalho e botões" },
   { id: "leads", title: "Leads", Icon: Users, summary: "Captura, contatos e teste A/B" },
   { id: "settings", title: "Endereço e SEO", Icon: Globe, summary: "Endereço, QR, domínio, SEO e pixels" },
@@ -210,9 +206,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const { theme, setMode } = useTheme();
   const confirm = useConfirm();
   const utils = trpc.useUtils();
-  const [selection, setSelection] = useState<Selection>({ kind: "section", id: "profile" });
-  const section: SectionId | null = selection.kind === "section" ? selection.id : null;
-  const setSection = (id: SectionId) => setSelection({ kind: "section", id });
+  const [section, setSection] = useState<SectionId>("profile");
   const [config, setConfigState] = useState<PresellConfig>(page.draftConfig);
   const configRef = useRef(config);
   const lastSavedRef = useRef(JSON.stringify(page.draftConfig));
@@ -231,6 +225,11 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     const time = toTime(page.updatedAt);
     return time > 0 ? time : null;
   });
+  // Card Métricas da sidebar: valores reais desta página (30 dias).
+  const sidebarMetrics = trpc.presell.analytics.summary.useQuery(
+    { pageId: page.id, days: 30 },
+    { refetchOnWindowFocus: false },
+  );
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const saveDraft = trpc.presell.pages.saveDraft.useMutation();
@@ -244,40 +243,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const images = imagesQuery.data ?? [];
   const previewConfig = previewVersion === "published" && page.status === "published" && page.publishedConfig ? page.publishedConfig : config;
   const activeItems = config.socials.filter(item => item.enabled).length + config.buttons.filter(item => item.enabled && item.visible).length + config.highlights.filter(item => item.enabled && item.visible).length + (config.blocks ?? []).filter(item => item.enabled && item.visible).length;
-  const sectionTitle = selection.kind === "add" ? "Adicionar bloco"
-    : selection.kind === "button" ? "Botão" : selection.kind === "highlight" ? "Destaque" : selection.kind === "block" ? "Bloco"
-    : editorSections.find(item => item.id === section)?.title ?? "Perfil";
-  // Lista da lateral (A): blocos na ordem da página, com estado de cada um.
-  const blockTokens = orderedBlockTokens(config);
-  const totalBlocks = blockTokens.length;
-  const destinationLabel: Record<string, string> = { link: "Link", whatsapp: "WhatsApp", telegram: "Telegram", email: "E-mail", phone: "Telefone", copy: "Copiar texto" };
-  const blockTypeLabel: Record<string, string> = { previews: "Prévias", text: "Texto", separator: "Separador", presence: "Presença", countdown: "Contagem regressiva", coupon: "Cupom", testimonials: "Depoimentos", faq: "Perguntas frequentes", spacer: "Espaço" };
-  const blockRows = blockTokens.map((token, index) => {
-    const [kind, ...rest] = token.split(":"); const id = rest.join(":");
-    if (kind === "button") { const b = config.buttons.find(x => x.id === id);
-      return b && { token, index, kind: "button" as const, id, icon: "🔗", name: b.title || b.internalName || "Botão", sub: `Botão · ${destinationLabel[b.destinationType] ?? "Link"}`, shown: b.enabled && b.visible }; }
-    if (kind === "highlight") { const h = config.highlights.find(x => x.id === id);
-      return h && { token, index, kind: "highlight" as const, id, icon: "🎁", name: h.title || h.internalName || "Destaque", sub: h.blurred ? "Destaque · com cadeado" : "Destaque", shown: h.enabled && h.visible }; }
-    const b = (config.blocks ?? []).find(x => x.id === id);
-    return b && { token, index, kind: "block" as const, id, icon: "▦", name: b.title || blockTypeLabel[b.type] || "Bloco", sub: blockTypeLabel[b.type] || "Bloco", shown: b.enabled && b.visible };
-  }).filter((row): row is NonNullable<typeof row> => Boolean(row));
-  const toggleBlockShown = (row: (typeof blockRows)[number]) => {
-    const patch = { enabled: !row.shown, visible: !row.shown };
-    if (row.kind === "button") setConfig(c => ({ ...c, buttons: c.buttons.map(x => x.id === row.id ? { ...x, ...patch } : x) }));
-    else if (row.kind === "highlight") setConfig(c => ({ ...c, highlights: c.highlights.map(x => x.id === row.id ? { ...x, ...patch } : x) }));
-    else setConfig(c => ({ ...c, blocks: (c.blocks ?? []).map(x => x.id === row.id ? { ...x, ...patch } : x) }));
-  };
-  const deleteBlock = async (row: (typeof blockRows)[number]) => {
-    if (!await confirm(`Excluir “${row.name}” desta página?`, { danger: true })) return;
-    if (row.kind === "button") setConfig(c => ({ ...c, buttons: c.buttons.filter(x => x.id !== row.id) }));
-    else if (row.kind === "highlight") setConfig(c => ({ ...c, highlights: c.highlights.filter(x => x.id !== row.id) }));
-    else setConfig(c => ({ ...c, blocks: (c.blocks ?? []).filter(x => x.id !== row.id) }));
-    if (selection.kind !== "section" && selection.kind !== "add" && selection.id === row.id) setSection("profile");
-  };
-  const moveBlock = (index: number, to: number) => setConfig(c => ({ ...c, blockOrder: moveBlockToken(c, index, to) }));
-  // Bloco selecionado que sumiu (excluir/desfazer): volta pro perfil.
-  const selectionAlive = selection.kind === "section" || selection.kind === "add" || blockRows.some(row => row.kind === selection.kind && row.id === selection.id);
-  const view: Selection = selectionAlive ? selection : { kind: "section", id: "profile" };
+  const sectionTitle = editorSections.find(item => item.id === section)?.title ?? "Métricas";
 
   useEffect(() => { configRef.current = config; }, [config]);
 
@@ -508,36 +474,20 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     {publishedUrl && <PublishSuccessDialog publicUrl={publishedUrl} onClose={() => setPublishedUrl(null)} />}
     <aside className="paridade-sidebar">
       <a className="paridade-brand" href="/" aria-label="Voltar às minhas páginas" onClick={event => { event.preventDefault(); void returnToDashboard(); }}><span className="paridade-brand-mark">↗</span><span className="paridade-brand-name">LinkMach</span></a>
-      <nav className="paridade-sidebar-nav paridade-parts" aria-label="Partes da página">
-        <button type="button" className="paridade-sidebar-item" onClick={() => void returnToDashboard()}><Link2 size={16} /><span>Link bio</span></button>
-        <div className="paridade-sidebar-section">O perfil</div>
-        <button type="button" className={`paridade-sidebar-item ${view.kind === "section" && view.id === "profile" ? "paridade-sidebar-item--active" : ""}`}
-          aria-current={view.kind === "section" && view.id === "profile" ? "page" : undefined} onClick={() => setSection("profile")}>
-          <User size={16} /><span>Foto e nome</span></button>
-        <div className="paridade-sidebar-section">Os blocos da página ({totalBlocks} de 30)</div>
-        {blockRows.length === 0 && <p className="paridade-parts-empty">Nenhum bloco ainda.</p>}
-        {blockRows.map(row => {
-          const active = view.kind === row.kind && view.id === row.id;
-          return <div key={row.token} className={`paridade-part-row ${active ? "active" : ""} ${row.shown ? "" : "hidden-block"}`}>
-            <button type="button" className="paridade-part-main" aria-current={active ? "page" : undefined}
-              onClick={() => setSelection({ kind: row.kind, id: row.id })}>
-              <span className="paridade-part-icon" aria-hidden="true">{row.icon}</span>
-              <span className="paridade-part-text"><strong>{row.name}</strong><small>{row.sub}</small></span>
-            </button>
-            <span className="paridade-part-actions">
-              <button type="button" aria-label={`Mover ${row.name} para cima`} disabled={row.index === 0} onClick={() => moveBlock(row.index, row.index - 1)}><ChevronUp size={13} /></button>
-              <button type="button" aria-label={`Mover ${row.name} para baixo`} disabled={row.index === blockRows.length - 1} onClick={() => moveBlock(row.index, row.index + 1)}><ChevronDown size={13} /></button>
-              <button type="button" aria-label={row.shown ? `Ocultar ${row.name}` : `Mostrar ${row.name}`} aria-pressed={row.shown} onClick={() => toggleBlockShown(row)}>{row.shown ? <Eye size={14} /> : <EyeOff size={14} />}</button>
-              <button type="button" aria-label={`Excluir ${row.name}`} onClick={() => void deleteBlock(row)}><Trash2 size={14} /></button>
-            </span>
-          </div>;
-        })}
-        <button type="button" className={`paridade-part-add ${view.kind === "add" ? "active" : ""}`} onClick={() => setSelection({ kind: "add" })}><Plus size={15} />Adicionar bloco</button>
-        <div className="paridade-sidebar-section">Em toda a página</div>
-        {editorSections.filter(item => ["appearance", "settings", "protection"].includes(item.id)).map(item =>
-          <button type="button" key={item.id} className={`paridade-sidebar-item ${view.kind === "section" && view.id === item.id ? "paridade-sidebar-item--active" : ""}`}
-            aria-current={view.kind === "section" && view.id === item.id ? "page" : undefined} onClick={() => setSection(item.id)}>
-            <item.Icon size={16} /><span>{item.title}</span></button>)}
+      <nav className="paridade-sidebar-nav" aria-label="LinkMach">
+        <div className="paridade-sidebar-section">PRESELL</div>
+        <button type="button" className="paridade-sidebar-item" onClick={() => void returnToDashboard()}><Link2 size={17} /><span>Link bio</span></button>
+        <button type="button" className="paridade-sidebar-item paridade-sidebar-item--active" aria-current="page" onClick={() => setSection("profile")}><LayoutGrid size={17} /><span>Editor</span></button>
+        <div className="paridade-side-card" aria-label="Métricas desta página nos últimos 30 dias">
+          <div className="paridade-side-card-title"><BarChart3 size={18} /><span>Métricas</span></div>
+          <div className="paridade-side-metrics">
+            <div><b>{sidebarMetrics.isLoading || sidebarMetrics.error ? "—" : sidebarMetrics.data?.totalViews ?? 0}</b><span>Visualizações</span></div>
+            <div><b>{sidebarMetrics.isLoading || sidebarMetrics.error ? "—" : sidebarMetrics.data?.totalClicks ?? 0}</b><span>Cliques</span></div>
+          </div>
+        </div>
+        <div className="paridade-sidebar-section">CONFIGURAÇÕES</div>
+        <button type="button" className="paridade-sidebar-item" onClick={() => { void (async () => { if (await saveBeforeLeaving()) setLocation("/configuracoes"); })(); }}><Settings size={17} /><span>Personalização</span></button>
+        {editorSections.filter(item => item.id === "overview" || item.id === "leads").map(item => <button type="button" key={item.id} className={`paridade-sidebar-item ${section === item.id ? "paridade-sidebar-item--active" : ""}`} aria-current={section === item.id ? "page" : undefined} onClick={() => setSection(item.id)}><item.Icon size={17} /><span>{item.title}</span></button>)}
       </nav>
     </aside>
 
@@ -578,17 +528,16 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
                   <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { setMenuOpen(false); redo(); }}><Redo2 size={14} />Refazer</button>
                   <button type="button" role="menuitem" disabled={publishing || publishPage.isPending} onClick={() => { setMenuOpen(false); void publish(); }}><ArrowUpRight size={14} />{publishing ? "Publicando…" : page.status === "published" ? "Atualizar publicação" : "Publicar"}</button>
                   {page.status === "published" && <button type="button" role="menuitem" disabled={publishing} onClick={() => { setMenuOpen(false); void unpublish(); }}><X size={14} />Despublicar</button>}
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("overview"); }}><BarChart3 size={14} />Métricas</button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setSection("leads"); }}><Users size={14} />Leads</button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void (async () => { if (await saveBeforeLeaving()) setLocation("/configuracoes"); })(); }}><Settings size={14} />Personalização</button>
                 </div>}
               </div>
             </div>
           </header>
 
+          <nav className="orion-tabs paridade-tabs" role="tablist" aria-label="Abas do editor">{editorSections.filter(item => !["overview", "leads"].includes(item.id)).map(item =>
+            <button type="button" role="tab" key={item.id} aria-selected={section === item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}><item.Icon size={15} />{item.title}</button>)}</nav>
           <div className="editor-section-content paridade-section-content">
-            {view.kind === "section" && view.id === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} />}
-            {view.kind === "section" && view.id === "profile" && <LazyEditorSection>
+            {section === "overview" && <EditorOverview page={page} saveState={saveState} activeItems={activeItems} />}
+            {section === "profile" && <LazyEditorSection>
               <ProfileEditor config={config} setConfig={setConfig} pageMeta={{ pageId: page.id, pageName: page.name, pageSlug: page.slug, customDomain: page.customDomain ?? null }} />
               <SocialsEditor config={config} setConfig={setConfig} />
               <details className="advanced-details paridade-advanced"><summary>Mais do perfil (avançado)</summary>
@@ -597,15 +546,16 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
                 <TextsEditor config={config} setConfig={setConfig} />
               </details>
             </LazyEditorSection>}
-            {view.kind === "add" && <BlocksEditor config={config} setConfig={setConfig} catalog
-              onAdded={token => { const [kind, ...rest] = token.split(":"); setSelection({ kind: kind as "button" | "highlight" | "block", id: rest.join(":") }); }} />}
-            {view.kind === "button" && <LazyEditorSection><ButtonsEditor config={config} setConfig={setConfig} hideAdd onlyId={view.id} /></LazyEditorSection>}
-            {view.kind === "highlight" && <LazyEditorSection><HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} hideAdd onlyId={view.id} /></LazyEditorSection>}
-            {view.kind === "block" && <BlocksEditor config={config} setConfig={setConfig} onlyId={view.id} />}
-            {view.kind === "section" && view.id === "appearance" && <LazyEditorSection><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><details className="advanced-details"><summary>Ordem e medidas da página (avançado)</summary><LayoutEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
-            {view.kind === "section" && view.id === "leads" && <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /></>}
-            {view.kind === "section" && view.id === "protection" && <ProtectionEditor config={config} setConfig={setConfig} />}
-            {view.kind === "section" && view.id === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /><SeoEditor config={config} setConfig={setConfig} pageId={page.id} slug={page.slug} /></LazyEditorSection>}
+            {section === "content" && <LazyEditorSection>
+              <BlocksEditor config={config} setConfig={setConfig}>
+                <ButtonsEditor config={config} setConfig={setConfig} hideAdd />
+                <HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} hideAdd indexOffset={config.buttons.length} />
+              </BlocksEditor>
+            </LazyEditorSection>}
+            {section === "appearance" && <LazyEditorSection><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /><details className="advanced-details"><summary>Ordem e medidas da página (avançado)</summary><LayoutEditor config={config} setConfig={setConfig} /></details></LazyEditorSection>}
+            {section === "leads" && <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /></>}
+            {section === "protection" && <ProtectionEditor config={config} setConfig={setConfig} />}
+            {section === "settings" && <LazyEditorSection><SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} /><SeoEditor config={config} setConfig={setConfig} pageId={page.id} slug={page.slug} /></LazyEditorSection>}
           </div>
           {imagesQuery.error && <p role="alert" className="form-error">Não foi possível carregar o acervo: {imagesQuery.error.message}</p>}
         </section>

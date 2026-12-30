@@ -202,8 +202,8 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <ColorField label="Texto" value={appearance.textColor} onChange={textColor => update("textColor", textColor)} />
         <ColorField label="Texto apagado" value={appearance.secondaryTextColor} onChange={secondaryTextColor => update("secondaryTextColor", secondaryTextColor)} />
         <ColorField label="Destaque" value={appearance.accent} onChange={accent => update("accent", accent)} />
-        <ColorField label="Botões: fundo (todos)" value={appearance.buttonColor} onChange={buttonColor => update("buttonColor", buttonColor)} />
-        <ColorField label="Botões: texto (todos)" value={appearance.buttonTextColor} onChange={buttonTextColor => update("buttonTextColor", buttonTextColor)} />
+        <ColorField label="Fundo do botão" value={appearance.buttonColor} onChange={buttonColor => update("buttonColor", buttonColor)} />
+        <ColorField label="Texto do botão" value={appearance.buttonTextColor} onChange={buttonTextColor => update("buttonTextColor", buttonTextColor)} />
         <ColorField label="Sobre o destaque" value={appearance.accent2} onChange={accent2 => update("accent2", accent2)} />
         <ColorField label="Selo de verificado" value={appearance.verifiedColor} onChange={verifiedColor => update("verifiedColor", verifiedColor)} />
       </div>
@@ -356,7 +356,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <ButtonOptionGroup title="Preenchimento" value={appearance.buttonFill} options={[
           { value: "solid", label: "Sólido", previewClass: "fill-solid" },
           { value: "outline", label: "Contorno", previewClass: "fill-outline" },
-          { value: "glass", label: "Vidro (transparente)", previewClass: "fill-glass" },
+          { value: "glass", label: "Vidro", previewClass: "fill-glass" },
         ]} onChange={buttonFill => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonFill, buttonShape: buttonFill === "outline" ? "outline" : buttonFill === "glass" ? "glass" : current.appearance.buttonCornerRadius === 999 ? "pill" : current.appearance.buttonCornerRadius === 0 ? "square" : "rounded" } }))} />
         <ButtonOptionGroup title="Borda" value={appearance.buttonBorderStyle} options={[
           { value: "smooth", label: "Lisa", previewClass: "border-smooth" },
