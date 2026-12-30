@@ -293,17 +293,24 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { 
             checked={item.autoClick} onChange={autoClick => update(item.id, { autoClick })}>
             {item.autoClick && <RangeField label="Contador do clique automático" value={item.autoClickSeconds} min={1} max={60} unit="s" onChange={autoClickSeconds => update(item.id, { autoClickSeconds })} />}
           </SwitchCard>
-          <SwitchCard title="Cor própria" help="Uma cor só deste botão, por cima da cor do tema."
-            checked={ownColor} onChange={on => update(item.id, { inheritGlobalBackground: !on })}>
-            {ownColor && <div className="editor-fields-grid compact-fields">
-              <SelectField label="Fundo" value={item.style.backgroundType} options={[{ value: "solid", label: "Cor sólida" }, { value: "gradient", label: "Gradiente" }]} onChange={backgroundType => updateStyle(item.id, { backgroundType })} />
-              <ColorField label="Cor de fundo" value={item.style.backgroundColor} onChange={backgroundColor => updateStyle(item.id, { backgroundColor })} />
-              <ColorField label="Gradiente: início" value={item.style.gradientStart} onChange={gradientStart => updateStyle(item.id, { gradientStart })} />
-              <ColorField label="Gradiente: fim" value={item.style.gradientEnd} onChange={gradientEnd => updateStyle(item.id, { gradientEnd })} />
-            </div>}
-          </SwitchCard>
-          <SwitchCard title="Botão em destaque" help="Pinta na cor do tema."
-            checked={item.featured} onChange={featured => update(item.id, { featured })} />
+          <div className="paridade-field-group">
+            <span className="paridade-field-label">🎨 Cor do botão</span>
+            <div className="paridade-segmented" role="group" aria-label="Cor do botão">
+              <button type="button" aria-pressed={!ownColor} className={!ownColor ? "active" : ""} onClick={() => update(item.id, { inheritGlobalBackground: true })}>Cor da página (todos)</button>
+              <button type="button" aria-pressed={ownColor} className={ownColor ? "active" : ""} onClick={() => update(item.id, { inheritGlobalBackground: false })}>Cor só deste botão</button>
+            </div>
+            {!ownColor
+              ? <p className="field-help paridade-field-help">Este botão usa a cor de <b>todos os botões</b>: fundo <span style={{ display: "inline-block", width: 12, height: 12, borderRadius: 3, verticalAlign: -1, border: "1px solid #8886", background: config.appearance.buttonColor }} /> {config.appearance.buttonColor} · texto <span style={{ display: "inline-block", width: 12, height: 12, borderRadius: 3, verticalAlign: -1, border: "1px solid #8886", background: config.appearance.buttonTextColor }} /> {config.appearance.buttonTextColor}. Pra mudar todos de uma vez: <b>Aparência → Cores e fundo</b>. Aqui não precisa mexer.</p>
+              : <div className="editor-fields-grid compact-fields">
+                  <ColorField label="Fundo deste botão" value={item.style.backgroundColor} onChange={backgroundColor => updateStyle(item.id, { backgroundColor })} />
+                  <ColorField label="Texto deste botão" value={item.style.textColor} onChange={textColor => updateStyle(item.id, { textColor })} />
+                  <SelectField label="Tipo de fundo" value={item.style.backgroundType} options={[{ value: "solid", label: "Cor sólida" }, { value: "gradient", label: "Gradiente" }]} onChange={backgroundType => updateStyle(item.id, { backgroundType })} />
+                  {item.style.backgroundType === "gradient" && <>
+                    <ColorField label="Gradiente: início" value={item.style.gradientStart} onChange={gradientStart => updateStyle(item.id, { gradientStart })} />
+                    <ColorField label="Gradiente: fim" value={item.style.gradientEnd} onChange={gradientEnd => updateStyle(item.id, { gradientEnd })} />
+                  </>}
+                </div>}
+          </div>
           <div className="paridade-field-group">
             <SelectField label="Mostrar só para..." value={item.audience} options={[
               { value: "all", label: "Todo mundo vê" },
@@ -328,7 +335,6 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId }: { 
               <SelectField label="Abertura do link" value={item.openInNewTab ? "new" : "same"} options={[{ value: "new", label: "Nova aba" }, { value: "same", label: "Mesma aba" }]} onChange={value => update(item.id, { openInNewTab: value === "new" })} />
               <SelectField label="Largura" value={item.style.width} options={[{ value: "full", label: "100%" }, { value: "auto", label: "Automática" }]} onChange={width => updateStyle(item.id, { width })} />
               <SelectField label="Ícone genérico" value={item.icon} options={buttonIconOptions} onChange={icon => update(item.id, { icon })} />
-              <ColorField label="Cor do texto" value={item.style.textColor} onChange={textColor => updateStyle(item.id, { textColor })} />
               <ColorField label="Cor da borda" value={item.style.borderColor} onChange={borderColor => updateStyle(item.id, { borderColor })} />
               <RangeField label="Altura" value={item.style.height} min={32} max={96} onChange={height => updateStyle(item.id, { height })} unit="px" />
               <RangeField label="Tamanho da fonte" value={item.style.fontSize} min={8} max={28} onChange={fontSize => updateStyle(item.id, { fontSize })} unit="px" />
