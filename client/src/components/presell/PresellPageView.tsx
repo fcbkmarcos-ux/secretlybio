@@ -367,7 +367,7 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   // card. Sem botão "Ver agora", sem play, sem selo.
   const heroContents = hero.blurred ? <>
     <span className="pv-hero-locked-title">{config.sectionTitles.highlights || "Destaques"}</span>
-    <span className="pv-hero-media pv-hero-media-locked">
+    <span className="pv-hero-media pv-hero-media-locked" style={{ height: hero.cardHeight ?? 480 }}>
       {heroImg}
       {hero.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" />}
       <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{hero.lockText && <small>{hero.lockText}</small>}</span>
