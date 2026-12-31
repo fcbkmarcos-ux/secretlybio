@@ -130,7 +130,7 @@ function DonutChart({ items }: { items: Array<{ key: string; events: number; per
     <ul className="analytics-donut-legend">
       {items.map(item => <li key={item.key}>
         <span><i style={{ background: TRAFFIC_COLORS[item.key] ?? "#a1a1aa" }} />{TRAFFIC_LABELS[item.key] ?? item.key}</span>
-        <strong>{item.events} · {percent(item.percent)}</strong>
+        <strong>{`${item.events} · ${percent(item.percent)}`}</strong>
       </li>)}
     </ul>
   </div>;
@@ -143,7 +143,7 @@ function DeviceBars({ items }: { items: Array<{ key: string; events: number; per
     {shown.map(item => <div className="analytics-device-row" key={item.key}>
       <span>{DEVICE_LABELS[item.key] ?? item.key}</span>
       <span className="analytics-device-track"><span className="analytics-device-fill" style={{ width: `${Math.max(2, Math.round(item.percent * 100))}%` }} /></span>
-      <strong>{item.events} · {percent(item.percent)}</strong>
+      <strong>{`${item.events} · ${percent(item.percent)}`}</strong>
     </div>)}
   </div>;
 }
@@ -212,7 +212,7 @@ export function PageAnalytics({ pageId }: { pageId: string }) {
       : data && <>
         <div className="analytics-hero" aria-label="Totais da página no período">
           <article className="analytics-hero-card hero-views"><span>Total de Views</span><strong>{data.totalViews}</strong><small>Carregamentos da página pública</small></article>
-          <article className="analytics-hero-card hero-clicks"><span>Total de Cliques</span><strong>{data.totalClicks}</strong><small>Botões {data.clicksByType.button_click} · redes {data.clicksByType.social_click} · destaques {data.clicksByType.highlight_click}</small></article>
+          <article className="analytics-hero-card hero-clicks"><span>Total de Cliques</span><strong>{data.totalClicks}</strong><small>{`Botões ${data.clicksByType.button_click} · redes ${data.clicksByType.social_click} · destaques ${data.clicksByType.highlight_click}`}</small></article>
           <article className="analytics-hero-card hero-ctr"><span>Taxa de Clique (CTR)</span><strong>{data.totalViews > 0 ? percent(data.clickRate) : "0,0%"}</strong><small>{data.totalViews > 0 ? "Cliques por view no período" : "Sem views no período ainda"}</small></article>
           <article className="analytics-hero-card hero-origin"><span>Top Origem</span><strong>{topOrigin ?? "—"}</strong><small>{topOrigin ? `${topOriginEvents} ${topOriginEvents === 1 ? "evento" : "eventos"} no período` : "Sem eventos no período"}</small></article>
         </div>

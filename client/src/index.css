@@ -1475,3 +1475,9 @@ html:not(.dark) .abc-group-body{border-top-color:#e2e7ea}
 }
 .abc-row-text small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .abc-row-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* QA: cabeçalho da coluna opaco, conteúdo não vaza por baixo ao rolar */
+.abc-col-head{background:#17191c;position:relative;z-index:2}
+html:not(.dark) .abc-col-head{background:#fff}
+.abc-inspector-head{background:#17191c;position:sticky;top:-12px;z-index:1;padding-top:14px;margin:-12px -2px 0}
+html:not(.dark) .abc-inspector-head{background:#fff}

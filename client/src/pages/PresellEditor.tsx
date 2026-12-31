@@ -283,17 +283,17 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   useEffect(() => {
-    if (!menuOpen && !accountMenuOpen) return;
+    if (!menuOpen && !accountMenuOpen && !catalogOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { setMenuOpen(false); setAccountMenuOpen(false); }
+      if (event.key === "Escape") { setMenuOpen(false); setAccountMenuOpen(false); setCatalogOpen(false); }
     };
     const onPointer = (event: PointerEvent) => {
-      if (!(event.target as HTMLElement).closest("[data-abc-menu]")) { setMenuOpen(false); setAccountMenuOpen(false); }
+      if (!(event.target as HTMLElement).closest("[data-abc-menu]")) { setMenuOpen(false); setAccountMenuOpen(false); setCatalogOpen(false); }
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onPointer); };
-  }, [menuOpen, accountMenuOpen]);
+  }, [menuOpen, accountMenuOpen, catalogOpen]);
   const [savedAt, setSavedAt] = useState<number | null>(() => {
     const time = toTime(page.updatedAt);
     return time > 0 ? time : null;
@@ -671,7 +671,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
         <button type="button" className="paridade-theme-toggle" aria-label={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"} title={theme === "dark" ? "Tema claro" : "Tema escuro"} onClick={() => setMode(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
         <span className="paridade-saved-note" aria-live="polite">{saveState === "saved" && savedAt !== null ? `Salvo às ${new Date(savedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : stateMessage(saveState)}</span>
         <div className="paridade-account" data-abc-menu>
-          <button type="button" className="paridade-account-avatar" aria-haspopup="menu" aria-expanded={accountMenuOpen} aria-label="Menu da conta" onClick={() => { setMenuOpen(false); setAccountMenuOpen(value => !value); }}>{initials(auth.user?.name)}<span className="paridade-account-dot" aria-hidden="true" /></button>
+          <button type="button" className="paridade-account-avatar" aria-haspopup="menu" aria-expanded={accountMenuOpen} aria-label="Menu da conta" onClick={() => { setMenuOpen(false); setCatalogOpen(false); setAccountMenuOpen(value => !value); }}>{initials(auth.user?.name)}<span className="paridade-account-dot" aria-hidden="true" /></button>
           {accountMenuOpen && <div className="paridade-menu paridade-account-menu" role="menu">
             <button type="button" role="menuitem" className="paridade-menu-item" disabled={page.status !== "published"} title={page.status !== "published" ? "Publique a página para ver no ar" : undefined} onClick={() => { setAccountMenuOpen(false); window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer"); }}><ArrowUpRight size={15} />Ver página pública</button>
             <button type="button" role="menuitem" className="paridade-menu-item" onClick={() => { setAccountMenuOpen(false); void logout(); }}><LogOut size={15} />Sair</button>
@@ -693,7 +693,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
           {saveState !== "saved" && <i className="paridade-dirty-dot" aria-label="Alterações não salvas" />}Salvar
         </button>
         <div className="paridade-menu-wrap" data-abc-menu>
-          <button type="button" className="paridade-mini-btn" aria-label="Mais ações da página" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => { setAccountMenuOpen(false); setMenuOpen(v => !v); }}><MoreHorizontal size={17} /></button>
+          <button type="button" className="paridade-mini-btn" aria-label="Mais ações da página" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => { setAccountMenuOpen(false); setCatalogOpen(false); setMenuOpen(v => !v); }}><MoreHorizontal size={17} /></button>
           {menuOpen && <div className="paridade-menu" role="menu">
             <button type="button" role="menuitem" disabled={!canUndo} onClick={() => { setMenuOpen(false); undo(); }}><Undo2 size={14} />Desfazer</button>
             <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { setMenuOpen(false); redo(); }}><Redo2 size={14} />Refazer</button>
@@ -724,7 +724,8 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
               onEye: () => toggleToken(token),
               onDelete: () => void deleteToken(token) });
           })}
-          <button type="button" className="abc-add" aria-expanded={catalogOpen} onClick={() => setCatalogOpen(v => !v)}>
+          <div data-abc-menu>
+          <button type="button" className="abc-add" aria-expanded={catalogOpen} onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); setCatalogOpen(v => !v); }}>
             <Plus size={16} /> Adicionar bloco</button>
           {catalogOpen && <div className="abc-catalog">
             {blockCatalogTypes.map(type =>
@@ -733,6 +734,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
                 <span><strong>{type.label}</strong><small>{type.description}</small></span>
               </button>)}
           </div>}
+          </div>
           <div className="abc-list-label">Em toda a página</div>
           {abcRow({ key: "appearance", title: "Aparência", sub: "Paleta, fundo e botões", Icon: Palette,
             selected: selection.kind === "page" && selection.id === "appearance",
