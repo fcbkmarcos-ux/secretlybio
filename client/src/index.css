@@ -1462,3 +1462,16 @@ html:not(.dark) .abc-group-body{border-top-color:#e2e7ea}
 .qa-days{display:flex;gap:6px;flex-wrap:wrap}
 .qa-day{flex:1;min-width:44px;min-height:40px;border-radius:10px;border:1px solid var(--orion-line,#2b2f36);background:transparent;color:var(--orion-muted,#8a929c);font-weight:700;cursor:pointer}
 .qa-day.active{background:#0a3d2c;border-color:#10c98d;color:#bff0dc}
+/* Editor A/B/C: cabeçalhos fixos, cada coluna rola por dentro */
+@media (min-width:921px){
+  .abc-shell{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  .abc-topbar,.abc-page-head{flex:none;width:100%}
+  .abc-grid{flex:1;min-height:0;width:100%}
+  .abc-col-a,.abc-col-b,.abc-col-c{position:static;max-height:none;height:100%;display:flex;flex-direction:column;min-height:0}
+  .abc-col-head{flex:none}
+  .abc-col-body{flex:1;min-height:0;overflow-y:auto;padding-bottom:26px}
+  .abc-preview-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px}
+  .abc-preview-body .preview-frame-scroll{flex:1;min-height:0;overflow-y:auto}
+}
+.abc-row-text small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.abc-row-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, ArrowUpRight, BarChart3, Check, Copy, ExternalLink, Eye, EyeOff, Globe, GripVertical, Image as ImageIcon,
   LayoutDashboard, LayoutGrid, Link2, LogOut, Minus, Monitor, Moon, MoreHorizontal, Palette, Plus, Redo2, Settings,
@@ -21,6 +21,8 @@ import { LeadsPanel } from "@/components/presell/LeadsPanel";
 import { AbTestEditor, LeadCaptureEditor, ProtectionEditor, SeoEditor } from "@/components/presell/ConversionEditors";
 import { addBlockToConfig, blockCatalogTypes, blockTypeLabel, BlocksEditor, LinkBehaviorEditor } from "@/components/presell/BlocksEditor";
 import type { InspectorGroup } from "@/components/presell/CollectionEditors";
+import { ToggleControl } from "@/components/presell/EditorControls";
+import { sectionTitles } from "@/components/presell/editor-utils";
 import { toast as abcToast } from "sonner";
 
 const ProfileEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.ProfileEditor })));
@@ -150,12 +152,15 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [fitZoom, setFitZoom] = useState(zoom);
+  const [measured, setMeasured] = useState(!compact);
   const [contentHeight, setContentHeight] = useState(height);
   // No editor (compact) a prévia é limpa igual à Orion: a página preenche
   // a largura do painel (sem moldura de aparelho) e rola por dentro, então
   // avatar, nome, bio e botão aparecem de cara, sem corte lateral.
-  useEffect(() => {
-    if (!compact) { setFitZoom(zoom); return; }
+  // Mede antes da primeira pintura: a prévia nasce no tamanho certo,
+  // igual ao estado salvo, sem pulo depois de selecionar/alternar.
+  useLayoutEffect(() => {
+    if (!compact) { setFitZoom(zoom); setMeasured(true); return; }
     const box = scrollRef.current;
     if (!box) return;
     const measure = () => {
@@ -163,6 +168,7 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
       if (availW <= 0) return;
       const fit = Math.min(100, Math.floor(availW / width * 100));
       setFitZoom(Math.max(30, fit));
+      setMeasured(true);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -188,11 +194,15 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
     </div>}
     <div ref={scrollRef} className={`preview-frame-scroll ${compact ? "compact" : ""}`}
       onClickCapture={onSelectToken ? event => {
-        const el = (event.target as HTMLElement).closest("[data-block-token]");
+        const target = event.target as HTMLElement;
+        // Compartilhar, rodapé (Privacidade/Termos/Denunciar), modais e o
+        // formulário funcionam na prévia igual à página publicada.
+        if (target.closest(".pv-share, .paridade-rodape-publico, .paridade-modal-fundo, .pv-lead-form, .pv-lightbox")) return;
+        const el = target.closest("[data-block-token]");
         event.preventDefault(); event.stopPropagation();
         onSelectToken(el ? el.getAttribute("data-block-token") : null);
       } : undefined}>
-      <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, height: `${contentHeight * effectiveZoom / 100}px` }}>
+      <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, height: `${contentHeight * effectiveZoom / 100}px`, visibility: measured ? undefined : "hidden" }}>
         <div ref={contentRef} className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${effectiveZoom / 100})`, transformOrigin: "top left" }}>
           <div className={`preview-device preview-device-${mode}`}>
             {mode === "mobile" && <span className="preview-device-notch" aria-hidden="true" />}
@@ -236,6 +246,14 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [mobileTab, setMobileTab] = useState<"a" | "b" | "c">("b");
   const [catalogOpen, setCatalogOpen] = useState(false);
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const selectionKey = selection.kind === "token" ? selection.token
+    : selection.kind === "profile" ? "profile"
+    : selection.kind === "page" ? selection.id : selection.id;
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-abc-key="${CSS.escape(selectionKey)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selectionKey]);
   const section: SectionId = selection.kind === "profile" ? "profile"
     : selection.kind === "token" ? "content"
     : selection.kind === "page" ? selection.id
@@ -250,9 +268,9 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     setMobileTab("b");
     requestAnimationFrame(() => inspectorRef.current?.scrollTo({ top: 0 }));
   };
-  const [config, setConfigState] = useState<PresellConfig>(page.draftConfig);
+  const [config, setConfigState] = useState<PresellConfig>(() => normalizeCollectionIds(page.draftConfig));
   const configRef = useRef(config);
-  const lastSavedRef = useRef(JSON.stringify(page.draftConfig));
+  const lastSavedRef = useRef(JSON.stringify(normalizeCollectionIds(page.draftConfig)));
   const serverUpdatedAtRef = useRef(page.updatedAt);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const timelineRef = useRef<{ past: PresellConfig[]; future: PresellConfig[] }>({ past: [], future: [] });
@@ -264,6 +282,18 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const [previewVersion, setPreviewVersion] = useState<"draft" | "published">("draft");
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen && !accountMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setMenuOpen(false); setAccountMenuOpen(false); }
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (!(event.target as HTMLElement).closest("[data-abc-menu]")) { setMenuOpen(false); setAccountMenuOpen(false); }
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onPointer); };
+  }, [menuOpen, accountMenuOpen]);
   const [savedAt, setSavedAt] = useState<number | null>(() => {
     const time = toTime(page.updatedAt);
     return time > 0 ? time : null;
@@ -572,6 +602,17 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
         <ProfileEditor config={config} setConfig={setConfig} pageMeta={{ pageId: page.id, pageName: page.name, pageSlug: page.slug, customDomain: page.customDomain ?? null }} />
       </AbcGroup>
       <AbcGroup title="Aparência"><SocialsEditor config={config} setConfig={setConfig} /></AbcGroup>
+      <AbcGroup title="Comportamento">
+        <p className="field-help paridade-field-help">O que aparece do perfil na página. Desligar esconde sem apagar o conteúdo.</p>
+        {(["avatar", "name", "handle", "subtitle", "description", "socials", "status", "helper", "footer"] as const).map(key =>
+          <ToggleControl key={key} label={`Mostrar: ${sectionTitles[key]}`}
+            checked={config.layout.sectionVisibility[key] && config.profile.visibility[key]}
+            onChange={checked => setConfig(c => ({
+              ...c,
+              layout: { ...c.layout, sectionVisibility: { ...c.layout.sectionVisibility, [key]: checked } },
+              profile: { ...c.profile, visibility: { ...c.profile.visibility, [key]: checked } },
+            }))} />)}
+      </AbcGroup>
       <AbcGroup title="Avançado" open={false}>
         <ProfileAdvancedFields config={config} setConfig={setConfig} />
         <PhotosEditor pageId={page.id} config={config} setConfig={setConfig} images={images} />
@@ -600,7 +641,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     return <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /></>;
   };
   const abcRow = (opts: { key: string; title: string; sub: string; Icon: typeof User; selected: boolean; onSelect: () => void; grip?: boolean; hidden?: boolean; onEye?: () => void; onDelete?: () => void; dragIndex?: number }) =>
-    <div key={opts.key} role="button" tabIndex={0} aria-pressed={opts.selected}
+    <div key={opts.key} data-abc-key={opts.key} role="button" tabIndex={0} aria-pressed={opts.selected}
       className={`abc-row${opts.selected ? " abc-row-selected" : ""}${opts.hidden ? " abc-row-hidden" : ""}`}
       onClick={opts.onSelect}
       onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); opts.onSelect(); } }}
@@ -614,7 +655,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       } : undefined}>
       <span className={`abc-grip${opts.grip ? "" : " abc-grip-fixed"}`} aria-hidden="true"><GripVertical size={15} /></span>
       <span className="abc-row-icon"><opts.Icon size={17} /></span>
-      <span className="abc-row-text"><strong>{opts.title}</strong><small>{opts.sub}</small></span>
+      <span className="abc-row-text"><strong>{opts.title}</strong><small title={opts.sub}>{opts.sub}</small></span>
       {opts.onEye && <button type="button" className="abc-icon-btn" aria-label={opts.hidden ? `Mostrar ${opts.title} na página` : `Ocultar ${opts.title} da página`}
         title={opts.hidden ? "Mostrar na página" : "Ocultar da página"}
         onClick={event => { event.stopPropagation(); opts.onEye!(); }}>{opts.hidden ? <EyeOff size={17} /> : <Eye size={17} />}</button>}
@@ -629,8 +670,8 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       <div className="paridade-topbar-actions">
         <button type="button" className="paridade-theme-toggle" aria-label={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"} title={theme === "dark" ? "Tema claro" : "Tema escuro"} onClick={() => setMode(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
         <span className="paridade-saved-note" aria-live="polite">{saveState === "saved" && savedAt !== null ? `Salvo às ${new Date(savedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : stateMessage(saveState)}</span>
-        <div className="paridade-account">
-          <button type="button" className="paridade-account-avatar" aria-haspopup="menu" aria-expanded={accountMenuOpen} aria-label="Menu da conta" onClick={() => setAccountMenuOpen(value => !value)}>{initials(auth.user?.name)}<span className="paridade-account-dot" aria-hidden="true" /></button>
+        <div className="paridade-account" data-abc-menu>
+          <button type="button" className="paridade-account-avatar" aria-haspopup="menu" aria-expanded={accountMenuOpen} aria-label="Menu da conta" onClick={() => { setMenuOpen(false); setAccountMenuOpen(value => !value); }}>{initials(auth.user?.name)}<span className="paridade-account-dot" aria-hidden="true" /></button>
           {accountMenuOpen && <div className="paridade-menu paridade-account-menu" role="menu">
             <button type="button" role="menuitem" className="paridade-menu-item" disabled={page.status !== "published"} title={page.status !== "published" ? "Publique a página para ver no ar" : undefined} onClick={() => { setAccountMenuOpen(false); window.open(`/p/${page.slug}`, "_blank", "noopener,noreferrer"); }}><ArrowUpRight size={15} />Ver página pública</button>
             <button type="button" role="menuitem" className="paridade-menu-item" onClick={() => { setAccountMenuOpen(false); void logout(); }}><LogOut size={15} />Sair</button>
@@ -651,8 +692,8 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
         <button type="button" className="paridade-btn-primary paridade-save" onClick={() => void manualSave()}>
           {saveState !== "saved" && <i className="paridade-dirty-dot" aria-label="Alterações não salvas" />}Salvar
         </button>
-        <div className="paridade-menu-wrap">
-          <button type="button" className="paridade-mini-btn" aria-label="Mais ações da página" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(v => !v)}><MoreHorizontal size={17} /></button>
+        <div className="paridade-menu-wrap" data-abc-menu>
+          <button type="button" className="paridade-mini-btn" aria-label="Mais ações da página" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => { setAccountMenuOpen(false); setMenuOpen(v => !v); }}><MoreHorizontal size={17} /></button>
           {menuOpen && <div className="paridade-menu" role="menu">
             <button type="button" role="menuitem" disabled={!canUndo} onClick={() => { setMenuOpen(false); undo(); }}><Undo2 size={14} />Desfazer</button>
             <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { setMenuOpen(false); redo(); }}><Redo2 size={14} />Refazer</button>
@@ -671,7 +712,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       <section className="abc-col abc-col-a" aria-label="A — Componentes">
         <div className="abc-col-head"><span className="abc-letter">A</span>
           <div><h2>Componentes</h2><p>Na ordem em que aparecem na página</p></div></div>
-        <div className="abc-col-body">
+        <div className="abc-col-body" ref={listRef}>
           <div className="abc-list-label">Na página</div>
           {abcRow({ key: "profile", title: config.profile.name || "Perfil", sub: "Perfil · foto, nome, bio e redes", Icon: User,
             selected: selection.kind === "profile", onSelect: () => selectAbc({ kind: "profile" }) })}
