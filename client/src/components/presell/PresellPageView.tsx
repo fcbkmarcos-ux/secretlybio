@@ -547,16 +547,22 @@ function PublicBlocks({ config, utmSource, onlyId }: { config: PresellConfig; ut
   })}</section>;
 }
 
-function UnifiedBlocks({ config, opts }: { config: PresellConfig; opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean } }) {
-  if (!config.blockOrder?.length) return <PublicButtons config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} />;
+function UnifiedBlocks({ config, opts }: { config: PresellConfig; opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean; selectedToken?: string | null } }) {
+  if (!config.blockOrder?.length && !opts?.preview) return <PublicButtons config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} />;
   return <>{orderedBlockTokens(config).map(token => {
     const [kind, ...rest] = token.split(":"); const itemId = rest.join(":");
-    if (kind === "button") return <PublicButtons key={token} config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} onlyId={itemId} />;
-    if (kind === "highlight") return config.profile.visibility.highlights ? <PublicHighlights key={token} config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null;
-    return config.profile.visibility.blocks ? <PublicBlocks key={token} config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null;
+    const inner = kind === "button"
+      ? <PublicButtons config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} onlyId={itemId} />
+      : kind === "highlight"
+        ? (config.profile.visibility.highlights ? <PublicHighlights config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null)
+        : (config.profile.visibility.blocks ? <PublicBlocks config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null);
+    if (!opts?.preview) return <div key={token} style={{ display: "contents" }}>{inner}</div>;
+    // Na prévia do editor, cada bloco é clicável para selecionar no A/B.
+    return <div key={token} data-block-token={token} title="Clique para editar este bloco"
+      className={`pv-select-wrap${opts.selectedToken === token ? " pv-select-selected" : ""}`}>{inner}</div>;
   })}</>;
 }
-function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }): ReactNode {
+function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean; selectedToken?: string | null }): ReactNode {
   const profile = config.profile;
   const independentBadge = id === "status" && profile.visibility.badge && Boolean(profile.badge.trim());
   if (!isSectionVisible(config, id) && id !== "name" && !independentBadge) return null;
@@ -589,8 +595,8 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
     case "socials": return profile.visibility.socials ? <PublicSocials key={id} config={config} utmSource={opts?.utmSource} /> : null;
     case "buttons": return profile.visibility.buttons ? <UnifiedBlocks key={id} config={config} opts={opts} /> : null;
     case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;
-    case "highlights": return config.blockOrder?.length ? null : profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
-    case "blocks": return config.blockOrder?.length ? null : profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "highlights": return config.blockOrder?.length || opts?.preview ? null : profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "blocks": return config.blockOrder?.length || opts?.preview ? null : profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
     case "footer": {
       const footerText = profile.footer.trim();
       const isDefault = !footerText || footerText === "Feito com intenção" || /feito com LinkMach|LinkMach · MachBox/i.test(footerText);
@@ -662,7 +668,7 @@ function ShareSheet({ slug, name }: { slug?: string; name: string }) {
   </div>;
 }
 
-export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
+export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false, selectedToken }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean; selectedToken?: string | null }) {
   useGoogleFonts([config.appearance.nameFontFamily, config.appearance.fontFamily]);
   // PONTO DE INTEGRAÇÃO (frente A): a ordem das seções vem de
   // config.layout.sectionOrder. Hoje botões, destaques e blocos renderizam
@@ -672,7 +678,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
   // única de itens — que ela entra, sem mexer no shell/fundo/compartilhar.
   const order = config.layout.sectionOrder.includes("blocks") ? config.layout.sectionOrder
     : [...config.layout.sectionOrder.filter(id => id !== "footer"), "blocks" as const, ...(config.layout.sectionOrder.includes("footer") ? ["footer" as const] : [])];
-  const orderedSections = order.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError, preview }));
+  const orderedSections = order.map(id => renderSection(id, config, { utmSource, abVariant, slug, leadSubmitted, leadError, preview, selectedToken }));
   const whatsapp = whatsappTarget(config);
   // Página pública de verdade (não a prévia do editor): o fundo da página
   // preenche a tela toda nos dois temas do painel — sem laterais brancas

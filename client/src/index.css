@@ -1349,3 +1349,74 @@ html.dark .molde-model-card,html.light .molde-model-card{background:transparent!
 .fundo-video-preview{width:100%;max-height:320px;object-fit:contain;background:#000;border-radius:14px}
 .fundo-video-acoes{display:flex;gap:10px;align-items:center}
 .fundo-video-excluir{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;border:1px solid var(--orion-line,#ffffff2a);background:transparent;color:inherit;cursor:pointer}
+
+/* ===== Editor A/B/C (mockup aprovado 2026-12-31): A lista, B inspector, C prévia ===== */
+.abc-shell{min-height:100dvh;background:#101214;color:#f2f4f3}
+html:not(.dark) .abc-shell{background:#eceff1;color:#14161a}
+.abc-topbar,.abc-page-head{max-width:1560px;margin:0 auto}
+.abc-grid{display:grid;grid-template-columns:302px minmax(0,1fr) 392px;gap:14px;padding:6px 14px 18px;align-items:start;max-width:1560px;margin:0 auto}
+.abc-col{background:#17191c;border:1px solid #2b2f36;border-radius:18px;overflow:hidden}
+html:not(.dark) .abc-col{background:#fff;border-color:#d5dade}
+.abc-col-a,.abc-col-b{position:sticky;top:12px;max-height:calc(100dvh - 24px);display:flex;flex-direction:column}
+.abc-col-c{position:sticky;top:12px}
+.abc-col-head{display:flex;align-items:center;gap:9px;padding:13px 15px 11px;border-bottom:1px solid #2b2f36}
+html:not(.dark) .abc-col-head{border-bottom-color:#e2e7ea}
+.abc-letter{width:24px;height:24px;border-radius:7px;background:#10c98d;color:#06231a;font-weight:800;display:grid;place-items:center;font-size:13px;flex:none}
+.abc-col-head h2{font-size:14px;margin:0;font-weight:800}
+.abc-col-head p{margin:0;color:#767e89;font-size:11.5px}
+.abc-col-body{padding:12px;overflow-y:auto;scrollbar-width:thin}
+.abc-list-label{font-size:11px;font-weight:800;letter-spacing:.09em;color:#767e89;text-transform:uppercase;margin:14px 4px 7px}
+.abc-list-label:first-child{margin-top:2px}
+.abc-row{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:#1d2024;border:1px solid #2b2f36;border-radius:12px;padding:8px;margin-bottom:7px;min-height:54px;cursor:pointer;color:inherit}
+html:not(.dark) .abc-row{background:#f4f6f7;border-color:#dde3e7}
+.abc-row:hover{border-color:#363b44}
+.abc-row-selected{border-color:#10c98d;background:#16241e;box-shadow:inset 0 0 0 1px #10c98d}
+html:not(.dark) .abc-row-selected{background:#e2f5ec}
+.abc-row-hidden{opacity:.45}
+.abc-grip{flex:none;width:20px;height:38px;display:grid;place-items:center;color:#767e89;cursor:grab}
+.abc-grip-fixed{cursor:default;opacity:.35}
+.abc-row-icon{flex:none;width:32px;height:32px;border-radius:10px;background:#23262b;display:grid;place-items:center;color:#a7adb5}
+html:not(.dark) .abc-row-icon{background:#e6ebee;color:#4c565f}
+.abc-row-selected .abc-row-icon{background:#0a3d2c;color:#10c98d}
+.abc-row-text{flex:1;min-width:0}
+.abc-row-text strong{display:block;font-weight:700;font-size:13.5px;overflow-wrap:anywhere}
+.abc-row-text small{display:block;color:#767e89;font-size:11.5px;overflow-wrap:anywhere}
+.abc-icon-btn{flex:none;width:32px;height:36px;border-radius:9px;border:1px solid transparent;background:transparent;color:#a7adb5;display:grid;place-items:center;cursor:pointer}
+.abc-icon-btn:hover{background:#23262b;color:#f2f4f3}
+html:not(.dark) .abc-icon-btn:hover{background:#e6ebee;color:#14161a}
+.abc-icon-danger:hover{color:#f26d6d}
+.abc-add{width:100%;min-height:46px;border:1.5px dashed #363b44;background:transparent;border-radius:12px;color:#a7adb5;font-weight:700;margin-top:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}
+.abc-add:hover{border-color:#10c98d;color:#10c98d}
+.abc-catalog{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.abc-catalog-item{display:flex;gap:9px;align-items:center;text-align:left;background:#1d2024;border:1px solid #2b2f36;border-radius:12px;padding:10px;min-height:52px;color:inherit;cursor:pointer}
+html:not(.dark) .abc-catalog-item{background:#f4f6f7;border-color:#dde3e7}
+.abc-catalog-item:hover{border-color:#10c98d}
+.abc-catalog-item strong{display:block;font-size:13px}
+.abc-catalog-item small{display:block;color:#767e89;font-size:11px;line-height:1.35}
+.abc-hint{color:#767e89;font-size:11.5px;margin:10px 4px 2px;line-height:1.5}
+.abc-inspector-head{padding:2px 2px 12px}
+.abc-inspector-head h3{margin:0;font-size:16px;font-weight:800;overflow-wrap:anywhere}
+.abc-inspector-head p{margin:0;color:#767e89;font-size:12px}
+.abc-group{border:1px solid #2b2f36;border-radius:14px;margin-bottom:10px;background:#1d2024;overflow:hidden}
+html:not(.dark) .abc-group{background:#f8fafb;border-color:#dde3e7}
+.abc-group>summary{padding:12px 14px;font-weight:800;font-size:13px;cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}
+.abc-group>summary::-webkit-details-marker{display:none}
+.abc-group>summary::after{content:"▾";margin-left:auto;color:#767e89}
+.abc-group:not([open])>summary::after{transform:rotate(-90deg)}
+.abc-group-body{padding:2px 14px 14px;border-top:1px solid #2b2f36}
+html:not(.dark) .abc-group-body{border-top-color:#e2e7ea}
+.abc-preview-body{padding:10px}
+.abc-mobile-tabs{display:none;padding:0 14px 10px;gap:6px;max-width:1560px;margin:0 auto}
+.abc-mobile-tabs button{flex:1;min-height:40px;border-radius:10px;border:1px solid #2b2f36;background:#17191c;color:#a7adb5;font-weight:700;cursor:pointer}
+.abc-mobile-tabs button.active{background:#0a3d2c;color:#bff0dc;border-color:#10c98d}
+.pv-select-wrap{width:100%;display:flex;flex-direction:column;align-items:stretch;cursor:pointer;border-radius:18px}
+.pv-select-wrap:hover{outline:1.5px dashed rgba(16,201,141,.65);outline-offset:3px}
+.pv-select-selected{outline:2px solid #10c98d;outline-offset:3px}
+@media (max-width:1180px){.abc-grid{grid-template-columns:272px minmax(0,1fr) 350px}}
+@media (max-width:920px){
+  .abc-mobile-tabs{display:flex}
+  .abc-grid{grid-template-columns:minmax(0,1fr);padding:2px 12px 22px}
+  .abc-col-a,.abc-col-b,.abc-col-c{position:static;max-height:none;display:none}
+  .abc-grid[data-mobile-tab="a"] .abc-col-a,.abc-grid[data-mobile-tab="b"] .abc-col-b,.abc-grid[data-mobile-tab="c"] .abc-col-c{display:flex;flex-direction:column}
+  .abc-col-body{overflow:visible}
+}
