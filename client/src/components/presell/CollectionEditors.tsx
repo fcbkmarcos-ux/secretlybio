@@ -202,6 +202,37 @@ const destinationOptions: Array<{ value: PresellButton["destinationType"]; label
 ];
 
 export type InspectorGroup = "conteudo" | "aparencia" | "comportamento" | "avancado";
+
+/**
+ * Trocar o destino do botão nunca apaga o endereço já digitado: cada
+ * destino guarda seu campo e, ao trocar, o valor é derivado do campo
+ * anterior quando o novo está vazio (Link t.me/x → Telegram @x e volta).
+ */
+export function destinationSwitchPatch(item: PresellButton, next: PresellButton["destinationType"]): Partial<PresellButton> {
+  const patch: Partial<PresellButton> = { destinationType: next };
+  const url = item.url.trim();
+  if (next === "telegram" && !item.telegramUsername.trim()) {
+    const m = /^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/(@?[A-Za-z0-9_]{3,64})/i.exec(url);
+    if (m) patch.telegramUsername = m[1].startsWith("@") ? m[1] : `@${m[1]}`;
+  }
+  if (next === "whatsapp" && !item.whatsappNumber.trim()) {
+    const m = /(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=)(\d{8,15})/i.exec(url);
+    if (m) patch.whatsappNumber = m[1];
+  }
+  if (next === "email" && !item.emailAddress.trim() && url.toLowerCase().startsWith("mailto:")) {
+    patch.emailAddress = url.slice(7).split("?")[0];
+  }
+  if (next === "phone" && !item.phoneNumber.trim() && url.toLowerCase().startsWith("tel:")) {
+    patch.phoneNumber = url.slice(4);
+  }
+  if (next === "link" && !url) {
+    if (item.telegramUsername.trim()) patch.url = `https://t.me/${item.telegramUsername.trim().replace(/^@/, "")}`;
+    else if (item.whatsappNumber.replace(/\D/g, "").length >= 8) patch.url = `https://wa.me/${item.whatsappNumber.replace(/\D/g, "")}`;
+    else if (item.emailAddress.trim()) patch.url = `mailto:${item.emailAddress.trim()}`;
+    else if (item.phoneNumber.trim()) patch.url = `tel:${item.phoneNumber.trim()}`;
+  }
+  return patch;
+}
 export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId, group }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean; onlyId?: string; group?: InspectorGroup }) {
   const show = (g: InspectorGroup) => !group || group === g;
   const confirm = useConfirm();
@@ -248,7 +279,7 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId, grou
               {destinationOptions.map(({ value, label, Icon: DestIcon }) =>
                 <button type="button" key={value} aria-pressed={item.destinationType === value}
                   className={`paridade-dest ${item.destinationType === value ? "active" : ""}`}
-                  onClick={() => update(item.id, { destinationType: value })}><DestIcon size={20} /><span>{label}</span></button>)}
+                  onClick={() => update(item.id, destinationSwitchPatch(item, value))}><DestIcon size={20} /><span>{label}</span></button>)}
             </div>
             {(item.destinationType === "robot" || item.destinationType === "checkout") &&
               <p className="field-help paridade-field-help">Este botão veio de uma versão antiga. O link salvo continua abrindo; escolha um destino acima para atualizar.</p>}
@@ -292,6 +323,8 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId, grou
             </div>
             {item.layout === "card" && <RangeField label="Borrar a foto" value={item.cardBlur ?? 0} min={0} max={100} step={5} unit="%" onChange={cardBlur => update(item.id, { cardBlur })} />}
             {item.layout === "card" && <Field label="URL da foto do card" value={item.imageUrl} maxLength={2048} placeholder="https://..." onChange={imageUrl => update(item.id, { imageUrl })} help="Foto grande em cima do texto." />}
+            {item.layout === "card" && !item.imageUrl.trim() &&
+              <p className="field-help paridade-field-help" role="alert">⚠️ Envie uma foto: sem foto, o card mostra só a área vazia em cima do texto.</p>}
             <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "heartbeat", label: "Batida de coração" }, { value: "jump", label: "Pular" }, { value: "shake", label: "Tremer" }, { value: "bounce", label: "Balançar" }, { value: "glowPulse", label: "Brilho pulsando" }, { value: "shine", label: "Brilho passando" }]} onChange={animation => updateStyle(item.id, { animation })} />
             <small className="field-help paridade-field-help">Um movimento que chama o olho, com pausa entre uma vez e outra</small>
           </div>
@@ -496,7 +529,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         {show("avancado") && <>
         <details className="style-details" open={Boolean(group)}><summary>Formato, imagem e textos</summary>
           <div className="editor-fields-grid compact-fields">
-            <SelectField label="Formato" value={item.shape} options={[{ value: "card", label: "Cartão" }, { value: "wide", label: "Largo" }, { value: "square", label: "Quadrado" }]} onChange={shape => update(item.id, { shape })} />
+            <SelectField label="Formato" value={item.shape} options={[{ value: "card", label: "Cartão (altura escolhida)" }, { value: "wide", label: "Largo (16:9)" }, { value: "square", label: "Quadrado (1:1)" }]} onChange={shape => update(item.id, { shape })} help={item.shape === "card" ? undefined : "Neste formato a proporção manda: a altura do destaque não se aplica."} />
             {item.shape === "square" ? <p className="field-help">Proporção fixa: 1:1.</p> : <><SelectField label="Proporção" value={item.aspectRatio} options={[{ value: "1:1", label: "1:1 · Quadrado" }, { value: "4:5", label: "4:5 · Retrato" }, { value: "3:4", label: "3:4 · Retrato" }, { value: "9:16", label: "9:16 · Stories" }, { value: "2:3", label: "2:3 · Vertical" }, { value: "4:3", label: "4:3 · Paisagem" }, { value: "3:2", label: "3:2" }, { value: "16:9", label: "16:9 · Paisagem" }, { value: "custom", label: "Personalizado" }, { value: "auto", label: "Usar layout" }]} onChange={aspectRatio => update(item.id, { aspectRatio })} />{item.aspectRatio === "custom" && <RangeField label="Proporção personalizada" value={item.customAspectRatio} min={0.25} max={4} step={0.01} onChange={customAspectRatio => update(item.id, { customAspectRatio })} unit=":1" />}</>}
             <ToggleControl label="Herdar cor global dos destaques" checked={item.inheritGlobalBorderColor} onChange={inheritGlobalBorderColor => update(item.id, { inheritGlobalBorderColor })} />
             {!item.inheritGlobalBorderColor && <ColorField label="Cor da borda" value={item.borderColor} onChange={borderColor => update(item.id, { borderColor })} />}

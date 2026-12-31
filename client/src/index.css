@@ -1444,3 +1444,17 @@ html:not(.dark) .abc-group-body{border-top-color:#e2e7ea}
 /* Cartões de estilo: rótulo quebra em vez de cortar */
 .molde-opt strong,.molde-opt small{display:block;overflow-wrap:anywhere;line-height:1.25}
 .button-option-card{min-width:0}
+/* Contador do campo com espaço e alinhado à direita */
+.paridade-emoji-field .paridade-field-label{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.paridade-count{font-style:normal;font-weight:600;color:var(--orion-muted,#8a929c);flex:none;margin-left:10px}
+/* Card de interruptor: conteúdo (slider) embaixo, largura cheia */
+.paridade-switch-card{flex-direction:column;align-items:stretch}
+.paridade-switch-card .range-field{width:100%;margin-top:12px}
+.range-field>span{gap:12px}
+.range-field output{flex:none;margin-left:12px;white-space:nowrap}
+/* Posição X/Y/Rotação: grade legível, sem espremer */
+.media-range-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.media-range-row>.range-field{min-width:0}
+/* Interruptor: bolinha à esquerda desligado, à direita ligado */
+.toggle{justify-content:flex-start!important}
+.toggle i{margin:0!important;flex:none}

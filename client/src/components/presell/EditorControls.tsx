@@ -29,7 +29,7 @@ export function Field({
   };
   return <label className="field molde-field">
     <span style={{ color: "var(--orion-ink)" }}>{label}</span>
-    {multiline ? <textarea {...common} rows={4} /> : <input {...common} type={type} />}
+    {multiline ? <textarea {...common} rows={4} autoComplete="off" /> : <input {...common} type={type} autoComplete={type === "password" ? "new-password" : "off"} autoCorrect="off" spellCheck={false} />}
     {help && <small className="field-help" style={{ color: "var(--orion-muted)" }}>{help}</small>}
   </label>;
 }
@@ -72,9 +72,9 @@ export function ToggleControl({ label, help, extraHelp, checked, onChange, varia
 }) {
   const control = <button type="button" role="switch" aria-checked={checked} aria-label={label}
     className={`toggle paridade-switch molde-switch ${checked ? "on" : ""}`}
-    style={{ width: 46, height: 26, flex: "0 0 46px", padding: 3, borderRadius: 999, background: checked ? "var(--paridade-accent,#5b3df5)" : undefined }}
+    style={{ width: 46, height: 26, flex: "0 0 46px", padding: 3, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "flex-start", background: checked ? "var(--paridade-accent,#5b3df5)" : undefined }}
     onClick={() => onChange(!checked)}>
-    <i style={{ width: 20, height: 20, transform: checked ? "translateX(20px)" : "none", background: "#fff" }} />
+    <i style={{ width: 20, height: 20, flex: "none", margin: 0, transform: checked ? "translateX(20px)" : "translateX(0px)", background: "#fff" }} />
   </button>;
   if (variant === "bare") return control;
   if (variant === "card") return <div className="paridade-switch-card molde-switch-card" style={{ borderColor: "var(--orion-line)" }}>
@@ -112,7 +112,7 @@ export function RangeField({
   unit?: string;
 }) {
   const snapped = Math.min(max, Math.max(min, Math.round((value - min) / step) * step + min));
-  const shown = Number.isInteger(step) ? snapped : Number(snapped.toFixed(2));
+  const shown = Number.isInteger(step) ? String(snapped) : snapped.toFixed(2).replace(".", ",");
   return <label className="range-field">
     <span>{label}<output aria-live="polite">{shown}{unit}</output></span>
     <input aria-label={label} type="range" min={min} max={max} step={step} value={snapped} onChange={event => onChange(Number(event.target.value))} />
@@ -185,8 +185,8 @@ export function EmojiField({ label, value, maxLength, placeholder, help, multili
     <span className="paridade-field-label">{label}{showCount && <em className="paridade-count">{value.length}/{maxLength}</em>}</span>
     <div className="paridade-emoji-input">
       {multiline
-        ? <textarea value={value} maxLength={maxLength} placeholder={placeholder} rows={3} onChange={event => onChange(event.target.value)} />
-        : <input value={value} maxLength={maxLength} placeholder={placeholder} onChange={event => onChange(event.target.value)} />}
+        ? <textarea value={value} maxLength={maxLength} placeholder={placeholder} rows={3} autoComplete="off" onChange={event => onChange(event.target.value)} />
+        : <input value={value} maxLength={maxLength} placeholder={placeholder} autoComplete="off" autoCorrect="off" spellCheck={false} onChange={event => onChange(event.target.value)} />}
       <button type="button" className="paridade-emoji-btn" aria-label="Inserir emoji" aria-expanded={open} onClick={() => setOpen(v => !v)}>☺</button>
     </div>
     {open && <div className="paridade-emoji-picker">{emojiChoices.map(emoji =>
