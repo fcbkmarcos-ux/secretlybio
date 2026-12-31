@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { createDefaultPresellConfig, type PresellConfig } from "@shared/presell";
+import { createDefaultPresellConfig, createTemplateConfig, type PresellConfig } from "@shared/presell";
 import { PresellPageView } from "./PresellPageView";
 
 afterEach(() => {
@@ -92,5 +92,56 @@ describe("LinkMach: toques da página pública", () => {
     const config: PresellConfig = { ...base, buttons: [{ id: "b1", internalName: "Teste", title: "Teste", description: "", url: "https://example.com", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "none", iconMode: "none", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "left", cardBlur: 0, enabled: false, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5, style: { backgroundType: "solid", backgroundColor: "#ffffff", gradientStart: "#ffffff", gradientEnd: "#ffffff", textColor: "#111111", width: "full", height: 56, fontSize: 15, fontWeight: 700, borderRadius: 14, borderColor: "#ffffff", borderWidth: 0, shadow: 0, glow: 0, animation: "none", marginTop: 0, marginBottom: 0 } }] };
     render(<PresellPageView config={config} standalone slug="teste" />);
     expect(screen.queryByRole("link", { name: /Teste/ })).toBeNull();
+  });
+});
+
+describe("QA 2026-12-31: destaque, selos e prévia", () => {
+  function configWithHighlight(patch: Record<string, unknown> = {}): PresellConfig {
+    const base = createTemplateConfig("infoproduct");
+    const highlight = { ...base.highlights[0], id: "h1", title: "previas", description: "veja tudo aqui", imageUrl: "https://example.com/foto.jpg", enabled: true, visible: true, blurred: false, imageZoom: 0.7, imagePositionX: 90, ...patch } as PresellConfig["highlights"][number];
+    return { ...base, highlights: [highlight], blockOrder: ["highlight:h1"] };
+  }
+
+  it("sem ofuscar: foto preenche o card (zoom < 1 não encolhe), título dentro do card", () => {
+    const { container } = render(<PresellPageView config={configWithHighlight()} standalone preview />);
+    const media = container.querySelector(".pv-hero-media-open");
+    expect(media).toBeTruthy();
+    const img = media!.querySelector("img") as HTMLImageElement;
+    expect(img.style.transform).toContain("scale(1)");
+    expect(img.style.transform).not.toContain("translate");
+    expect(media!.querySelector(".pv-hero-open-copy strong")?.textContent).toBe("previas");
+    expect(container.querySelector(".pv-hero-copy")).toBeNull();
+  });
+
+  it("formato Largo vale: proporção 16/9 em vez da altura salva", () => {
+    const { container } = render(<PresellPageView config={configWithHighlight({ shape: "wide", cardHeight: 480 })} standalone preview />);
+    const media = container.querySelector(".pv-hero-media-open") as HTMLElement;
+    expect(media.style.aspectRatio).toBe("16 / 9");
+  });
+
+  it("selo de verificado com cor clara tem check escuro legível", async () => {
+    const { readableOn } = await import("./PresellPageView");
+    expect(readableOn("#ffffff")).toBe("#111111");
+    expect(readableOn("#111111")).toBe("#ffffff");
+    const base = configWithHighlight();
+    const config: PresellConfig = { ...base, profile: { ...base.profile, name: "dex", showVerified: true }, appearance: { ...base.appearance, verifiedColor: "#ffffff" } };
+    const { container } = render(<PresellPageView config={config} standalone preview />);
+    const badge = container.querySelector(".pv-verified") as HTMLElement;
+    expect(badge.textContent).toBe("✓");
+    expect(["#111111", "rgb(17, 17, 17)"]).toContain(badge.style.color);
+  });
+
+  it("destaque oculto na prévia vira aviso clicável, não contorno vazio", () => {
+    const { container } = render(<PresellPageView config={configWithHighlight({ enabled: false })} standalone preview selectedToken="highlight:h1" />);
+    expect(container.querySelector(".pv-hidden-placeholder")?.textContent).toContain("oculto");
+    expect(container.querySelector(".pv-hero")).toBeNull();
+  });
+
+  it("botão Card sem foto mostra área do card na prévia pedindo a foto", () => {
+    const base = createTemplateConfig("profile");
+    const button = { ...base.buttons[0], id: "b1", title: "seu acesso aqui", url: "https://t.me/exemplo", layout: "card" as const, imageUrl: "", enabled: true, visible: true };
+    const config: PresellConfig = { ...base, buttons: [button], blockOrder: ["button:b1"] };
+    const { container } = render(<PresellPageView config={config} standalone preview />);
+    expect(container.querySelector(".pv-button-card-empty")?.textContent).toContain("Envie uma foto");
   });
 });

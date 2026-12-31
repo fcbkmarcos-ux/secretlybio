@@ -357,13 +357,13 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
     {tab === "header" && <Group title="Cabeçalho" description="Onde a foto, o nome e as redes ficam no topo da página.">
       <div className="molde-head-layout">
         <ButtonOptionGroup title="Layout" columns={4} value={appearance.headerLayout} options={[
-          { value: "classic-minimal", label: "Clássico", hint: "Clássico", previewClass: "header-classic-minimal" },
-          { value: "inline-minimal", label: "Em linha", hint: "Em linha", previewClass: "header-inline-minimal" },
-          { value: "cover-minimal", label: "Capa", hint: "Capa", previewClass: "header-cover-minimal" },
-          { value: "band", label: "Faixa", hint: "Faixa", previewClass: "header-band" },
-          { value: "portrait", label: "Retrato", hint: "Retrato", previewClass: "header-portrait" },
-          { value: "name-on-photo", label: "Nome na foto", hint: "Retrato", previewClass: "header-name-on-photo" },
-          { value: "name-above", label: "Nome acima", hint: "Retrato", previewClass: "header-name-above" },
+          { value: "classic-minimal", label: "Clássico", hint: "Foto e nome no centro", previewClass: "header-classic-minimal" },
+          { value: "inline-minimal", label: "Em linha", hint: "Foto à esquerda, nome ao lado", previewClass: "header-inline-minimal" },
+          { value: "cover-minimal", label: "Capa", hint: "Foto grande no topo", previewClass: "header-cover-minimal" },
+          { value: "band", label: "Faixa", hint: "Faixa atrás da foto", previewClass: "header-band" },
+          { value: "portrait", label: "Retrato", hint: "Foto alta e grande", previewClass: "header-portrait" },
+          { value: "name-on-photo", label: "Nome na foto", hint: "Nome sobre a foto", previewClass: "header-name-on-photo" },
+          { value: "name-above", label: "Nome acima", hint: "Nome antes da foto", previewClass: "header-name-above" },
         ]} onChange={headerLayout => update("headerLayout", headerLayout)} />
         <details className="paridade-avancado molde-avancado"><summary>Avançado — formato da foto</summary><ButtonOptionGroup title="Formato da foto" value={config.profile.avatar.shape} options={[
           { value: "circle", label: "Círculo", previewClass: "photo-circle" },
@@ -420,7 +420,7 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <ButtonOptionGroup title="Preenchimento" value={appearance.buttonFill} options={[
           { value: "solid", label: "Sólido", previewClass: "fill-solid" },
           { value: "outline", label: "Contorno", previewClass: "fill-outline" },
-          { value: "glass", label: "Vidro (transparente)", previewClass: "fill-glass" },
+          { value: "glass", label: "Vidro", hint: "transparente", previewClass: "fill-glass" },
         ]} onChange={buttonFill => setConfig(current => ({ ...current, appearance: { ...current.appearance, buttonFill, buttonShape: buttonFill === "outline" ? "outline" : buttonFill === "glass" ? "glass" : current.appearance.buttonCornerRadius === 999 ? "pill" : current.appearance.buttonCornerRadius === 0 ? "square" : "rounded" } }))} />
         <ButtonOptionGroup title="Borda" value={appearance.buttonBorderStyle} options={[
           { value: "smooth", label: "Lisa", previewClass: "border-smooth" },

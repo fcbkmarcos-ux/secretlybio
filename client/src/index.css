@@ -156,7 +156,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:va
 .live-preview-heading .eyebrow{color:var(--lm-strong)}
 
 /* Página pública: botões grandes e óbvios (Linktree) */
-.public-page .pv-button{min-height:64px!important;border-radius:16px!important;padding:14px 18px!important}
+.public-page .pv-button{min-height:64px!important;padding:14px 18px}
 .public-page .pv-button .pv-button-copy strong{font-size:16px}
 .public-page .pv-button .pv-button-copy small{opacity:.75}
 /* Card principal de destaque (Stan) */
@@ -1420,3 +1420,27 @@ html:not(.dark) .abc-group-body{border-top-color:#e2e7ea}
   .abc-grid[data-mobile-tab="a"] .abc-col-a,.abc-grid[data-mobile-tab="b"] .abc-col-b,.abc-grid[data-mobile-tab="c"] .abc-col-c{display:flex;flex-direction:column}
   .abc-col-body{overflow:visible}
 }
+
+/* ===== Correções QA 2026-12-31 ===== */
+/* Destaque sem ofuscar: foto preenche o card, sem fundo verde vazio */
+.pv-hero-media-open{aspect-ratio:auto;overflow:hidden;background:#111;border-radius:18px}
+.pv-hero-media-open img,.pv-hero-media-open video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pv-hero-open-copy{position:absolute;left:16px;right:16px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:4px;color:#fff;text-align:left;pointer-events:none}
+.pv-hero-open-copy small{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.9;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.pv-hero-open-copy strong{font-size:21px;font-weight:800;line-height:1.2;text-shadow:0 1px 8px rgba(0,0,0,.85);overflow-wrap:anywhere}
+.pv-hero-open-copy>span{font-size:13.5px;line-height:1.4;opacity:.92;text-shadow:0 1px 6px rgba(0,0,0,.85);overflow-wrap:anywhere}
+.pv-hero-open-cta{margin-top:8px;align-self:flex-start;padding:9px 16px;border-radius:99px;background:#fff;color:#111;font-weight:800;font-size:14px;opacity:1!important;text-shadow:none!important}
+/* Selo DESTAQUE do botão dentro do botão (não cortado no topo) */
+.public-page .pv-button .pv-featured-badge{top:8px;right:12px;background:#111;color:#fff;border:1px solid rgba(255,255,255,.55);z-index:2}
+.public-page .pv-button .pv-auto-click{top:8px;left:12px;z-index:2}
+/* Card de botão: foto colada nas bordas; sem foto, área visível */
+.public-page .pv-button-layout-card{padding:0;overflow:hidden}
+.pv-button-card-empty{display:grid;place-items:center;height:170px;background:linear-gradient(135deg,#26262b,#17171c);color:#a7adb5;font-size:13px;font-weight:650}
+/* Item oculto na prévia: aviso clicável em vez de contorno vazio */
+.pv-hidden-placeholder{display:block;width:100%;padding:16px;border:1.5px dashed rgba(16,201,141,.55);border-radius:14px;color:#8a929c;font-size:12.5px;font-weight:650;text-align:center;background:rgba(16,201,141,.06)}
+/* Cabeçalho em linha: nome ao lado da foto, alinhado à esquerda */
+.pv-header-inline-minimal h1,.pv-header-inline-minimal .handle,.pv-header-inline-minimal .pv-subtitle,.pv-header-inline-minimal .bio{text-align:left!important;justify-self:start}
+.pv-header-inline-minimal .pv-avatar-area{align-self:center!important;justify-self:start}
+/* Cartões de estilo: rótulo quebra em vez de cortar */
+.molde-opt strong,.molde-opt small{display:block;overflow-wrap:anywhere;line-height:1.25}
+.button-option-card{min-width:0}

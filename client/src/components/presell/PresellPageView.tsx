@@ -77,6 +77,32 @@ function cssUrl(raw: string): string {
   return `url(${JSON.stringify(new URL(safe).href)})`;
 }
 
+/** Luminância relativa (WCAG) de uma cor #rrggbb; NaN se não for hex. */
+export function hexLuminance(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return Number.NaN;
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255)
+    .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** Cor de texto legível sobre um fundo: preto ou branco, o de maior contraste. */
+export function readableOn(background: string): string {
+  const lum = hexLuminance(background);
+  if (Number.isNaN(lum)) return "#fff";
+  const contrastWhite = 1.05 / (lum + 0.05);
+  const contrastBlack = (lum + 0.05) / 0.05;
+  return contrastBlack > contrastWhite ? "#111111" : "#ffffff";
+}
+/**
+ * Transform da foto do destaque: a foto sempre preenche o card.
+ * Zoom menor que 1 e translate de posição encolhiam/deslocavam a foto e
+ * expunham o fundo do card (verde sólido) — a posição já é aplicada via
+ * objectPosition, então aqui só entra zoom >= 1, rotação e espelho.
+ */
+export function highlightImageTransform(item: { imageZoom: number; imageRotation: number; imageFlipX: boolean; imageFlipY: boolean }): string {
+  return `scale(${Math.max(1, item.imageZoom)}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`;
+}
+
 function textStyle(style: TextStyle): CSSProperties {
   return {
     color: style.inheritGlobalColor ? "var(--pv-global-text-color)" : style.color,
@@ -162,12 +188,12 @@ function SocialLogo({ network, size }: { network: SocialBrand; size: number }) {
   return <Link2 size={size} aria-hidden="true" />;
 }
 
-function ButtonContent({ config, item }: { config: PresellConfig; item: PresellConfig["buttons"][number] }) {
+function ButtonContent({ config, item, textColorOverride }: { config: PresellConfig; item: PresellConfig["buttons"][number]; textColorOverride?: string }) {
   const Icon = actionIcons[item.icon];
   const NetworkIcon = buttonNetworkIcons[item.iconNetwork];
   const titleStyle: TextStyle = {
     ...config.textStyles.buttonTitle,
-    color: item.inheritGlobalBackground ? config.appearance.buttonTextColor : item.style.textColor,
+    color: textColorOverride ?? (item.inheritGlobalBackground ? config.appearance.buttonTextColor : item.style.textColor),
     fontSize: item.style.fontSize,
     fontWeight: item.style.fontWeight,
   };
@@ -264,7 +290,18 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
       const background = isMain
         ? ab.variantBBackgroundColor
         : item.featured ? (style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor) : item.inheritGlobalBackground ? config.appearance.buttonColor : style.backgroundType === "gradient" ? `linear-gradient(110deg, ${style.gradientStart}, ${style.gradientEnd})` : style.backgroundColor;
-      const textColor = isMain ? ab.variantBTextColor : item.featured || !item.inheritGlobalBackground ? style.textColor : config.appearance.buttonTextColor;
+      const baseTextColor = isMain ? ab.variantBTextColor : item.featured || !item.inheritGlobalBackground ? style.textColor : config.appearance.buttonTextColor;
+      // Em destaque sobre degradê/cor clara, texto branco some: se o
+      // contraste do texto salvo com o fundo for baixo, usa preto/branco
+      // legível (só na exibição; a cor salva não muda).
+      const bgForContrast = style.backgroundType === "gradient"
+        ? (hexLuminance(style.gradientStart) > hexLuminance(style.gradientEnd) ? style.gradientStart : style.gradientEnd)
+        : style.backgroundColor;
+      const textLum = hexLuminance(baseTextColor);
+      const bgLum = hexLuminance(bgForContrast);
+      const contrast = Number.isNaN(textLum) || Number.isNaN(bgLum) ? 21
+        : (Math.max(textLum, bgLum) + 0.05) / (Math.min(textLum, bgLum) + 0.05);
+      const textColor = item.featured && contrast < 3 ? readableOn(bgForContrast) : baseTextColor;
       const shape = config.appearance.buttonShape;
       // Compatibilidade: páginas antigas só tinham buttonShape/buttonShadow.
       const fill = shape === "outline" || shape === "glass" ? shape : config.appearance.buttonFill;
@@ -302,7 +339,9 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
-      >{item.layout === "card" && item.imageUrl && <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" style={(item.cardBlur ?? 0) > 0 ? { filter: `blur(${((item.cardBlur ?? 0) / 100) * 20}px)` } : undefined} />}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
+      >{item.layout === "card" && (item.imageUrl
+        ? <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" style={(item.cardBlur ?? 0) > 0 ? { filter: `blur(${((item.cardBlur ?? 0) / 100) * 20}px)` } : undefined} />
+        : <span className="pv-button-card-photo pv-button-card-empty" aria-hidden="true">{preview ? "Envie uma foto para o card" : ""}</span>)}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} textColorOverride={textColor} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
     })}
     </div>
   </section>;
@@ -361,31 +400,42 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
   const [hero, ...rest] = items;
   const heroImg = hero.videoUrl
     ? <video src={hero.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />
-    : hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(hero.imagePositionX - 50) / 2}%, ${(hero.imagePositionY - 50) / 2}%) scale(${hero.imageZoom}) rotate(${hero.imageRotation}deg) scaleX(${hero.imageFlipX ? -1 : 1}) scaleY(${hero.imageFlipY ? -1 : 1})`, transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />;
+    : hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: highlightImageTransform(hero), transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />;
   // Destaque ofuscado = igual ao print da Orion: título normal em cima,
   // foto desfocada, cadeado + texto no centro, legenda embaixo dentro do
   // card. Sem botão "Ver agora", sem play, sem selo.
   const heroLockedTitle = hero.title || config.sectionTitles.highlights;
+  // Formato do destaque vale também no card principal: Largo = 16/9,
+  // Quadrado = 1/1 (a altura salva não domina mais); Cartão = altura salva.
+  const heroMediaStyle: CSSProperties = hero.shape === "wide"
+    ? { aspectRatio: "16 / 9", height: "auto" }
+    : hero.shape === "square"
+      ? { aspectRatio: "1 / 1", height: "auto" }
+      : { height: hero.cardHeight ?? 480 };
   const heroContents = hero.blurred ? (
-    <span className="pv-hero-media pv-hero-media-locked" style={{ height: hero.cardHeight ?? 480 }}>
+    <span className="pv-hero-media pv-hero-media-locked" style={heroMediaStyle}>
       {heroImg}
       {hero.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${hero.overlayColor}${Math.round(hero.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
       {heroLockedTitle && <span className="pv-lock-title">{heroLockedTitle}</span>}
       <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{hero.lockText && <small>{hero.lockText}</small>}</span>
       {(hero.description || hero.label) && <span className="pv-lock-caption">{hero.description || hero.label}</span>}
     </span>
-  ) : <>
-    <span className="pv-hero-media" style={{ height: hero.cardHeight ?? 480 }}>
+  ) : (
+    // Sem ofuscar: mesma estrutura do card com cadeado — foto preenchendo
+    // o card inteiro, sombra embaixo e título/legenda dentro do card,
+    // legíveis. Sem fundo verde vazio, sem selo cortado, sem título fora.
+    <span className="pv-hero-media pv-hero-media-open" style={heroMediaStyle}>
       {heroImg}
+      <span className="pv-lock-shade" aria-hidden="true" style={{ background: "linear-gradient(to top, rgba(0,0,0,.78) 0%, rgba(0,0,0,.35) 45%, transparent 75%)" }} />
       <span className="pv-hero-badge">DESTAQUE</span>
-      <span className="pv-hero-play" aria-hidden="true">▶</span>
+      <span className="pv-hero-open-copy">
+        {hero.category && <small>{hero.category}</small>}
+        {hero.title && <strong>{hero.title}</strong>}
+        {(hero.description || hero.label) && <span>{hero.description || hero.label}</span>}
+        <span className="pv-hero-open-cta">Ver agora →</span>
+      </span>
     </span>
-    <span className="pv-hero-copy">
-      {hero.title && <strong>{hero.title}</strong>}
-      {(hero.description || hero.category) && <span>{hero.description || hero.category}</span>}
-      <span className="pv-hero-cta">Ver agora →</span>
-    </span>
-  </>;
+  );
   return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
     <button type="button" className={hero.blurred ? "pv-hero pv-hero-locked" : "pv-hero"} key={hero.id} onClick={() => { const href = hero.blurred ? taggedHref(hero.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(hero.id); }} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={[hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal"}>{heroContents}</button>
     {rest.length > 0 && <>
@@ -393,8 +443,8 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
     <div className={`highlight-grid pv-highlight-grid pv-highlight-cols-${config.layout.highlightColumns}`} style={{ gridTemplateColumns: `repeat(${config.layout.highlightColumns}, minmax(0, 1fr))`, gap: `${config.layout.spacingHorizontal}px` }}>
       {rest.map(item => {
         const style: CSSProperties = {
-          aspectRatio: item.shape === "square" ? "1 / 1" : item.aspectRatio === "auto" ? aspect : item.aspectRatio === "custom" ? String(item.customAspectRatio) : item.aspectRatio.replace(":", " / "),
-          width: "100%", maxWidth: `${item.width}px`, height: item.shape === "square" ? undefined : `${item.cardHeight ?? 480}px`,
+          aspectRatio: item.shape === "square" ? "1 / 1" : item.shape === "wide" ? "16 / 9" : item.aspectRatio === "auto" ? aspect : item.aspectRatio === "custom" ? String(item.customAspectRatio) : item.aspectRatio.replace(":", " / "),
+          width: "100%", maxWidth: `${item.width}px`, height: item.shape === "card" ? `${item.cardHeight ?? 480}px` : undefined,
           border: `${item.borderWidth}px solid ${item.inheritGlobalBorderColor ? config.appearance.highlightColor : item.borderColor}`, borderRadius: `${item.borderRadius}px`,
           boxShadow: `0 ${item.shadow / 3}px ${item.shadow}px #0007, 0 0 var(--pv-border-glow, 0px) ${item.borderColor}55`,
           "--pv-overlay": item.overlayColor, "--pv-overlay-opacity": item.overlayOpacity,
@@ -405,7 +455,7 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
         const contents = <>
           {item.videoUrl
             ? <video src={item.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />
-            : item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: `translate(${(item.imagePositionX - 50) / 2}%, ${(item.imagePositionY - 50) / 2}%) scale(${item.imageZoom}) rotate(${item.imageRotation}deg) scaleX(${item.imageFlipX ? -1 : 1}) scaleY(${item.imageFlipY ? -1 : 1})`, transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />}
+            : item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: highlightImageTransform(item), transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />}
           {item.blurred ? <>
             {item.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${item.overlayColor}${Math.round(item.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
             {(item.title || config.sectionTitles.highlights) && <span className="pv-lock-title">{item.title || config.sectionTitles.highlights}</span>}
@@ -558,8 +608,19 @@ function UnifiedBlocks({ config, opts }: { config: PresellConfig; opts?: { utmSo
         : (config.profile.visibility.blocks ? <PublicBlocks config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null);
     if (!opts?.preview) return <div key={token} style={{ display: "contents" }}>{inner}</div>;
     // Na prévia do editor, cada bloco é clicável para selecionar no A/B.
+    // Item oculto/desativado não some deixando só o contorno: vira um
+    // aviso clicável que leva direto às opções dele.
+    const item = kind === "button" ? config.buttons.find(b => b.id === itemId)
+      : kind === "highlight" ? config.highlights.find(h => h.id === itemId)
+      : (config.blocks ?? []).find(b => b.id === itemId);
+    const hidden = !item || !item.enabled || !item.visible;
+    const label = kind === "button" ? "Botão" : kind === "highlight" ? "Destaque" : "Bloco";
     return <div key={token} data-block-token={token} title="Clique para editar este bloco"
-      className={`pv-select-wrap${opts.selectedToken === token ? " pv-select-selected" : ""}`}>{inner}</div>;
+      className={`pv-select-wrap${opts.selectedToken === token ? " pv-select-selected" : ""}`}>
+      {hidden
+        ? <span className="pv-hidden-placeholder">{label} oculto na página — clique para editar e mostrar</span>
+        : inner}
+    </div>;
   })}</>;
 }
 function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], config: PresellConfig, opts?: { utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean; selectedToken?: string | null }): ReactNode {
@@ -585,7 +646,7 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
         fontFamily: fontFamilyCss(config.appearance.nameFontFamily),
         fontSize: `${config.appearance.nameFontSize === "small" ? 22 : config.appearance.nameFontSize === "large" ? 36 : 28}px`,
         fontWeight: config.appearance.nameBold ? 800 : 500, textTransform: config.appearance.nameUppercase ? "uppercase" as const : undefined };
-      return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}{hasPublicName && profile.showVerified && <span className="pv-verified" aria-label="Verificado" title="Verificado">✓</span>}</h1>;
+      return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}{hasPublicName && profile.showVerified && <span className="pv-verified" aria-label="Verificado" title="Verificado" style={{ background: config.appearance.verifiedColor, color: readableOn(config.appearance.verifiedColor) }}>✓</span>}</h1>;
     }
     case "handle": return profile.visibility.handle && profile.handle.trim() ? <div key={id} className="handle" style={textStyle(config.textStyles.handle)}>{profile.handle}</div> : null;
     case "subtitle": return profile.visibility.subtitle && profile.subtitle.trim() ? <p key={id} className="pv-subtitle" style={textStyle(config.textStyles.subtitle)}>{profile.subtitle}</p> : null;
