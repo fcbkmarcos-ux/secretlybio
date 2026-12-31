@@ -201,7 +201,9 @@ const destinationOptions: Array<{ value: PresellButton["destinationType"]; label
   { value: "copy", label: "Copiar texto", Icon: Link2 },
 ];
 
-export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean }) {
+export type InspectorGroup = "conteudo" | "aparencia" | "comportamento" | "avancado";
+export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId, group }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean; onlyId?: string; group?: InspectorGroup }) {
+  const show = (g: InspectorGroup) => !group || group === g;
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const { collapsed, setCollapsed, concluir } = useGaveta(config.buttons.map(b => b.id), "botao-card");
@@ -226,17 +228,18 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
     {!hideAdd && <div className="paridade-section-head"><div><h3>Botões de ação</h3><p>{config.buttons.length}/50 botões</p></div>
       <button type="button" className="paridade-btn-soft" onClick={add}>+ Novo botão</button></div>}
     {config.buttons.length === 0 ? <p className="paridade-empty">Não há botão nesta presell. Adicione apenas destinos que você configurou.</p>
-    : <div className="collection-stack">{config.buttons.map((item, index) => {
+    : <div className="collection-stack">{config.buttons.filter(item => !onlyId || item.id === onlyId).map(item => { const index = config.buttons.indexOf(item);
       const linkError = validatePublicLink(item.url);
-      const expanded = !(collapsed[item.id] ?? true);
+      const expanded = onlyId ? true : !(collapsed[item.id] ?? true);
       const scheduling = scheduleOn[item.id] ?? Boolean(item.showFrom || item.showUntil);
       const ownColor = !item.inheritGlobalBackground;
       return <article key={item.id} id={`botao-card-${item.id}`} className={`collection-card paridade-block-card ${dragOver === index ? "drag-over" : ""}`} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
-        <BlockCardHeader index={index} title={item.title || item.internalName || "Novo botão"} expanded={expanded} enabled={item.enabled}
+        {!onlyId && <BlockCardHeader index={index} title={item.title || item.internalName || "Novo botão"} expanded={expanded} enabled={item.enabled}
           onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: expanded }))}
           onToggleEnabled={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })}
-          onDelete={() => void remove(item)} />
+          onDelete={() => void remove(item)} />}
         {expanded && <div className="paridade-block-body">
+          {show("conteudo") && <>
           <EmojiField label="Texto do botão" value={item.title} maxLength={80} showCount placeholder="Ex.: Fale comigo"
             onChange={title => update(item.id, { title, internalName: item.internalName === "Novo botão" ? title : item.internalName })} />
           <div className="paridade-field-group">
@@ -275,6 +278,8 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             </div>}
             {item.iconMode === "url" && <Field label="URL da imagem do ícone" value={item.iconUrl} maxLength={2048} placeholder="https://..." onChange={iconUrl => update(item.id, { iconUrl, iconPosition: "left" })} />}
           </div>
+          </>}
+          {show("aparencia") && <>
           <div className="paridade-field-group">
             <span className="paridade-field-label">▦ Layout e movimento</span>
             <div className="paridade-layout-grid" role="group" aria-label="Layout do botão">
@@ -290,11 +295,6 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
             <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "heartbeat", label: "Batida de coração" }, { value: "jump", label: "Pular" }, { value: "shake", label: "Tremer" }, { value: "bounce", label: "Balançar" }, { value: "glowPulse", label: "Brilho pulsando" }, { value: "shine", label: "Brilho passando" }]} onChange={animation => updateStyle(item.id, { animation })} />
             <small className="field-help paridade-field-help">Um movimento que chama o olho, com pausa entre uma vez e outra</small>
           </div>
-          <ToggleControl variant="card" label="Clique automático"
-            help="A página abre este botão sozinha. Vale um por página: se mais de um estiver ligado, só o primeiro abre."
-            checked={item.autoClick} onChange={autoClick => update(item.id, { autoClick })}>
-            {item.autoClick && <RangeField label="Contador do clique automático" value={item.autoClickSeconds} min={1} max={60} unit="s" onChange={autoClickSeconds => update(item.id, { autoClickSeconds })} />}
-          </ToggleControl>
           <div className="paridade-field-group">
             <span className="paridade-field-label">🎨 Cor do botão</span>
             <div className="paridade-segmented" role="group" aria-label="Cor do botão">
@@ -319,6 +319,13 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
               <ColorField label="Gradiente: fim" value={item.style.gradientEnd} onChange={gradientEnd => updateStyle(item.id, { gradientEnd })} />
             </div>}
           </div>
+          </>}
+          {show("comportamento") && <>
+          <ToggleControl variant="card" label="Clique automático"
+            help="A página abre este botão sozinha. Vale um por página: se mais de um estiver ligado, só o primeiro abre."
+            checked={item.autoClick} onChange={autoClick => update(item.id, { autoClick })}>
+            {item.autoClick && <RangeField label="Contador do clique automático" value={item.autoClickSeconds} min={1} max={60} unit="s" onChange={autoClickSeconds => update(item.id, { autoClickSeconds })} />}
+          </ToggleControl>
           <div className="paridade-field-group">
             <SelectField label="Mostrar só para..." value={item.audience} options={[
               { value: "all", label: "Todo mundo vê" },
@@ -335,7 +342,9 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
               <Field label="Mostrar até" type="datetime-local" value={item.showUntil} onChange={showUntil => update(item.id, { showUntil })} />
             </div>}
           </ToggleControl>
-          <details className="advanced-details paridade-advanced">
+          </>}
+          {show("avancado") && <>
+          <details className="advanced-details paridade-advanced" open={Boolean(group)}>
             <summary>Mais opções deste botão (avançado)</summary>
             <div className="editor-fields-grid compact-fields">
               <Field label="Nome interno" value={item.internalName} maxLength={240} placeholder="Ex.: Ação principal" onChange={internalName => update(item.id, { internalName })} />
@@ -358,8 +367,9 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false }: { config: 
           </details>
           <footer className="collection-card-footer" style={{ marginTop: 12 }}>
             <button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar botão</button>
-            <button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este botão</button>
+            {!onlyId && <button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este botão</button>}
           </footer>
+          </>}
         </div>}
       </article>;
     })}</div>}
@@ -373,7 +383,8 @@ export const createDefaultHighlight = (config: PresellConfig): PresellHighlight 
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
   overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
 });
-export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0 }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number }) {
+export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0, onlyId, group }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number; onlyId?: string; group?: InspectorGroup }) {
+  const show = (g: InspectorGroup) => !group || group === g;
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
@@ -403,7 +414,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
     {!hideAdd && <div className="paridade-section-head"><div><h3>Destaques</h3><p>{config.highlights.length}/40 destaques</p></div>
       <button type="button" className="paridade-btn-soft" onClick={add}>+ Novo destaque</button></div>}
     {config.highlights.length === 0 ? (hideAdd ? null : <p className="paridade-empty">Adicione os trabalhos que queira mostrar; um cartão sem destino não será um link clicável.</p>) : <>
-      <details className="advanced-details paridade-advanced"><summary>Mapa visual dos destaques (avançado)</summary>
+      {!onlyId && <details className="advanced-details paridade-advanced"><summary>Mapa visual dos destaques (avançado)</summary>
       <div className="highlights-minimap" aria-label="Mapa visual dos destaques">
         <div className="highlights-minimap-heading"><strong>Mapa dos destaques</strong><span>{config.highlights.length}/40</span></div>
         <div className="highlights-minimap-grid">
@@ -413,17 +424,18 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           </button>)}
           {!hideAdd && <button type="button" className="highlights-minimap-add" onClick={add}><Plus size={16} /><small>Novo</small></button>}
         </div>
-      </div></details>
-      <div className="collection-stack">{config.highlights.map((item, index) => {
+      </div></details>}
+      <div className="collection-stack">{config.highlights.filter(item => !onlyId || item.id === onlyId).map(item => { const index = config.highlights.indexOf(item);
       const linkError = validatePublicLink(item.destination);
       const effectiveAspect = item.aspectRatio === "auto" ? config.layout.highlightAspect : item.aspectRatio;
       const [width, height] = item.shape === "square" ? [1000, 1000] : effectiveAspect === "custom" ? [1200, Math.round(1200 / item.customAspectRatio)] : ratioDimensions[effectiveAspect];
       return <article key={item.id} id={`destaque-card-${item.id}`} className={`collection-card ${dragOver === index ? "drag-over" : ""} ${selectedId === item.id ? "selected-collection-card" : ""}`} onClick={() => setSelectedId(item.id)} onDragOver={event => { event.preventDefault(); setDragOver(index); }} onDragLeave={() => setDragOver(null)} onDrop={event => { setDragOver(null); moveDrag(event, from => reorder(from, index)); }}>
-        <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={!(collapsed[item.id] ?? true)} enabled={item.enabled}
+        {!onlyId && <BlockCardHeader index={indexOffset + index} title={`Destaques 🎁${item.title ? ` · ${item.title}` : ""}`} expanded={!(collapsed[item.id] ?? true)} enabled={item.enabled}
           onToggleExpand={() => setCollapsed(c => ({ ...c, [item.id]: !(collapsed[item.id] ?? true) }))}
           onToggleEnabled={enabled => update(item.id, { enabled, ...(enabled ? { visible: true } : {}) })}
-          onDelete={() => void remove(item)} />
-        {!(collapsed[item.id] ?? true) && <>
+          onDelete={() => void remove(item)} />}
+        {(onlyId || !(collapsed[item.id] ?? true)) && <>
+        {show("conteudo") && <>
         <div className="editor-fields-grid compact-fields">
           <Field label="Nome interno" value={item.internalName} maxLength={240} onChange={internalName => update(item.id, { internalName })} />
           <Field label="Título público" value={item.title} maxLength={240} onChange={title => update(item.id, { title })} />
@@ -432,6 +444,8 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           <Field label="Descrição" value={item.description} maxLength={4000} multiline onChange={description => update(item.id, { description })} />
           <Field label="URL de destino" value={item.destination} maxLength={2048} placeholder="Opcional: https://..." onChange={destination => update(item.id, { destination })} help={linkError || "Sem URL, o cartão não executará ação nem terá href vazio."} />
         </div>
+        </>}
+        {show("aparencia") && <>
         <RangeField label="Altura do destaque" value={item.cardHeight ?? 480} min={160} max={900} step={10} unit="px"
           onChange={cardHeight => update(item.id, { cardHeight })} />
         <p className="field-help paridade-field-help">Controla a altura do card na página: menor pra caber mais coisa embaixo, maior pra foto aparecer grande.</p>
@@ -453,11 +467,15 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           placeholder="Ex.: clica aqui e veja tudo 🔥"
           help="Se escrever aqui, vale este texto em vez da opção acima."
           onChange={lockText => update(item.id, { lockText })} />}
+        </>}
+        {show("comportamento") && <>
         <ToggleControl variant="card" label="Passar sozinho" help="Troca de foto sozinho, usando a imagem principal e as fotos extras abaixo."
           checked={item.autoPlay} onChange={autoPlay => update(item.id, { autoPlay })}>
           {item.autoPlay && <RangeField label="Intervalo entre fotos" value={item.autoPlayInterval ?? 5} min={2} max={15} unit="s"
             onChange={autoPlayInterval => update(item.id, { autoPlayInterval })} />}
         </ToggleControl>
+        </>}
+        {show("conteudo") && <>
         <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}
           onSelect={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })}
           onSelectExisting={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })} />
@@ -474,7 +492,9 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           highlights: current.highlights.map(highlight => highlight.imageUrl === image.imageUrl ? { ...highlight, imageUrl: "" } : highlight),
           appearance: { ...current.appearance, backgroundImageUrl: current.appearance.backgroundImageUrl === image.imageUrl ? "" : current.appearance.backgroundImageUrl },
         }))} />
-        <details className="style-details"><summary>Formato, imagem e textos</summary>
+        </>}
+        {show("avancado") && <>
+        <details className="style-details" open={Boolean(group)}><summary>Formato, imagem e textos</summary>
           <div className="editor-fields-grid compact-fields">
             <SelectField label="Formato" value={item.shape} options={[{ value: "card", label: "Cartão" }, { value: "wide", label: "Largo" }, { value: "square", label: "Quadrado" }]} onChange={shape => update(item.id, { shape })} />
             {item.shape === "square" ? <p className="field-help">Proporção fixa: 1:1.</p> : <><SelectField label="Proporção" value={item.aspectRatio} options={[{ value: "1:1", label: "1:1 · Quadrado" }, { value: "4:5", label: "4:5 · Retrato" }, { value: "3:4", label: "3:4 · Retrato" }, { value: "9:16", label: "9:16 · Stories" }, { value: "2:3", label: "2:3 · Vertical" }, { value: "4:3", label: "4:3 · Paisagem" }, { value: "3:2", label: "3:2" }, { value: "16:9", label: "16:9 · Paisagem" }, { value: "custom", label: "Personalizado" }, { value: "auto", label: "Usar layout" }]} onChange={aspectRatio => update(item.id, { aspectRatio })} />{item.aspectRatio === "custom" && <RangeField label="Proporção personalizada" value={item.customAspectRatio} min={0.25} max={4} step={0.01} onChange={customAspectRatio => update(item.id, { customAspectRatio })} unit=":1" />}</>}
@@ -492,7 +512,8 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
             <SelectField label="Posição do texto" value={item.textPosition} options={[{ value: "top", label: "Topo" }, { value: "center", label: "Centro" }, { value: "bottom", label: "Base" }]} onChange={textPosition => update(item.id, { textPosition })} />
           </div>
         </details>
-        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button><button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este destaque</button></footer>
+        <footer className="collection-card-footer"><button type="button" className="subtle-action" onClick={() => duplicate(item)}>Duplicar destaque</button>{!onlyId && <button type="button" className="paridade-btn-primary" onClick={() => concluir(item.id)}>Concluir este destaque</button>}</footer>
+        </>}
         </>}
       </article>;
     })}</div></>}
