@@ -119,7 +119,7 @@ function PublishSuccessDialog({ publicUrl, onClose }: { publicUrl: string; onClo
         {[["WhatsApp",`https://wa.me/?text=${encodeURIComponent(publicUrl)}`],["Telegram",`https://t.me/share/url?url=${encodeURIComponent(publicUrl)}`],["X",`https://twitter.com/intent/tweet?url=${encodeURIComponent(publicUrl)}`],["Facebook",`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(publicUrl)}`]].map(([label,href])=><a key={label} role="menuitem" href={href} target="_blank" rel="noopener noreferrer">{label}</a>)}
       </div>
       <div className="publish-dialog-actions">
-        <button type="button" className="toolbar-secondary" onClick={() => window.open(publicUrl, "_blank", "noopener,noreferrer")}><ExternalLink size={15} />ABRIR MINHA SECRET LY</button>
+        <button type="button" className="toolbar-secondary" onClick={() => window.open(publicUrl, "_blank", "noopener,noreferrer")}><ExternalLink size={15} />ABRIR MINHA PÁGINA</button>
         <button type="button" className="toolbar-secondary" onClick={() => void shareLink()}><Share2 size={15} />COMPARTILHAR</button>
         <button type="button" className="toolbar-publish" onClick={() => void copyLink()}><Copy size={15} />COPIAR LINK</button>
       </div>
@@ -207,8 +207,8 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
 
 function EditorOverview({ page, saveState, activeItems }: { page: OwnedPage; saveState: SaveState; activeItems: number }) {
   return <>
-    <div className="editor-welcome-card"><div><span className="eyebrow">SECRET LY INDIVIDUAL</span><h3>Construa uma página com a sua cara.</h3><p>Edite, confira a prévia e mantenha o rascunho seguro antes de publicar.</p></div><div className="welcome-mark">✦</div></div>
-    <div className="editor-stat-grid"><div className="editor-stat"><span>ESTADO</span><strong className={`save-state-inline ${saveState}`}><i />{page.status === "published" ? "Publicada" : "Rascunho"}</strong><small>{page.status === "published" ? `Publicada em ${dateText(page.publishedAt)}` : "Somente você pode ver o rascunho"}</small></div><div className="editor-stat"><span>ELEMENTOS ATIVOS</span><strong>{activeItems}</strong><small>Redes, botões e destaques configurados</small></div><div className="editor-stat"><span>AUTO-SALVAMENTO</span><strong className={`save-state-inline ${saveState}`}><i />{stateMessage(saveState)}</strong><small>Banco da conta · atualizado em {dateText(page.updatedAt)}</small></div></div>
+    <div className="editor-welcome-card"><div><span className="eyebrow">LINKMACH · SUA PÁGINA</span><h3>Construa uma página com a sua cara.</h3><p>Edite, confira a prévia e mantenha o rascunho seguro antes de publicar.</p></div><div className="welcome-mark">✦</div></div>
+    <div className="editor-stat-grid"><div className="editor-stat"><span>ESTADO</span><strong className={`save-state-inline ${saveState}`}><i />{page.status === "published" ? "Publicada" : "Rascunho"}</strong><small>{page.status === "published" ? `Publicada em ${dateText(page.publishedAt)}` : "Somente você pode ver o rascunho"}</small></div><div className="editor-stat"><span>ELEMENTOS ATIVOS</span><strong>{activeItems}</strong><small>Redes, botões e destaques configurados</small></div><div className="editor-stat"><span>AUTO-SALVAMENTO</span><strong className={`save-state-inline ${saveState}`}><i />{stateMessage(saveState)}</strong><small>{`Banco da conta · atualizado em ${dateText(page.updatedAt)}`}</small></div></div>
     <PageAnalytics pageId={page.id} />
   </>;
 }

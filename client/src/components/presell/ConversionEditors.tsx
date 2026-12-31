@@ -154,7 +154,8 @@ function CountryPicker({ value, onChange, placeholder = "Buscar país" }: { valu
         </div>
       : <p className="field-help" style={{ color: "var(--orion-muted)" }}>Nenhum país na lista ainda.</p>}
     <label className="country-search molde-country-search" style={{ display: "flex", width: "100%", boxSizing: "border-box", padding: "4px 12px", border: "1px solid var(--orion-line)", borderRadius: 10 }}><Search size={15} />
-      <input value={query} placeholder={placeholder} aria-label="Buscar país"
+      <input value={query} placeholder={placeholder} aria-label="Buscar país" type="search" name="buscar-pais-linkmach"
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
         onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} />
     </label>
     {open && <div className="country-list molde-country-list" role="listbox" aria-label="Países" style={{ maxHeight: 190, borderColor: "var(--orion-line)" }}>
@@ -224,10 +225,12 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
           <strong style={{ color: "var(--orion-ink)", fontSize: 13.5 }}>Como fica</strong>
           <p style={{ color: "var(--orion-muted)", fontSize: 13, lineHeight: 1.7, margin: "7px 0 0" }}>
             {p.countryMode === "allow"
-              ? <>{selectedNames.length ? selectedNames.join(", ") : "Nenhum país"} → Abrem a sua página<br />Qualquer outro país → {destinationLabel}</>
+              ? selectedNames.length
+                ? <>Quem está em {selectedNames.join(", ")} abre a sua página.<br />Quem está em qualquer outro país: {destinationLabel.toLowerCase()}.</>
+                : <>Nenhum país escolhido ainda — assim, ninguém abre a sua página. Escolha pelo menos um país abaixo.</>
               : selectedNames.length
-                ? <>{selectedNames.join(", ")} → {destinationLabel}<br />Todos os outros países → Abrem a sua página</>
-                : "Nenhum país barrado"}
+                ? <>Quem está em {selectedNames.join(", ")}: {destinationLabel.toLowerCase()}.<br />Todos os outros países abrem a sua página.</>
+                : "Nenhum país barrado: todo mundo abre a sua página."}
           </p>
         </div>
         <span className="paridade-campo-rotulo" style={{ color: "var(--orion-ink)" }}>Quem pode entrar</span>
@@ -263,11 +266,25 @@ export function ProtectionEditor({ config, setConfig }: { config: PresellConfig;
         <Field label="Expira em" type="datetime-local" value={p.expiresAt} onChange={v => update("expiresAt", v)} />
       </div>
       <ToggleControl label="Horário de funcionamento" checked={p.scheduleEnabled} onChange={v => update("scheduleEnabled", v)} />
-      {p.scheduleEnabled && <div className="editor-fields-grid">
-        <Field label="Dias (0=dom … 6=sáb)" value={p.scheduleDays} maxLength={40} onChange={v => update("scheduleDays", v)} />
-        <Field label="Abre às" type="time" value={p.scheduleStart} onChange={v => update("scheduleStart", v)} />
-        <Field label="Fecha às" type="time" value={p.scheduleEnd} onChange={v => update("scheduleEnd", v)} />
-      </div>}
+      {p.scheduleEnabled && <>
+        <div className="paridade-field-group">
+          <span className="paridade-field-label">Dias em que a página abre</span>
+          <div className="qa-days" role="group" aria-label="Dias em que a página abre">
+            {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((label, day) => {
+              const days = p.scheduleDays.split(",").map(v => v.trim()).filter(Boolean);
+              const active = days.includes(String(day));
+              return <button key={label} type="button" aria-pressed={active}
+                className={`qa-day${active ? " active" : ""}`}
+                onClick={() => update("scheduleDays", (active ? days.filter(v => v !== String(day)) : [...days, String(day)]).sort().join(","))}>{label}</button>;
+            })}
+          </div>
+          {p.scheduleDays.trim() === "" && <p className="field-help paridade-field-help" role="alert">⚠️ Nenhum dia marcado: a página fica fechada todos os dias.</p>}
+        </div>
+        <div className="editor-fields-grid">
+          <Field label="Abre às" type="time" value={p.scheduleStart} onChange={v => update("scheduleStart", v)} />
+          <Field label="Fecha às" type="time" value={p.scheduleEnd} onChange={v => update("scheduleEnd", v)} />
+        </div>
+      </>}
       <ToggleControl label="Proteção contra cópia (clique direito/seleção)" checked={p.copyProtection} onChange={v => update("copyProtection", v)} />
     </details>
   </Group>;

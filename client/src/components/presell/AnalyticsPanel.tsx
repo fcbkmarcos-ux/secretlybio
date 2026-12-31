@@ -166,7 +166,7 @@ export function AnalyticsOverview({ pageCount = 0, onCreate }: { pageCount?: num
         <div className="metric-grid analytics-metrics orion-dash-cards" aria-label="Totais do período">
           <article className="metric-card"><span>👁 VISUALIZAÇÕES</span><strong>{data?.totalViews ?? 0}</strong><small>Últimos {days} dias</small></article>
           <article className="metric-card"><span>🖱 CLIQUES</span><strong className="metric-live">{data?.totalClicks ?? 0}</strong><small>Botões, redes e destaques</small></article>
-          <article className="metric-card"><span>🎯 CONVERSÃO</span><strong>{data && data.totalViews > 0 ? percent(data.totalClicks / data.totalViews) : "—"}</strong><small>Cliques por visualização</small></article>
+          <article className="metric-card"><span>🎯 CONVERSÃO (CTR)</span><strong>{data && data.totalViews > 0 ? percent(data.totalClicks / data.totalViews) : "0,0%"}</strong><small>{data && data.totalViews > 0 ? "Cliques por visualização" : "Sem visualizações no período ainda"}</small></article>
           <article className="metric-card"><span>🔗 PÁGINAS</span><strong>{pageCount}</strong><small>{leadsCounts.isLoading ? "—" : totalLeads} leads capturados</small></article>
         </div>
         <div className="analytics-card orion-traffic"><h3>Tráfego do período</h3><p className="muted-text">Visitas × cliques por dia.</p>{data?.daily?.length ? <LineChart daily={data.daily} /> : <p className="muted-text">Sem dados ainda.</p>}</div>
@@ -213,7 +213,7 @@ export function PageAnalytics({ pageId }: { pageId: string }) {
         <div className="analytics-hero" aria-label="Totais da página no período">
           <article className="analytics-hero-card hero-views"><span>Total de Views</span><strong>{data.totalViews}</strong><small>Carregamentos da página pública</small></article>
           <article className="analytics-hero-card hero-clicks"><span>Total de Cliques</span><strong>{data.totalClicks}</strong><small>Botões {data.clicksByType.button_click} · redes {data.clicksByType.social_click} · destaques {data.clicksByType.highlight_click}</small></article>
-          <article className="analytics-hero-card hero-ctr"><span>Taxa de Clique (CTR)</span><strong>{data.totalViews > 0 ? percent(data.clickRate) : "—"}</strong><small>Cliques por view no período</small></article>
+          <article className="analytics-hero-card hero-ctr"><span>Taxa de Clique (CTR)</span><strong>{data.totalViews > 0 ? percent(data.clickRate) : "0,0%"}</strong><small>{data.totalViews > 0 ? "Cliques por view no período" : "Sem views no período ainda"}</small></article>
           <article className="analytics-hero-card hero-origin"><span>Top Origem</span><strong>{topOrigin ?? "—"}</strong><small>{topOrigin ? `${topOriginEvents} ${topOriginEvents === 1 ? "evento" : "eventos"} no período` : "Sem eventos no período"}</small></article>
         </div>
         <p className="analytics-note">Localização não coletada por privacidade: sem IP, não há país ou cidade — a origem acima é a UTM/referrer com mais eventos, não um lugar.</p>

@@ -1458,3 +1458,7 @@ html:not(.dark) .abc-group-body{border-top-color:#e2e7ea}
 /* Interruptor: bolinha à esquerda desligado, à direita ligado */
 .toggle{justify-content:flex-start!important}
 .toggle i{margin:0!important;flex:none}
+/* Seletor de dias do horário de funcionamento */
+.qa-days{display:flex;gap:6px;flex-wrap:wrap}
+.qa-day{flex:1;min-width:44px;min-height:40px;border-radius:10px;border:1px solid var(--orion-line,#2b2f36);background:transparent;color:var(--orion-muted,#8a929c);font-weight:700;cursor:pointer}
+.qa-day.active{background:#0a3d2c;border-color:#10c98d;color:#bff0dc}
