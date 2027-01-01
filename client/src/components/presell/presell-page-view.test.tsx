@@ -194,3 +194,50 @@ describe("layout compacto: botão principal + destaque (2027-01-01)", () => {
     expect(media.style.aspectRatio).toBe("1 / 1");
   });
 });
+
+describe("borrar foto de perfil + opacidade", () => {
+  function avatarConfig(avatarPatch: Partial<PresellConfig["profile"]["avatar"]>): PresellConfig {
+    const config = createDefaultPresellConfig();
+    config.profile.name = "grupinho free";
+    config.profile.avatar = { ...config.profile.avatar, url: "https://example.com/perfil.jpg", ...avatarPatch };
+    return config;
+  }
+
+  it("defaults: sem borrão, intensidade 70, opacidade 100; config antigo sem os campos abre igual", async () => {
+    const { presellConfigSchema } = await import("@shared/presell");
+    const config = createDefaultPresellConfig();
+    expect(config.profile.avatar.blurred).toBe(false);
+    expect(config.profile.avatar.blurIntensity).toBe(70);
+    expect(config.profile.avatar.opacity).toBe(100);
+    const legacy = JSON.parse(JSON.stringify(config)) as Record<string, unknown>;
+    const legacyAvatar = (legacy.profile as Record<string, unknown>).avatar as Record<string, unknown>;
+    delete legacyAvatar.blurred;
+    delete legacyAvatar.blurIntensity;
+    delete legacyAvatar.opacity;
+    const parsed = presellConfigSchema.parse(legacy);
+    expect(parsed.profile.avatar.blurred).toBe(false);
+    expect(parsed.profile.avatar.blurIntensity).toBe(70);
+    expect(parsed.profile.avatar.opacity).toBe(100);
+  });
+
+  it("ligado: foto borrada na intensidade e com a opacidade escolhida", () => {
+    const { container } = render(<PresellPageView config={avatarConfig({ blurred: true, blurIntensity: 50, opacity: 40 })} standalone preview />);
+    const img = container.querySelector(".pv-avatar-image") as HTMLImageElement;
+    expect(img).toBeTruthy();
+    expect(img.style.filter).toContain("blur(10px)");
+    expect(img.style.opacity).toBe("0.4");
+    // Iniciais não vazam por trás da foto com opacidade baixa.
+    const fallback = container.querySelector(".pv-avatar-fallback") as HTMLElement;
+    expect(fallback.style.visibility).toBe("hidden");
+    // Clique na prévia continua marcando o perfil/foto.
+    const area = container.querySelector(".pv-avatar-area") as HTMLElement;
+    expect(area.dataset.editTarget).toBe("profile:avatar");
+  });
+
+  it("desligado: sem filtro e opacidade cheia, como antes", () => {
+    const { container } = render(<PresellPageView config={avatarConfig({ blurred: false, blurIntensity: 90, opacity: 100 })} standalone slug="teste" />);
+    const img = container.querySelector(".pv-avatar-image") as HTMLImageElement;
+    expect(img.style.filter).toBe("");
+    expect(img.style.opacity).toBe("1");
+  });
+});

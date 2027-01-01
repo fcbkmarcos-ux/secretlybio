@@ -138,6 +138,11 @@ const avatarSchema = z.object({
   imageFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
   shape: z.enum(["circle", "rounded", "square", "oval", "arch", "ring", "portrait"]),
   size: z.number().min(48).max(220),
+  // Borrar a foto de perfil + opacidade (pedido do dex, 2027-01-01).
+  // Defaults seguros: config antigo abre igual (sem borrão, opacidade cheia).
+  blurred: z.boolean().default(false),
+  blurIntensity: z.number().min(0).max(100).default(70),
+  opacity: z.number().min(0).max(100).default(100),
   borderColor: hexColorSchema,
   borderWidth: z.number().min(0).max(12),
   glow: z.number().min(0).max(60),
@@ -721,6 +726,9 @@ export function createDefaultPresellConfig(): PresellConfig {
         imageFitMode: "fill",
         shape: "circle",
         size: 96,
+        blurred: false,
+        blurIntensity: 70,
+        opacity: 100,
         borderColor: "#d49cff",
         borderWidth: 2,
         glow: 16,

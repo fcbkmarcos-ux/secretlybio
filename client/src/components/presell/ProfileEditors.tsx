@@ -88,7 +88,7 @@ export function ProfileEditor({ config, setConfig, pageMeta }: { config: Presell
   return <div className="paridade-profile">
     <div className="paridade-avatar-row">
       <span className="paridade-avatar">{avatarUrl
-        ? <img src={avatarUrl} alt="" style={mediaTransformStyle({ imagePositionX: config.profile.avatar.positionX, imagePositionY: config.profile.avatar.positionY, imageZoom: config.profile.avatar.zoom, imageRotation: config.profile.avatar.imageRotation, imageFlipX: config.profile.avatar.imageFlipX, imageFlipY: config.profile.avatar.imageFlipY, imageFitMode: config.profile.avatar.imageFitMode })} />
+        ? <img src={avatarUrl} alt="" style={{ ...mediaTransformStyle({ imagePositionX: config.profile.avatar.positionX, imagePositionY: config.profile.avatar.positionY, imageZoom: config.profile.avatar.zoom, imageRotation: config.profile.avatar.imageRotation, imageFlipX: config.profile.avatar.imageFlipX, imageFlipY: config.profile.avatar.imageFlipY, imageFitMode: config.profile.avatar.imageFitMode }), filter: config.profile.avatar.blurred ? `blur(${((config.profile.avatar.blurIntensity ?? 70) / 100) * 8}px)` : undefined, opacity: Math.min(100, Math.max(0, config.profile.avatar.opacity ?? 100)) / 100 }} />
         : <span className="paridade-avatar-initials">{initials(config.profile.name || pageMeta?.pageName || "")}</span>}</span>
       <div className="paridade-avatar-actions">
         <label className="paridade-btn-soft" style={{ display: "inline-flex", alignItems: "center", cursor: uploading || !pageMeta ? "not-allowed" : "pointer" }}>{uploading ? "Enviando…" : "Enviar foto"}
@@ -100,6 +100,13 @@ export function ProfileEditor({ config, setConfig, pageMeta }: { config: Presell
         <small className="paridade-field-help">JPG, PNG ou WebP. Quadrada fica melhor.</small>
       </div>
     </div>
+    <ToggleControl variant="card" label="Borrar foto de perfil" help="A foto de perfil fica borrada na prévia e na página pública"
+      checked={config.profile.avatar.blurred === true}
+      onChange={blurred => update("avatar", { ...config.profile.avatar, blurred })} />
+    {config.profile.avatar.blurred && <RangeField label="Intensidade do borrão" value={config.profile.avatar.blurIntensity ?? 70} min={0} max={100} step={5} unit="%"
+      onChange={blurIntensity => update("avatar", { ...config.profile.avatar, blurIntensity })} />}
+    <RangeField label="Opacidade da foto" value={config.profile.avatar.opacity ?? 100} min={0} max={100} step={5} unit="%"
+      onChange={opacity => update("avatar", { ...config.profile.avatar, opacity })} />
     <div className="paridade-two-cols">
       <EmojiField label="Nome exibido" value={config.profile.name} maxLength={240} onChange={name => update("name", name)} />
       <label className="field paridade-emoji-field">

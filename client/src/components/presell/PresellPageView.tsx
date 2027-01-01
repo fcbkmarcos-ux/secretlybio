@@ -254,11 +254,19 @@ function Avatar({ config, preview }: { config: PresellConfig; preview?: boolean 
     outline: avatar.shape === "ring" ? `3px solid ${config.appearance.accent}` : undefined, outlineOffset: avatar.shape === "ring" ? "4px" : undefined,
     boxShadow: `0 0 0 ${Math.max(0, avatar.glow / 4)}px ${avatar.borderColor}22, 0 0 0 ${avatar.glow / 2}px ${avatar.borderColor}22, 0 0 ${avatar.glow}px ${avatar.borderColor}55, 0 ${avatar.shadow / 2}px ${avatar.shadow * 2}px #0008`,
   };
+  // Borrar a foto de perfil + opacidade: mesmo padrão do destaque
+  // (intensidade 0–100% → blur até 20px). Com borrão, a foto amplia um
+  // pouco para a borda transparente do blur não aparecer dentro da moldura.
+  const avatarBlurred = avatar.blurred === true;
+  const avatarOpacity = Math.min(100, Math.max(0, avatar.opacity ?? 100)) / 100;
+  const hasAvatarImage = Boolean(avatar.url && failedUrl !== avatar.url);
   const imageStyle: CSSProperties = {
     objectPosition: `${avatar.positionX}% ${avatar.positionY}%`,
     objectFit: avatar.imageFitMode === "fit" ? "contain" : "cover",
-    transform: `translate(${(avatar.positionX - 50) / 2}%, ${(avatar.positionY - 50) / 2}%) scale(${avatar.zoom}) rotate(${avatar.imageRotation}deg) scaleX(${avatar.imageFlipX ? -1 : 1}) scaleY(${avatar.imageFlipY ? -1 : 1})`,
+    transform: `translate(${(avatar.positionX - 50) / 2}%, ${(avatar.positionY - 50) / 2}%) scale(${avatar.zoom * (avatarBlurred ? 1.15 : 1)}) rotate(${avatar.imageRotation}deg) scaleX(${avatar.imageFlipX ? -1 : 1}) scaleY(${avatar.imageFlipY ? -1 : 1})`,
     transformOrigin: `${avatar.positionX}% ${avatar.positionY}%`,
+    filter: avatarBlurred ? `blur(${((avatar.blurIntensity ?? 70) / 100) * 20}px)` : undefined,
+    opacity: avatarOpacity,
   };
   const nameIsPublic = config.layout.sectionVisibility.name && config.profile.visibility.name && config.textStyles.name.visible;
   const publicName = nameIsPublic ? config.profile.name.trim() : "";
@@ -266,8 +274,8 @@ function Avatar({ config, preview }: { config: PresellConfig; preview?: boolean 
   const alignSelf = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
   return <div className={`pv-avatar-area pv-avatar-shape-${avatar.shape}`} style={{ alignSelf }} {...editAttr(preview, "profile:avatar")}>
     <div className="pv-avatar-frame" style={frameStyle}>
-      <span className="pv-avatar-fallback" aria-hidden={Boolean(avatar.url && failedUrl !== avatar.url)} aria-label={avatar.url && failedUrl !== avatar.url ? undefined : "Foto de perfil ainda não definida"}>{initials}</span>
-      {avatar.url && failedUrl !== avatar.url && <img className="pv-avatar-image" src={avatar.url} onError={() => setFailedUrl(avatar.url)} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} />}
+      <span className="pv-avatar-fallback" style={hasAvatarImage ? { visibility: "hidden" } : undefined} aria-hidden={hasAvatarImage} aria-label={hasAvatarImage ? undefined : "Foto de perfil ainda não definida"}>{initials}</span>
+      {hasAvatarImage && <img className="pv-avatar-image" src={avatar.url} onError={() => setFailedUrl(avatar.url)} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} />}
     </div>
   </div>;
 }
