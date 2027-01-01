@@ -1481,3 +1481,43 @@ html:not(.dark) .abc-group-body{border-top-color:#e2e7ea}
 html:not(.dark) .abc-col-head{background:#fff}
 .abc-inspector-head{background:#17191c;position:sticky;top:-12px;z-index:1;padding-top:14px;margin:-12px -2px 0}
 html:not(.dark) .abc-inspector-head{background:#fff}
+
+/* ===== Tema escuro Obsidian Graphite (2027-01-01): grafite neutro, sem azul/roxo, esmeralda só nos detalhes ===== */
+html.dark{color-scheme:dark;--obs-bg:#111212;--obs-panel:#191A1A;--obs-card:#202222;--obs-border:#303333;--obs-text:#E8EBE9;--obs-muted:#929A96;--obs-field:#151817;--obs-selected:#123D2E;--obs-accent:#10B981;--obs-accent-ink:#06231A;--obs-switch-off:#414745;--orion-purple:#10B981;--orion-purple-dark:#34D399;--orion-purple-soft:#123D2E;--orion-ink:#E8EBE9;--orion-muted:#929A96;--orion-line:#303333;--orion-bg:#111212;--background:#111212;--foreground:#E8EBE9;--card:#202222;--card-foreground:#E8EBE9;--popover:#191A1A;--popover-foreground:#E8EBE9;--muted:#202222;--muted-foreground:#929A96;--border:#303333;--input:#303333;--primary:#10B981;--primary-foreground:#06231A;--ring:#10B981}
+html.dark,html.dark body,html.dark #root,html.dark .abc-shell,html.dark .studio-layout,html.dark .app-shell,html.dark .editor-shell,html.dark .paridade-shell{background:var(--obs-bg)!important;color:var(--obs-text)!important}
+html.dark .abc-col,html.dark .studio-sidebar,html.dark .sidebar,html.dark .editor-sidebar,html.dark .paridade-sidebar,html.dark .live-preview-pane{background:var(--obs-panel)!important;border-color:var(--obs-border)!important;color:var(--obs-text)!important}
+html.dark .abc-col-head,html.dark .abc-inspector-head{background:var(--obs-panel)!important;border-color:var(--obs-border)!important}
+html.dark .abc-col-head p,html.dark .abc-list-label,html.dark .abc-hint,html.dark .abc-row-text small,html.dark .abc-catalog-item small,html.dark .abc-inspector-head p,html.dark .abc-grip{color:var(--obs-muted)!important}
+html.dark .abc-letter{background:var(--obs-accent)!important;color:var(--obs-accent-ink)!important}
+html.dark .abc-row,html.dark .abc-catalog-item,html.dark .abc-group{background:var(--obs-card)!important;border-color:var(--obs-border)!important;color:var(--obs-text)!important}
+html.dark .abc-row:hover,html.dark .abc-catalog-item:hover{border-color:#454B49!important}
+html.dark .abc-row-selected{background:var(--obs-selected)!important;border-color:var(--obs-accent)!important;box-shadow:inset 0 0 0 1px var(--obs-accent)!important}
+html.dark .abc-row-icon{background:#262A29!important;color:var(--obs-muted)!important}
+html.dark .abc-row-selected .abc-row-icon{background:var(--obs-selected)!important;color:var(--obs-accent)!important}
+html.dark .abc-icon-btn{color:var(--obs-muted)!important}
+html.dark .abc-icon-btn:hover{background:#262A29!important;color:var(--obs-text)!important}
+html.dark .abc-add{border-color:var(--obs-border)!important;color:var(--obs-muted)!important}
+html.dark .abc-add:hover{border-color:var(--obs-accent)!important;color:var(--obs-accent)!important}
+html.dark .abc-group-body{border-color:var(--obs-border)!important}
+html.dark .abc-mobile-tabs button{background:var(--obs-panel)!important;border-color:var(--obs-border)!important;color:var(--obs-muted)!important}
+html.dark .abc-mobile-tabs button.active{background:var(--obs-selected)!important;border-color:var(--obs-accent)!important;color:var(--obs-text)!important}
+html.dark .pv-select-wrap:hover{outline-color:rgba(16,185,129,.65)!important}
+html.dark .pv-select-selected{outline-color:var(--obs-accent)!important}
+html.dark .metric-card,html.dark .pages-section,html.dark .overview-card,html.dark .panel,html.dark .stat-card,html.dark .analytics-card,html.dark .collection-card,html.dark .editor-group,html.dark .group-card,html.dark .qr-card,html.dark .create-dialog,html.dark .login-card,html.dark .paridade-metric-card,html.dark .paridade-traffic-card,html.dark .paridade-pages,html.dark .paridade-block-card,html.dark .paridade-switch-card,html.dark .paridade-switch-row,html.dark .paridade-personalizacao-card,html.dark .paridade-modal{background:var(--obs-card)!important;border-color:var(--obs-border)!important;color:var(--obs-text)!important;box-shadow:none!important}
+html.dark .paridade-account-menu,html.dark .paridade-menu,html.dark .paridade-page-menu,html.dark .emoji-picker,html.dark .paridade-emoji-picker{background:var(--obs-panel)!important;border-color:var(--obs-border)!important;color:var(--obs-text)!important}
+html.dark .paridade-menu>button:hover:not(:disabled),html.dark .emoji-picker button:hover{background:var(--obs-selected)!important}
+html.dark .studio-nav a.active,html.dark .studio-nav button.active,html.dark .paridade-sidebar-item--active{background:var(--obs-selected)!important;color:var(--obs-text)!important;box-shadow:inset 2px 0 0 var(--obs-accent)!important}
+html.dark .studio-nav a:hover,html.dark .paridade-sidebar-item:hover{background:#222625!important;color:var(--obs-text)!important}
+html.dark .page-search,html.dark .field input,html.dark .field textarea,html.dark .field select,html.dark .slug-input,html.dark .paridade-field-input,html.dark .paridade-slug-input input,html.dark .paridade-select,html.dark .studio-layout input:not([type=color]):not([type=range]):not([type=checkbox]),html.dark .studio-layout textarea,html.dark .studio-layout select{background:var(--obs-field)!important;border-color:var(--obs-border)!important;color:var(--obs-text)!important}
+html.dark .studio-layout input:focus,html.dark .studio-layout textarea:focus,html.dark .studio-layout select:focus,html.dark .abc-shell input:focus,html.dark .abc-shell textarea:focus,html.dark .abc-shell select:focus{border-color:var(--obs-accent)!important;outline:3px solid rgba(16,185,129,.25)!important}
+html.dark input::placeholder,html.dark textarea::placeholder{color:#6E7672!important}
+html.dark .studio-primary,html.dark .login-primary,html.dark .toolbar-publish,html.dark .toolbar-save,html.dark .publish-btn,html.dark .row-action-primary{background:var(--obs-accent)!important;border-color:var(--obs-accent)!important;color:var(--obs-accent-ink)!important}
+html.dark .studio-primary:hover,html.dark .toolbar-save:hover,html.dark .publish-btn:hover{background:#0EA371!important}
+html.dark .studio-secondary,html.dark .toolbar-secondary,html.dark .preview-btn,html.dark .save-btn,html.dark .more-button,html.dark .icon-button,html.dark .paridade-create-button,html.dark .paridade-pages-create{background:var(--obs-card)!important;border:1px solid var(--obs-border)!important;color:var(--obs-text)!important}
+html.dark .toggle,html.dark .studio-layout [role="switch"],html.dark .abc-shell [role="switch"]{background:var(--obs-switch-off)!important}
+html.dark .toggle.on,html.dark .studio-layout [role="switch"][aria-checked="true"],html.dark .abc-shell [role="switch"][aria-checked="true"],html.dark .studio-layout [role="switch"][data-state="checked"]{background:var(--obs-accent)!important}
+html.dark .button-option-card,html.dark .layout-preset,html.dark .model-card,html.dark .palette-card,html.dark .type-pair-card{background:var(--obs-card)!important;border-color:var(--obs-border)!important;color:var(--obs-text)!important}
+html.dark .button-option-card.selected,html.dark .layout-preset.selected,html.dark .model-card.selected,html.dark .palette-card.selected,html.dark .type-pair-card.selected{background:var(--obs-selected)!important;border:2px solid var(--obs-accent)!important;color:var(--obs-text)!important;box-shadow:none!important}
+html.dark .orion-tabs button.active,html.dark .appearance-tabs button.active{color:var(--obs-accent)!important;border-bottom-color:var(--obs-accent)!important}
+html.dark .login-shell{background:var(--obs-bg)!important;color:var(--obs-text)!important}
+html.dark .qa-day.active{background:var(--obs-selected)!important;border-color:var(--obs-accent)!important;color:var(--obs-text)!important}
