@@ -8,6 +8,7 @@ import type { PresellBlock, PresellConfig, PresellSocial, TextStyle } from "@sha
 import { applyLinkBehavior, audienceVisible, buttonDestination, orderedBlockTokens, validateWhatsApp, withUtm, type UtmSource } from "@shared/presell";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { DEFAULT_TRANSFORM, mediaTransformStyle, transformFrom, type MediaTransform } from "./media-transform";
 
 type SocialBrand = PresellSocial["network"];
 const socialBrands: Partial<Record<SocialBrand, IconType>> = {
@@ -204,7 +205,7 @@ function ButtonContent({ config, item, textColorOverride, preview }: { config: P
   };
   return <>
     {item.iconMode === "library" && <span className="pv-network-icon" style={{ background: buttonNetworkColors[item.iconNetwork] }}><NetworkIcon size={19} color="#fff" aria-hidden="true" /></span>}
-    {item.iconMode === "url" && item.iconUrl && <img className="pv-custom-icon" src={item.iconUrl} alt="" loading="lazy" />}
+    {item.iconMode === "url" && item.iconUrl && <img className="pv-custom-icon" src={item.iconUrl} alt="" loading="lazy" style={mediaTransformStyle(transformFrom(item, "iconImage"))} />}
     {item.iconMode !== "none" && item.iconMode !== "library" && item.iconMode !== "url" && item.icon !== "none" && item.iconPosition === "left" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
     <span className="pv-button-copy">
       <strong style={textStyle(titleStyle)} {...editAttr(preview, "field:Texto do botão")}>{item.title}</strong>
@@ -345,7 +346,7 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
       >{item.layout === "card" && (item.imageUrl
-        ? <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" style={(item.cardBlur ?? 0) > 0 ? { filter: `blur(${((item.cardBlur ?? 0) / 100) * 20}px)` } : undefined} />
+        ? <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" style={mediaTransformStyle(transformFrom(item, "image"), (item.cardBlur ?? 0) > 0 ? `blur(${((item.cardBlur ?? 0) / 100) * 20}px)` : undefined)} />
         : <span className="pv-button-card-photo pv-button-card-empty" aria-hidden="true">{preview ? "Envie uma foto para o card" : ""}</span>)}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} textColorOverride={textColor} preview={preview} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
     })}
     </div>
@@ -392,9 +393,17 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
   const [openId, setOpenId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick(v => v + 1), 1000); return () => clearInterval(t); }, []);
-  const cycleSrc = (item: PresellConfig["highlights"][number]) => {
-    const all = [item.imageUrl, ...item.gallery].filter(Boolean);
-    return all.length ? all[item.autoPlay ? Math.floor(tick / (item.autoPlayInterval ?? 5)) % all.length : 0] : "";
+  const cycleEntry = (item: PresellConfig["highlights"][number]): { src: string; transform: MediaTransform } => {
+    const entries = [
+      ...(item.imageUrl ? [{ src: item.imageUrl, transform: transformFrom(item, "image") }] : []),
+      ...item.gallery.filter(Boolean).map((src, index) => ({
+        src,
+        transform: item.galleryTransforms?.[index] ?? DEFAULT_TRANSFORM,
+      })),
+    ];
+    return entries.length
+      ? entries[item.autoPlay ? Math.floor(tick / (item.autoPlayInterval ?? 5)) % entries.length : 0]
+      : { src: "", transform: DEFAULT_TRANSFORM };
   };
   const openItem = openId ? items.find(item => item.id === openId) : undefined;
   if (!items.length) return null;
@@ -403,9 +412,10 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
   // com selo DESTAQUE e "Ver agora". Sem campo novo e sem duplicar: ele sai
   // da grade e os demais destaques seguem em cards (toque Beacons).
   const [hero, ...rest] = items;
+  const heroEntry = cycleEntry(hero);
   const heroImg = hero.videoUrl
-    ? <video src={hero.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />
-    : hero.imageUrl && <img src={cycleSrc(hero)} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={{ objectPosition: `${hero.imagePositionX}% ${hero.imagePositionY}%`, objectFit: hero.imageFitMode === "fit" ? "contain" : "cover", transform: highlightImageTransform(hero), transformOrigin: `${hero.imagePositionX}% ${hero.imagePositionY}%`, filter: hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />;
+    ? <video src={hero.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", ...mediaTransformStyle(transformFrom(hero, "video"), hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined) }} />
+    : hero.imageUrl && <img src={heroEntry.src} alt={hero.title ? `${hero.title}${hero.category ? ` — ${hero.category}` : ""}` : hero.category || "Imagem do destaque"} loading="eager" fetchPriority="high" style={mediaTransformStyle(heroEntry.transform, hero.blurred ? `blur(${((hero.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined)} />;
   // Destaque ofuscado = igual ao print da Orion: título normal em cima,
   // foto desfocada, cadeado + texto no centro, legenda embaixo dentro do
   // card. Sem botão "Ver agora", sem play, sem selo.
@@ -459,8 +469,8 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
         } as CSSProperties;
         const contents = <>
           {item.videoUrl
-            ? <video src={item.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />
-            : item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: highlightImageTransform(item), transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />}
+            ? <video src={item.videoUrl} autoPlay muted loop playsInline preload="metadata" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", ...mediaTransformStyle(transformFrom(item, "video"), item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined) }} />
+            : item.imageUrl && <img src={cycleEntry(item).src} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={mediaTransformStyle(cycleEntry(item).transform, item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined)} />}
           {item.blurred ? <>
             {item.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${item.overlayColor}${Math.round(item.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
             {(item.title || config.sectionTitles.highlights) && <span className="pv-lock-title" {...editAttr(preview, "field:Título público")}>{item.title || config.sectionTitles.highlights}</span>}
@@ -578,7 +588,7 @@ function PublicBlocks({ config, utmSource, onlyId, preview }: { config: PresellC
       case "spacer": return <div key={block.id} className={`pv-block-spacer pv-spacer-${block.size}`} aria-hidden="true" />;
       case "text": return <div key={block.id} className={`pv-block pv-block-text pv-size-${block.size}`} style={{ textAlign: block.alignment }}>{head}{block.text && <p {...editAttr(preview, "field:Texto")}>{block.text}</p>}{cta}</div>;
       case "presence": return <div key={block.id} className="pv-block pv-presence">
-        {block.imageUrl && <img src={block.imageUrl} alt="" width={48} height={48} />}
+        {block.imageUrl && <img src={block.imageUrl} alt="" width={48} height={48} style={mediaTransformStyle(transformFrom(block, "image"))} />}
         <div><strong {...editAttr(preview, "field:Título")}><span className="pv-online-dot" aria-hidden="true" />{block.title || "Online agora"}</strong>
         {(block.subtitle || block.text) && <p {...editAttr(preview, "field:Texto")}>{block.subtitle || block.text}</p>}</div></div>;
       case "countdown": return <div key={block.id} className="pv-block">{head}<Countdown block={block} />{cta}</div>;
@@ -586,14 +596,14 @@ function PublicBlocks({ config, utmSource, onlyId, preview }: { config: PresellC
         {block.code && <button type="button" className="pv-coupon-code" {...editAttr(preview, "field:Código do cupom")} data-copy-code={block.code} onClick={() => { void navigator.clipboard?.writeText(block.code); toast.success("Cupom copiado."); }}>{block.code}<small>toque para copiar</small></button>}{cta}</div>;
       case "previews": return <div key={block.id} className="pv-block">{head}
         <div className={`pv-previews pv-previews-${block.layout}`}>{block.items.filter(i => i.imageUrl).map(item => {
-          const inner = <>{item.badge && <span className="pv-preview-badge" {...editAttr(preview, "field:Selo (ex.: NOVO)")}>{item.badge}</span>}<img src={item.imageUrl} alt={item.text || "Prévia"} loading="lazy" />{item.text && <span {...editAttr(preview, "field:Legenda")}>{item.text}</span>}</>;
+          const inner = <>{item.badge && <span className="pv-preview-badge" {...editAttr(preview, "field:Selo (ex.: NOVO)")}>{item.badge}</span>}<img src={item.imageUrl} alt={item.text || "Prévia"} loading="lazy" style={mediaTransformStyle(transformFrom(item, "image"))} />{item.text && <span {...editAttr(preview, "field:Legenda")}>{item.text}</span>}</>;
           return safeHref(item.destination)
             ? <a key={item.id} href={taggedHref(item.destination, utmSource)} target="_blank" rel="noopener noreferrer">{inner}</a>
             : <div key={item.id}>{inner}</div>;
         })}</div>{cta}</div>;
       case "testimonials": return <div key={block.id} className="pv-block">{head}
         {block.items.map(item => <blockquote key={item.id} className="pv-testimonial">
-          {item.imageUrl && <img src={item.imageUrl} alt="" width={40} height={40} />}
+          {item.imageUrl && <img src={item.imageUrl} alt="" width={40} height={40} style={mediaTransformStyle(transformFrom(item, "image"))} />}
           <div>{item.rating > 0 && <span aria-label={`${item.rating} de 5 estrelas`}>{"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}</span>}
           <p {...editAttr(preview, "field:Depoimento")}>{item.text}</p>{item.name && <footer {...editAttr(preview, "field:Nome")}>{item.name}</footer>}</div></blockquote>)}</div>;
       case "faq": return <div key={block.id} className="pv-block">{head}
@@ -768,8 +778,9 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
   };
   return <div className={standalone ? `public-page-host${isPublicPage ? " paridade-publica-shell" : ""}` : undefined} style={shellStyle}>
     <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style} {...editAttr(preview, "appearance")}>
-      {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" /></div>}
-      {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" style={{ filter: `blur(${config.appearance.backgroundBlur}px) brightness(${1 - config.appearance.backgroundDarken / 100})` }} src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}
+      {config.appearance.backgroundType === "image" && config.appearance.backgroundImageUrl && <div className="pv-bg-image" aria-hidden="true"><img src={config.appearance.backgroundImageUrl} alt="" style={mediaTransformStyle(transformFrom(config.appearance, "backgroundImage"), `blur(${config.appearance.backgroundBlur}px) brightness(${1 - Math.max(config.appearance.backgroundDarken / 100, config.appearance.brightness * config.appearance.opacity)})`)} /></div>}
+      {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" style={mediaTransformStyle(transformFrom(config.appearance, "cover"))} /></div>}
+      {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" style={mediaTransformStyle(transformFrom(config.appearance, "backgroundVideo"), `blur(${config.appearance.backgroundBlur}px) brightness(${1 - config.appearance.backgroundDarken / 100})`)} src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}
       <div className="pv-ambient pv-ambient-one" aria-hidden="true" />
       <div className="pv-ambient pv-ambient-two" aria-hidden="true" />
       <div className="pv-content" style={{ width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center", gap: `${config.layout.spacingVertical}px` }}>

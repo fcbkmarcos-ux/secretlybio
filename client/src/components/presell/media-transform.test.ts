@@ -63,3 +63,32 @@ describe("sameTransform", () => {
     expect(sameTransform(base, { ...base, imageZoom: 1.01 })).toBe(false);
   });
 });
+
+import { DEFAULT_TRANSFORM, mediaTransformStyle, transformFrom, transformPatch } from "./media-transform";
+
+describe("enquadramento em todo o painel", () => {
+  it("config antigo sem campos cai no padrão (comportamento atual)", () => {
+    expect(transformFrom({}, "video")).toEqual(DEFAULT_TRANSFORM);
+    expect(transformFrom({ coverZoom: "x", coverFlipX: 1 }, "cover")).toEqual(DEFAULT_TRANSFORM);
+  });
+  it("lê e grava pelo prefixo de cada área", () => {
+    const source = { backgroundVideoPositionX: 20, backgroundVideoZoom: 2, backgroundVideoFlipY: true, backgroundVideoFitMode: "fit" };
+    const transform = transformFrom(source, "backgroundVideo");
+    expect(transform.imagePositionX).toBe(20);
+    expect(transform.imageZoom).toBe(2);
+    expect(transform.imageFlipY).toBe(true);
+    expect(transform.imageFitMode).toBe("fit");
+    expect(transformPatch("backgroundVideo", { imageZoom: 3, imageRotation: 45 }))
+      .toEqual({ backgroundVideoZoom: 3, backgroundVideoRotation: 45 });
+    expect(transformPatch("iconImage", { imagePositionY: 10 })).toEqual({ iconImagePositionY: 10 });
+  });
+  it("estilo público nunca expõe fundo vazio no preencher", () => {
+    const style = mediaTransformStyle({ ...DEFAULT_TRANSFORM, imageZoom: 0.5, imagePositionX: 20 });
+    expect(style.transform).toContain("scale(1)");
+    expect(style.objectPosition).toBe("20% 50%");
+    const fit = mediaTransformStyle({ ...DEFAULT_TRANSFORM, imageZoom: 0.5, imageFitMode: "fit" }, "blur(4px)");
+    expect(fit.objectFit).toBe("contain");
+    expect(fit.transform).toContain("scale(0.5)");
+    expect(fit.filter).toBe("blur(4px)");
+  });
+});

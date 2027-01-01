@@ -7,6 +7,8 @@ import { buttonDestination, transformDefaults, type PresellConfig, type PresellB
 import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButtons, SelectField, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { VideoUploader } from "./VideoUploader";
+import { MediaFraming } from "./MediaFraming";
+import { DEFAULT_TRANSFORM, transformFrom, transformPatch } from "./media-transform";
 import { useConfirm } from "../ui/confirm-dialog";
 import { duplicateId, moveItem, socialNetworkOptions, validatePublicLink, type ConfigSetter } from "./editor-utils";
 
@@ -234,7 +236,7 @@ export function destinationSwitchPatch(item: PresellButton, next: PresellButton[
   }
   return patch;
 }
-export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId, group }: { config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean; onlyId?: string; group?: InspectorGroup }) {
+export function ButtonsEditor({ pageId, images = [], config, setConfig, hideAdd = false, onlyId, group }: { pageId?: string; images?: ImageRecord[]; config: PresellConfig; setConfig: ConfigSetter; hideAdd?: boolean; onlyId?: string; group?: InspectorGroup }) {
   const show = (g: InspectorGroup) => !group || group === g;
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -308,7 +310,16 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId, grou
                   className={`paridade-icon-pick ${item.iconNetwork === value ? "active" : ""}`} style={{ background: color }}
                   onClick={() => update(item.id, { iconNetwork: value, iconPosition: "left" })}>{value === "kwai" ? "Kw" : <NetIcon size={19} color="#fff" />}</button>)}
             </div>}
-            {item.iconMode === "url" && <Field label="URL da imagem do ícone" value={item.iconUrl} maxLength={2048} placeholder="https://..." onChange={iconUrl => update(item.id, { iconUrl, iconPosition: "left" })} />}
+            {item.iconMode === "url" && (pageId
+              ? <><MediaPicker pageId={pageId} label="Imagem do ícone" currentUrl={item.iconUrl} images={images} targetWidth={400} targetHeight={400}
+                  {...transformFrom(item, "iconImage")}
+                  onTransformChange={patch => update(item.id, transformPatch("iconImage", patch) as Partial<PresellButton>)}
+                  onSelect={iconUrl => update(item.id, { iconUrl, iconPosition: "left", ...transformDefaults("iconImage") })}
+                  onSelectExisting={iconUrl => update(item.id, { iconUrl, iconPosition: "left", ...transformDefaults("iconImage") })} />
+                <details className="paridade-avancado molde-avancado"><summary>Usar link em vez de enviar</summary>
+                  <Field label="URL da imagem do ícone" value={item.iconUrl} maxLength={2048} placeholder="https://..." onChange={iconUrl => update(item.id, { iconUrl, iconPosition: "left" })} />
+                </details></>
+              : <Field label="URL da imagem do ícone" value={item.iconUrl} maxLength={2048} placeholder="https://..." onChange={iconUrl => update(item.id, { iconUrl, iconPosition: "left" })} />)}
           </div>
           </>}
           {show("aparencia") && <>
@@ -323,7 +334,16 @@ export function ButtonsEditor({ config, setConfig, hideAdd = false, onlyId, grou
                   <strong>{option.label}</strong><small>{option.hint}</small></button>)}
             </div>
             {item.layout === "card" && <RangeField label="Borrar a foto" value={item.cardBlur ?? 0} min={0} max={100} step={5} unit="%" onChange={cardBlur => update(item.id, { cardBlur })} />}
-            {item.layout === "card" && <Field label="URL da foto do card" value={item.imageUrl} maxLength={2048} placeholder="https://..." onChange={imageUrl => update(item.id, { imageUrl })} help="Foto grande em cima do texto." />}
+            {item.layout === "card" && (pageId
+              ? <><MediaPicker pageId={pageId} label="Foto do card" currentUrl={item.imageUrl} images={images} targetWidth={900} targetHeight={600}
+                  {...transformFrom(item, "image")}
+                  onTransformChange={patch => update(item.id, patch)}
+                  onSelect={imageUrl => update(item.id, { imageUrl, ...transformDefaults("image") })}
+                  onSelectExisting={imageUrl => update(item.id, { imageUrl, ...transformDefaults("image") })} />
+                <details className="paridade-avancado molde-avancado"><summary>Usar link em vez de enviar</summary>
+                  <Field label="URL da foto do card" value={item.imageUrl} maxLength={2048} placeholder="https://..." onChange={imageUrl => update(item.id, { imageUrl })} help="Foto grande em cima do texto." />
+                </details></>
+              : <Field label="URL da foto do card" value={item.imageUrl} maxLength={2048} placeholder="https://..." onChange={imageUrl => update(item.id, { imageUrl })} help="Foto grande em cima do texto." />)}
             {item.layout === "card" && !item.imageUrl.trim() &&
               <p className="field-help paridade-field-help" role="alert">⚠️ Envie uma foto: sem foto, o card mostra só a área vazia em cima do texto.</p>}
             <SelectField label="Animação" value={item.style.animation} options={[{ value: "none", label: "Nenhuma" }, { value: "pulse", label: "Pulsar" }, { value: "heartbeat", label: "Batida de coração" }, { value: "jump", label: "Pular" }, { value: "shake", label: "Tremer" }, { value: "bounce", label: "Balançar" }, { value: "glowPulse", label: "Brilho pulsando" }, { value: "shine", label: "Brilho passando" }]} onChange={animation => updateStyle(item.id, { animation })} />
@@ -422,6 +442,7 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
   const confirm = useConfirm();
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(config.highlights[0]?.id ?? null);
+  const [gallerySel, setGallerySel] = useState<Record<string, number>>({});
   const { collapsed, setCollapsed, concluir } = useGaveta(config.highlights.map(h => h.id), "destaque-card");
   useEffect(() => {
     setSelectedId(current => current && config.highlights.some(item => item.id === current) ? current : config.highlights[0]?.id ?? null);
@@ -508,21 +529,44 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         </>}
         {show("conteudo") && <>
         <VideoUploader pageId={pageId} title="Vídeo do destaque (opcional)" currentUrl={item.videoUrl}
-          onChange={videoUrl => update(item.id, { videoUrl })}
+          transform={transformFrom(item, "video")} targetWidth={width} targetHeight={height}
+          onTransformChange={patch => update(item.id, transformPatch("video", patch) as Partial<PresellHighlight>)}
+          onChange={videoUrl => update(item.id, { videoUrl, ...(videoUrl ? {} : transformDefaults("video")) })}
           help="MP4 curto e leve, até 50 MB. Com vídeo, ele toca sozinho, mudo e em loop no lugar da foto — e borra junto se o ofuscar estiver ligado."
           successToast="Vídeo do destaque enviado."
           linkLabel="Link do vídeo (MP4/WebM)" linkPlaceholder="https://.../video.mp4"
           linkHelp="Link direto de um MP4. Toca mudo, em loop, no lugar da foto." />
         <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}
-          onSelect={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })}
-          onSelectExisting={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })} />
-        {item.gallery.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-          {item.gallery.map(url => <span key={url} style={{ position: "relative" }}>
-            <img src={url} alt="" style={{ width: 54, height: 54, objectFit: "cover", borderRadius: 8 }} />
-            <button type="button" aria-label="Remover foto do carrossel" onClick={() => update(item.id, { gallery: item.gallery.filter(g => g !== url) })}
+          onSelect={url => { if (!item.gallery.includes(url)) update(item.id, { gallery: [...item.gallery, url].slice(0, 20), galleryTransforms: [...(item.galleryTransforms ?? []), { ...DEFAULT_TRANSFORM }].slice(0, 20) }); }}
+          onSelectExisting={url => { if (!item.gallery.includes(url)) update(item.id, { gallery: [...item.gallery, url].slice(0, 20), galleryTransforms: [...(item.galleryTransforms ?? []), { ...DEFAULT_TRANSFORM }].slice(0, 20) }); }} />
+        {item.gallery.length > 0 && <>
+          <p className="field-help">Toque numa foto do carrossel para enquadrar ela com o mesmo sistema preciso.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          {item.gallery.map((url, galleryIndex) => <span key={`${url}-${galleryIndex}`} style={{ position: "relative" }}>
+            <button type="button" aria-label={`Enquadrar foto ${galleryIndex + 1} do carrossel`} aria-pressed={(gallerySel[item.id] ?? 0) === galleryIndex}
+              onClick={() => setGallerySel(current => ({ ...current, [item.id]: galleryIndex }))}
+              style={{ padding: 0, border: (gallerySel[item.id] ?? 0) === galleryIndex ? "2px solid var(--paridade-accent,#10b981)" : "2px solid transparent", borderRadius: 10, background: "none", cursor: "pointer" }}>
+              <img src={url} alt="" style={{ width: 54, height: 54, objectFit: "cover", borderRadius: 8, display: "block" }} />
+            </button>
+            <button type="button" aria-label="Remover foto do carrossel" onClick={() => update(item.id, {
+              gallery: item.gallery.filter((_, i) => i !== galleryIndex),
+              galleryTransforms: (item.galleryTransforms ?? []).filter((_, i) => i !== galleryIndex),
+            })}
               style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", border: 0, background: "#000c", color: "#fff", cursor: "pointer" }}>✕</button>
           </span>)}
-        </div>}
+          </div>
+          {item.gallery[Math.min(gallerySel[item.id] ?? 0, item.gallery.length - 1)] && (() => {
+            const galleryIndex = Math.min(gallerySel[item.id] ?? 0, item.gallery.length - 1);
+            return <MediaFraming url={item.gallery[galleryIndex]} label={`Foto ${galleryIndex + 1} do carrossel`}
+              targetWidth={width} targetHeight={height}
+              transform={item.galleryTransforms?.[galleryIndex] ?? DEFAULT_TRANSFORM}
+              onTransformChange={patch => {
+                const transforms = item.gallery.map((_, i) => item.galleryTransforms?.[i] ?? { ...DEFAULT_TRANSFORM });
+                transforms[galleryIndex] = { ...transforms[galleryIndex], ...patch };
+                update(item.id, { galleryTransforms: transforms });
+              }} />;
+          })()}
+        </>}
         <MediaPicker pageId={pageId} label="Imagem do destaque" currentUrl={item.imageUrl} images={images} targetWidth={width} targetHeight={height} imagePositionX={item.imagePositionX} imagePositionY={item.imagePositionY} imageZoom={item.imageZoom} imageRotation={item.imageRotation} imageFlipX={item.imageFlipX} imageFlipY={item.imageFlipY} imageFitMode={item.imageFitMode} onTransformChange={patch => update(item.id, patch)} onSelect={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onSelectExisting={imageUrl => update(item.id, { imageUrl, imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false })} onRemoveImage={image => setConfig(current => ({
           ...current,
           profile: { ...current.profile, avatar: { ...current.profile.avatar, url: current.profile.avatar.url === image.imageUrl ? "" : current.profile.avatar.url } },

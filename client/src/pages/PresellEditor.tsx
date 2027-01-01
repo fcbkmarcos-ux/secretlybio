@@ -660,10 +660,10 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     if (selection.kind === "token") {
       const info = tokenInfo(selection.token);
       if (info.kind === "button") return <LazyEditorSection>{inspectorGroups(group =>
-        <ButtonsEditor config={config} setConfig={setConfig} hideAdd onlyId={info.id} group={group} />)}</LazyEditorSection>;
+        <ButtonsEditor pageId={page.id} images={images} config={config} setConfig={setConfig} hideAdd onlyId={info.id} group={group} />)}</LazyEditorSection>;
       if (info.kind === "highlight") return <LazyEditorSection>{inspectorGroups(group =>
         <HighlightsEditor pageId={page.id} config={config} setConfig={setConfig} images={images} hideAdd onlyId={info.id} group={group} />)}</LazyEditorSection>;
-      return inspectorGroups(group => <BlocksEditor config={config} setConfig={setConfig} onlyId={info.id} group={group} />);
+      return inspectorGroups(group => <BlocksEditor pageId={page.id} images={images} config={config} setConfig={setConfig} onlyId={info.id} group={group} />);
     }
     if (selection.kind === "page" && selection.id === "appearance") return <LazyEditorSection>
       <AbcGroup title="Aparência"><AppearanceEditor pageId={page.id} config={config} setConfig={setConfig} images={images} /></AbcGroup>
@@ -672,7 +672,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     </LazyEditorSection>;
     if (selection.kind === "page" && selection.id === "settings") return <LazyEditorSection>
       <SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} />
-      <SeoEditor config={config} setConfig={setConfig} pageId={page.id} slug={page.slug} />
+      <SeoEditor config={config} setConfig={setConfig} pageId={page.id} slug={page.slug} images={images} />
     </LazyEditorSection>;
     if (selection.kind === "page") return <ProtectionEditor config={config} setConfig={setConfig} />;
     if (selection.id === "overview") return <EditorOverview page={page} saveState={saveState} activeItems={activeItems} />;

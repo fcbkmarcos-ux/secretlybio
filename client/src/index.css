@@ -1544,3 +1544,5 @@ html:not(.dark) .media-bump{background:#f4f4f5;border-color:#d4d4d8;color:#27272
 html:not(.dark) .media-step-row>button.media-toggle-on{background:#d1fae5;color:#065f46}
 html:not(.dark) .media-row-label,html:not(.dark) .media-quality{color:#52525b}
 html:not(.dark) .media-quality strong{color:#18181b}
+
+.pv-bg-image{position:absolute;inset:0;overflow:hidden;pointer-events:none}.pv-bg-image img{width:100%;height:100%;display:block}

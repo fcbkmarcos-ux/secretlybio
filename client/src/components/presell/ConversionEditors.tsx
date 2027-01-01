@@ -8,6 +8,10 @@ import type { PresellConfig } from "@shared/presell";
 import { countryName, formatCountryCodes, parseCountryCodes, searchCountries } from "@shared/countries";
 import type { ConfigSetter } from "./editor-utils";
 import { ColorField, Field, Group, SelectField, ToggleControl } from "./EditorControls";
+import { MediaPicker } from "./MediaPicker";
+import { transformFrom } from "./media-transform";
+import { transformDefaults } from "@shared/presell";
+type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
 
 /**
  * Conversão: captura de lead, teste A/B do botão principal e SEO por
@@ -47,7 +51,7 @@ export function AbTestEditor({ config, setConfig }: { config: PresellConfig; set
 }
 
 
-export function SeoEditor({ config, setConfig, pageId, slug }: { config: PresellConfig; setConfig: ConfigSetter; pageId?: string; slug?: string }) {
+export function SeoEditor({ config, setConfig, pageId, slug, images = [] }: { config: PresellConfig; setConfig: ConfigSetter; pageId?: string; slug?: string; images?: ImageRecord[] }) {
   const seo = config.seo;
   const update = <K extends keyof typeof seo>(key: K, value: (typeof seo)[K]) =>
     setConfig(prev => ({ ...prev, seo: { ...prev.seo, [key]: value } }));
@@ -79,11 +83,19 @@ export function SeoEditor({ config, setConfig, pageId, slug }: { config: Presell
     <Field label="Título" value={seo.title} maxLength={160} onChange={value => update("title", value)} help="Vazio usa o nome exibido do perfil." />
     <Field label="Descrição" value={seo.description} maxLength={300} multiline onChange={value => update("description", value)} help="Vazio usa a bio." />
     <div className="paridade-compartilhamento">
-      <span>Imagem de compartilhamento</span>
-      {seo.imageUrl && <img className="paridade-compartilhamento-img" src={seo.imageUrl} alt="Imagem de compartilhamento" />}
-      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden onChange={event => void sendImage(event.target.files?.[0])} />
-      <button type="button" className="paridade-enviar-imagem" disabled={!pageId || upload.isPending} title={pageId ? undefined : "Upload indisponível nesta tela"} onClick={() => fileRef.current?.click()}>⬆ {upload.isPending ? "Enviando…" : "Enviar imagem"}</button>
-      <small className="field-help">Aparece quando o link é colado no WhatsApp, no Telegram e nas redes.</small>
+      {pageId
+        ? <MediaPicker pageId={pageId} label="Imagem de compartilhamento" currentUrl={seo.imageUrl} images={images} targetWidth={1200} targetHeight={630}
+            {...transformFrom(seo, "image")}
+            onTransformChange={patch => setConfig(prev => ({ ...prev, seo: { ...prev.seo, ...patch } }))}
+            onSelect={imageUrl => setConfig(prev => ({ ...prev, seo: { ...prev.seo, imageUrl, ...transformDefaults("image") } }))}
+            onSelectExisting={imageUrl => setConfig(prev => ({ ...prev, seo: { ...prev.seo, imageUrl, ...transformDefaults("image") } }))} />
+        : <>
+          <span>Imagem de compartilhamento</span>
+          {seo.imageUrl && <img className="paridade-compartilhamento-img" src={seo.imageUrl} alt="Imagem de compartilhamento" />}
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden onChange={event => void sendImage(event.target.files?.[0])} />
+          <button type="button" className="paridade-enviar-imagem" disabled={!pageId || upload.isPending} title={pageId ? undefined : "Upload indisponível nesta tela"} onClick={() => fileRef.current?.click()}>⬆ {upload.isPending ? "Enviando…" : "Enviar imagem"}</button>
+        </>}
+      <small className="field-help">Aparece quando o link é colado no WhatsApp, no Telegram e nas redes. O enquadramento aqui é a prévia do recorte; as redes usam a imagem original.</small>
       <details className="paridade-avancado molde-avancado"><summary>Avançado — endereço da imagem</summary>
         <Field label="Imagem de compartilhamento (URL HTTPS)" value={seo.imageUrl} maxLength={2048} placeholder="https://…/imagem.jpg" onChange={value => update("imageUrl", value)} help="Vazia, usa a foto de perfil ou o primeiro destaque com imagem." />
       </details>

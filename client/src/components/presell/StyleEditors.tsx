@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Check, GripVertical } from "lucide-react";
 import { toast } from "sonner";
-import type { PresellConfig } from "@shared/presell";
+import { transformDefaults, type PresellConfig } from "@shared/presell";
+import { transformFrom, transformPatch } from "./media-transform";
 import { DARK_PALETTES, LIGHT_PALETTES, MODELS, NAME_FONTS, TEXT_FONTS, type PaletteRow } from "@shared/appearance-data";
 import { ColorField, Field, Group, RangeField, ReorderButtons, SelectField, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
@@ -271,7 +272,9 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
       </>}
       {appearance.backgroundType === "video" && <>
         <VideoUploader pageId={pageId} title="Vídeo do fundo" currentUrl={appearance.backgroundVideoUrl}
-          onChange={backgroundVideoUrl => update("backgroundVideoUrl", backgroundVideoUrl)}
+          transform={transformFrom(appearance, "backgroundVideo")} targetWidth={1080} targetHeight={1920}
+          onTransformChange={patch => setConfig(current => ({ ...current, appearance: { ...current.appearance, ...transformPatch("backgroundVideo", patch) } }))}
+          onChange={backgroundVideoUrl => setConfig(current => ({ ...current, appearance: { ...current.appearance, backgroundVideoUrl, ...(backgroundVideoUrl ? {} : transformDefaults("backgroundVideo")) } }))}
           help="MP4 curto e leve, até 50 MB. Ele toca sem som e se repete."
           successToast="Vídeo de fundo enviado."
           linkLabel="Link do vídeo (MP4/WebM)" linkPlaceholder="https://.../fundo.mp4"
@@ -343,7 +346,16 @@ export function AppearanceEditor({ pageId, config, setConfig, images }: { pageId
         <ToggleControl label="Nome em caixa alta" checked={appearance.nameUppercase} onChange={nameUppercase => update("nameUppercase", nameUppercase)} help="Combina com as fontes condensadas, como Bebas e Oswald" />
       </div>
       <details className="paridade-avancado molde-avancado"><summary>Avançado</summary><div className="editor-fields-grid">
-        {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />}
+        {(appearance.headerLayout === "cover" || appearance.headerLayout === "cover-minimal" || appearance.headerLayout === "band") && <>
+          <MediaPicker pageId={pageId} label="Foto de capa" currentUrl={appearance.coverUrl} images={images} targetWidth={1600} targetHeight={700}
+            {...transformFrom(appearance, "cover")}
+            onTransformChange={patch => setConfig(current => ({ ...current, appearance: { ...current.appearance, ...transformPatch("cover", patch) } }))}
+            onSelect={coverUrl => setConfig(current => ({ ...current, appearance: { ...current.appearance, coverUrl, ...transformDefaults("cover") } }))}
+            onSelectExisting={coverUrl => setConfig(current => ({ ...current, appearance: { ...current.appearance, coverUrl, ...transformDefaults("cover") } }))} />
+          <details className="paridade-avancado molde-avancado"><summary>Usar link em vez de enviar</summary>
+            <Field label="Foto de capa (URL HTTPS)" value={appearance.coverUrl} maxLength={2048} placeholder="https://.../capa.jpg" onChange={coverUrl => update("coverUrl", coverUrl)} />
+          </details>
+        </>}
         <RangeField label="Tamanho da foto de perfil" value={config.profile.avatar.size} min={48} max={220}
           onChange={size => setConfig(c => ({ ...c, profile: { ...c.profile, avatar: { ...c.profile.avatar, size } } }))} unit="px" />
         <SelectField label="Tamanho do texto" value={appearance.textFontSize} options={[

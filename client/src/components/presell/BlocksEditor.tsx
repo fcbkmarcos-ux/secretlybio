@@ -6,6 +6,9 @@ import { BlockCardHeader, Field, RangeField, SelectField, ToggleControl } from "
 import { duplicateId, moveItem, type ConfigSetter } from "./editor-utils";
 import { createDefaultButton, createDefaultHighlight, useGaveta, type InspectorGroup } from "./CollectionEditors";
 import { useConfirm } from "../ui/confirm-dialog";
+import { MediaPicker } from "./MediaPicker";
+import { transformFrom } from "./media-transform";
+type ImageRecord = { id: string; imageUrl: string; fileName: string; fileSize: number };
 
 // Grade "+ Adicionar" do ZIP aprovado: ícone, nome e descrição de cada tipo.
 // Botão adaptado ao escopo presell (sem robô/checkout).
@@ -64,7 +67,7 @@ export function LinkBehaviorEditor({ config, setConfig }: { config: PresellConfi
         checked={linkBehavior.forceBrowser} onChange={forceBrowser => setLinkBehavior({ forceBrowser })} />
     </div>;
 }
-export function BlocksEditor({ config, setConfig, children, onlyId, group }: { config: PresellConfig; setConfig: ConfigSetter; children?: ReactNode; onlyId?: string; group?: InspectorGroup }) {
+export function BlocksEditor({ pageId, images = [], config, setConfig, children, onlyId, group }: { pageId?: string; images?: ImageRecord[]; config: PresellConfig; setConfig: ConfigSetter; children?: ReactNode; onlyId?: string; group?: InspectorGroup }) {
   const show = (g: InspectorGroup) => !group || group === g;
   const blocks = config.blocks ?? [];
   const total = config.buttons.length + config.highlights.length + blocks.length;
@@ -142,7 +145,12 @@ export function BlocksEditor({ config, setConfig, children, onlyId, group }: { c
           <Field label="Subtítulo/texto de apoio" value={block.subtitle} maxLength={240} onChange={subtitle => update(block.id, { subtitle })} />
         </>}
         {show("conteudo") && (block.type === "text" || block.type === "presence") && <Field label="Texto" value={block.text} maxLength={4000} multiline onChange={text => update(block.id, { text })} />}
-        {show("conteudo") && block.type === "presence" && <Field label="Foto (URL HTTPS)" value={block.imageUrl} maxLength={2048} onChange={imageUrl => update(block.id, { imageUrl })} />}
+        {show("conteudo") && block.type === "presence" && (pageId
+          ? <MediaPicker pageId={pageId} label="Foto da presença" currentUrl={block.imageUrl} images={images} targetWidth={400} targetHeight={400}
+              {...transformFrom(block, "image")} onTransformChange={patch => update(block.id, patch)}
+              onSelect={imageUrl => update(block.id, { imageUrl, ...transformDefaults("image") })}
+              onSelectExisting={imageUrl => update(block.id, { imageUrl, ...transformDefaults("image") })} />
+          : <Field label="Foto (URL HTTPS)" value={block.imageUrl} maxLength={2048} onChange={imageUrl => update(block.id, { imageUrl })} />)}
         {show("aparencia") && block.type === "previews" && <SelectField label="Formato" value={block.layout} options={[
           { value: "grid", label: "Grade" }, { value: "carousel", label: "Carrossel" },
           { value: "grid3", label: "Grade de 3 colunas" }, { value: "mosaic", label: "Mosaico" }, { value: "stacked", label: "Empilhadas" },
@@ -175,7 +183,12 @@ export function BlocksEditor({ config, setConfig, children, onlyId, group }: { c
         <div className="collection-stack">{block.items.map(item => <div key={item.id} className="collection-card">
           <div className="editor-fields-grid compact-fields">
             {block.type === "previews" && <>
-              <Field label="Foto (URL HTTPS)" value={item.imageUrl} maxLength={2048} onChange={imageUrl => updateItem(block.id, item.id, { imageUrl })} />
+              {pageId
+                ? <MediaPicker pageId={pageId} label="Foto da prévia" currentUrl={item.imageUrl} images={images} targetWidth={800} targetHeight={1000}
+                    {...transformFrom(item, "image")} onTransformChange={patch => updateItem(block.id, item.id, patch)}
+                    onSelect={imageUrl => updateItem(block.id, item.id, { imageUrl, ...transformDefaults("image") })}
+                    onSelectExisting={imageUrl => updateItem(block.id, item.id, { imageUrl, ...transformDefaults("image") })} />
+                : <Field label="Foto (URL HTTPS)" value={item.imageUrl} maxLength={2048} onChange={imageUrl => updateItem(block.id, item.id, { imageUrl })} />}
               <Field label="Legenda" value={item.text} maxLength={4000} onChange={text => updateItem(block.id, item.id, { text })} />
               <Field label="Selo (ex.: NOVO)" value={item.badge} maxLength={240} onChange={badge => updateItem(block.id, item.id, { badge })} />
               <Field label="Link ao clicar" value={item.destination} maxLength={2048} onChange={destination => updateItem(block.id, item.id, { destination })} />
@@ -183,7 +196,12 @@ export function BlocksEditor({ config, setConfig, children, onlyId, group }: { c
             {block.type === "testimonials" && <>
               <Field label="Nome" value={item.name} maxLength={240} onChange={name => updateItem(block.id, item.id, { name })} />
               <Field label="Depoimento" value={item.text} maxLength={4000} multiline onChange={text => updateItem(block.id, item.id, { text })} />
-              <Field label="Foto (URL HTTPS)" value={item.imageUrl} maxLength={2048} onChange={imageUrl => updateItem(block.id, item.id, { imageUrl })} />
+              {pageId
+                ? <MediaPicker pageId={pageId} label="Foto do depoimento" currentUrl={item.imageUrl} images={images} targetWidth={400} targetHeight={400}
+                    {...transformFrom(item, "image")} onTransformChange={patch => updateItem(block.id, item.id, patch)}
+                    onSelect={imageUrl => updateItem(block.id, item.id, { imageUrl, ...transformDefaults("image") })}
+                    onSelectExisting={imageUrl => updateItem(block.id, item.id, { imageUrl, ...transformDefaults("image") })} />
+                : <Field label="Foto (URL HTTPS)" value={item.imageUrl} maxLength={2048} onChange={imageUrl => updateItem(block.id, item.id, { imageUrl })} />}
               <RangeField label="Estrelas" value={item.rating} min={0} max={5} onChange={rating => updateItem(block.id, item.id, { rating })} />
             </>}
             {block.type === "faq" && <>

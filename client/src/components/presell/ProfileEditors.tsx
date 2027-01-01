@@ -5,6 +5,7 @@ import type { PresellConfig, TextStyle } from "@shared/presell";
 import { trpc } from "@/lib/trpc";
 import { ColorField, EmojiField, Field, Group, RangeField, SelectField, TextStyleEditor, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
+import { mediaTransformStyle } from "./media-transform";
 import { FALLBACK_SAVED_MESSAGE, uploadImageWithFallback } from "./image-fallback";
 import { useConfirm } from "../ui/confirm-dialog";
 import type { ConfigSetter } from "./editor-utils";
@@ -87,7 +88,7 @@ export function ProfileEditor({ config, setConfig, pageMeta }: { config: Presell
   return <div className="paridade-profile">
     <div className="paridade-avatar-row">
       <span className="paridade-avatar">{avatarUrl
-        ? <img src={avatarUrl} alt="" />
+        ? <img src={avatarUrl} alt="" style={mediaTransformStyle({ imagePositionX: config.profile.avatar.positionX, imagePositionY: config.profile.avatar.positionY, imageZoom: config.profile.avatar.zoom, imageRotation: config.profile.avatar.imageRotation, imageFlipX: config.profile.avatar.imageFlipX, imageFlipY: config.profile.avatar.imageFlipY, imageFitMode: config.profile.avatar.imageFitMode })} />
         : <span className="paridade-avatar-initials">{initials(config.profile.name || pageMeta?.pageName || "")}</span>}</span>
       <div className="paridade-avatar-actions">
         <label className="paridade-btn-soft" style={{ display: "inline-flex", alignItems: "center", cursor: uploading || !pageMeta ? "not-allowed" : "pointer" }}>{uploading ? "Enviando…" : "Enviar foto"}
