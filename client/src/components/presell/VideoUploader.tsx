@@ -54,10 +54,12 @@ export function VideoUploader({ pageId, title, currentUrl, onChange, help, succe
           try {
             const result = JSON.parse(xhr.responseText) as { secure_url?: string; error?: { message?: string } };
             if (xhr.status >= 200 && xhr.status < 300 && result.secure_url) resolve(result.secure_url);
-            else reject(new Error(result.error?.message ? `O armazenamento recusou o vídeo: ${result.error.message}` : "Não foi possível enviar o vídeo. Tente novamente."));
-          } catch { reject(new Error("Não foi possível enviar o vídeo. Tente novamente.")); }
+            else reject(new Error(result.error?.message ? `O armazenamento recusou o vídeo: ${result.error.message}` : `Não foi possível enviar o vídeo (resposta ${xhr.status}). Tente novamente.`));
+          } catch { reject(new Error(`Não foi possível enviar o vídeo (resposta ${xhr.status}). Tente novamente.`)); }
         };
-        xhr.onerror = () => reject(new Error("Falha de rede ao enviar o vídeo. Confira a conexão e tente de novo."));
+        // onerror sem resposta: conexão caiu no meio, ou bloqueador de
+        // anúncios/antivírus barrou o envio direto ao armazenamento.
+        xhr.onerror = () => reject(new Error("O envio foi interrompido antes de terminar. Confira a conexão, pause bloqueador de anúncios/antivírus se tiver, e tente de novo — vídeo menor sobe mais fácil."));
         xhr.send(form);
       });
       onChange(url);

@@ -37,6 +37,9 @@ describe("headers + CSRF de origem", () => {
       expect(good.status).toBe(200);
       expect(good.headers.get("x-content-type-options")).toBe("nosniff");
       expect(good.headers.get("content-security-policy")).toContain("object-src 'none'");
+      // Upload direto de vídeo (destaque/fundo) vai do navegador ao
+      // Cloudinary: sem isto na CSP o XHR é bloqueado ("Falha de rede").
+      expect(good.headers.get("content-security-policy")).toContain("connect-src 'self' https://api.cloudinary.com");
       expect(good.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     } finally { await new Promise<void>(r => server.close(() => r())); }
   });

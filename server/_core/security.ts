@@ -8,7 +8,10 @@ import type { NextFunction, Request, Response } from "express";
 // CSP compatível com o que a página realmente usa: scripts inline da página
 // pública (analytics/lightbox) exigem 'unsafe-inline' em script-src — o
 // restante fecha object/base/form/frame. Imagens HTTPS livres (Cloudinary/
-// capas externas são o produto); connect só same-origin (API própria).
+// capas externas são o produto); connect same-origin (API própria) + upload
+// direto de vídeo ao Cloudinary (assinado pelo servidor) — sem liberar
+// api.cloudinary.com aqui, o navegador bloqueia o XHR e o editor mostra
+// "Falha de rede" mesmo com internet (bug de 2027-01-01).
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -16,7 +19,7 @@ export const CONTENT_SECURITY_POLICY = [
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.cloudinary.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
