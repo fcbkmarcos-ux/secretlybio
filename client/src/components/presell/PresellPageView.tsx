@@ -177,6 +177,10 @@ function pageBackground(config: PresellConfig): CSSProperties {
   } as CSSProperties;
 }
 
+/** Marca de clique-para-editar: só existe na prévia do editor. */
+const editAttr = (preview: boolean | undefined, target: string) =>
+  preview ? { "data-edit-target": target, title: "Clique para editar" } : {};
+
 function isSectionVisible(config: PresellConfig, key: keyof PresellConfig["layout"]["sectionVisibility"]): boolean {
   return config.layout.sectionVisibility[key];
 }
@@ -188,7 +192,7 @@ function SocialLogo({ network, size }: { network: SocialBrand; size: number }) {
   return <Link2 size={size} aria-hidden="true" />;
 }
 
-function ButtonContent({ config, item, textColorOverride }: { config: PresellConfig; item: PresellConfig["buttons"][number]; textColorOverride?: string }) {
+function ButtonContent({ config, item, textColorOverride, preview }: { config: PresellConfig; item: PresellConfig["buttons"][number]; textColorOverride?: string; preview?: boolean }) {
   const Icon = actionIcons[item.icon];
   const NetworkIcon = buttonNetworkIcons[item.iconNetwork];
   const titleStyle: TextStyle = {
@@ -202,14 +206,14 @@ function ButtonContent({ config, item, textColorOverride }: { config: PresellCon
     {item.iconMode === "url" && item.iconUrl && <img className="pv-custom-icon" src={item.iconUrl} alt="" loading="lazy" />}
     {item.iconMode !== "none" && item.iconMode !== "library" && item.iconMode !== "url" && item.icon !== "none" && item.iconPosition === "left" && Icon && <Icon className="pv-action-icon" size={17} aria-hidden="true" />}
     <span className="pv-button-copy">
-      <strong style={textStyle(titleStyle)}>{item.title}</strong>
-      {item.description && <small style={{ ...textStyle(config.textStyles.buttonDescription), color: "inherit", opacity: 0.82 }}>{item.description}</small>}
+      <strong style={textStyle(titleStyle)} {...editAttr(preview, "field:Texto do botão")}>{item.title}</strong>
+      {item.description && <small {...editAttr(preview, "field:Texto de apoio (opcional)")} style={{ ...textStyle(config.textStyles.buttonDescription), color: "inherit", opacity: 0.82 }}>{item.description}</small>}
     </span>
     {config.appearance.buttonArrow && <ArrowUpRight className="pv-action-icon" size={17} aria-hidden="true" />}
   </>;
 }
 
-function Avatar({ config }: { config: PresellConfig }) {
+function Avatar({ config, preview }: { config: PresellConfig; preview?: boolean }) {
   const avatar = config.profile.avatar;
   const [failedUrl, setFailedUrl] = useState("");
   const radius = avatar.shape === "circle" || avatar.shape === "oval" || avatar.shape === "ring" ? "50%"
@@ -233,7 +237,7 @@ function Avatar({ config }: { config: PresellConfig }) {
   const publicName = nameIsPublic ? config.profile.name.trim() : "";
   const initials = (publicName || config.profile.name.trim()).split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "✦";
   const alignSelf = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
-  return <div className={`pv-avatar-area pv-avatar-shape-${avatar.shape}`} style={{ alignSelf }}>
+  return <div className={`pv-avatar-area pv-avatar-shape-${avatar.shape}`} style={{ alignSelf }} {...editAttr(preview, "profile:avatar")}>
     <div className="pv-avatar-frame" style={frameStyle}>
       <span className="pv-avatar-fallback" aria-hidden={Boolean(avatar.url && failedUrl !== avatar.url)} aria-label={avatar.url && failedUrl !== avatar.url ? undefined : "Foto de perfil ainda não definida"}>{initials}</span>
       {avatar.url && failedUrl !== avatar.url && <img className="pv-avatar-image" src={avatar.url} onError={() => setFailedUrl(avatar.url)} alt={publicName ? `Foto de ${publicName}` : "Foto de perfil"} style={imageStyle} width={avatar.size} height={avatar.size} />}
@@ -246,10 +250,10 @@ function ProfileStatus({ config }: { config: PresellConfig }) {
   return <div className="public-top" style={textStyle(config.textStyles.status)}><span className="live-dot" aria-hidden="true" />{config.profile.status}</div>;
 }
 
-function PublicSocials({ config, utmSource }: { config: PresellConfig; utmSource?: UtmSource | null }) {
+function PublicSocials({ config, utmSource, preview }: { config: PresellConfig; utmSource?: UtmSource | null; preview?: boolean }) {
   const items = config.socials.filter(item => item.enabled && item.url && safeHref(item.url));
   if (items.length === 0) return null;
-  return <nav className="social-row" aria-label="Redes sociais">{items.map(item => <a
+  return <nav className="social-row" aria-label="Redes sociais" {...editAttr(preview, "profile:socials")}>{items.map(item => <a
     key={item.id} href={taggedHref(item.url, utmSource)} target="_blank" rel="noopener noreferrer"
     aria-label={item.label || item.network} title={item.label || item.network}
     data-analytics-event="social_click" data-analytics-id={item.id}
@@ -341,7 +345,7 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
       >{item.layout === "card" && (item.imageUrl
         ? <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" style={(item.cardBlur ?? 0) > 0 ? { filter: `blur(${((item.cardBlur ?? 0) / 100) * 20}px)` } : undefined} />
-        : <span className="pv-button-card-photo pv-button-card-empty" aria-hidden="true">{preview ? "Envie uma foto para o card" : ""}</span>)}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} textColorOverride={textColor} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
+        : <span className="pv-button-card-photo pv-button-card-empty" aria-hidden="true">{preview ? "Envie uma foto para o card" : ""}</span>)}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} textColorOverride={textColor} preview={preview} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
     })}
     </div>
   </section>;
@@ -380,7 +384,7 @@ function HighlightLightbox({ item, utmSource, onClose }: { item: PresellConfig["
   </div>;
 }
 
-function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig; utmSource?: UtmSource | null; onlyId?: string }) {
+function PublicHighlights({ config, utmSource, onlyId, preview }: { config: PresellConfig; utmSource?: UtmSource | null; onlyId?: string; preview?: boolean }) {
   const items = config.highlights.filter(item => (!onlyId || item.id === onlyId) && item.enabled && item.visible);
   // Destaque aberto em tela cheia. Começa fechado; o clique abre na hora
   // porque a capa já está em cache (pré-carregada junto com a página).
@@ -416,9 +420,9 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
     <span className="pv-hero-media pv-hero-media-locked" style={heroMediaStyle}>
       {heroImg}
       {hero.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${hero.overlayColor}${Math.round(hero.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
-      {heroLockedTitle && <span className="pv-lock-title">{heroLockedTitle}</span>}
-      <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{hero.lockText && <small>{hero.lockText}</small>}</span>
-      {(hero.description || hero.label) && <span className="pv-lock-caption">{hero.description || hero.label}</span>}
+      {heroLockedTitle && <span className="pv-lock-title" {...editAttr(preview, "field:Título público")}>{heroLockedTitle}</span>}
+      <span className="pv-lock-center" {...editAttr(preview, "field:Texto do cadeado")}><span aria-hidden="true">🔒</span>{hero.lockText && <small>{hero.lockText}</small>}</span>
+      {(hero.description || hero.label) && <span className="pv-lock-caption" {...editAttr(preview, "field:Descrição")}>{hero.description || hero.label}</span>}
     </span>
   ) : (
     // Sem ofuscar: mesma estrutura do card com cadeado — foto preenchendo
@@ -429,9 +433,9 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
       <span className="pv-lock-shade" aria-hidden="true" style={{ background: "linear-gradient(to top, rgba(0,0,0,.78) 0%, rgba(0,0,0,.35) 45%, transparent 75%)" }} />
       <span className="pv-hero-badge">DESTAQUE</span>
       <span className="pv-hero-open-copy">
-        {hero.category && <small>{hero.category}</small>}
-        {hero.title && <strong>{hero.title}</strong>}
-        {(hero.description || hero.label) && <span>{hero.description || hero.label}</span>}
+        {hero.category && <small {...editAttr(preview, "field:Categoria")}>{hero.category}</small>}
+        {hero.title && <strong {...editAttr(preview, "field:Título público")}>{hero.title}</strong>}
+        {(hero.description || hero.label) && <span {...editAttr(preview, "field:Descrição")}>{hero.description || hero.label}</span>}
         <span className="pv-hero-open-cta">Ver agora →</span>
       </span>
     </span>
@@ -458,14 +462,14 @@ function PublicHighlights({ config, utmSource, onlyId }: { config: PresellConfig
             : item.imageUrl && <img src={cycleSrc(item)} alt={item.title ? `${item.title}${item.category ? ` — ${item.category}` : ""}` : item.category || "Imagem do destaque"} loading="eager" fetchPriority="high" width={item.width} height={item.height} style={{ objectPosition: `${item.imagePositionX}% ${item.imagePositionY}%`, objectFit: item.imageFitMode === "fit" ? "contain" : "cover", transform: highlightImageTransform(item), transformOrigin: `${item.imagePositionX}% ${item.imagePositionY}%`, filter: item.blurred ? `blur(${((item.blurIntensity ?? 70) / 100) * 20}px) brightness(.75)` : undefined }} />}
           {item.blurred ? <>
             {item.overlayOpacity > 0 && <span className="pv-lock-shade" aria-hidden="true" style={{ background: `linear-gradient(to top, ${item.overlayColor}${Math.round(item.overlayOpacity * 255).toString(16).padStart(2, "0")}, transparent 60%)` }} />}
-            {(item.title || config.sectionTitles.highlights) && <span className="pv-lock-title">{item.title || config.sectionTitles.highlights}</span>}
-            <span className="pv-lock-center"><span aria-hidden="true">🔒</span>{item.lockText && <small>{item.lockText}</small>}</span>
-            {(item.description || item.label) && <span className="pv-lock-caption">{item.description || item.label}</span>}
+            {(item.title || config.sectionTitles.highlights) && <span className="pv-lock-title" {...editAttr(preview, "field:Título público")}>{item.title || config.sectionTitles.highlights}</span>}
+            <span className="pv-lock-center" {...editAttr(preview, "field:Texto do cadeado")}><span aria-hidden="true">🔒</span>{item.lockText && <small>{item.lockText}</small>}</span>
+            {(item.description || item.label) && <span className="pv-lock-caption" {...editAttr(preview, "field:Descrição")}>{item.description || item.label}</span>}
           </> : <div className="highlight-overlay" style={{ textAlign: item.textAlignment }}>
-            {item.category && <small style={textStyle(config.textStyles.highlightCategory)}>{item.category}</small>}
-            {item.title && <strong style={textStyle(config.textStyles.highlightTitle)}>{item.title}</strong>}
-            {item.description && <span style={textStyle(config.textStyles.highlightDescription)}>{item.description}</span>}
-            {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)}>{item.label}</small>}
+            {item.category && <small style={textStyle(config.textStyles.highlightCategory)} {...editAttr(preview, "field:Categoria")}>{item.category}</small>}
+            {item.title && <strong style={textStyle(config.textStyles.highlightTitle)} {...editAttr(preview, "field:Título público")}>{item.title}</strong>}
+            {item.description && <span style={textStyle(config.textStyles.highlightDescription)} {...editAttr(preview, "field:Descrição")}>{item.description}</span>}
+            {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)} {...editAttr(preview, "field:Texto de identificação")}>{item.label}</small>}
           </div>}
         </>;
         return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => { const href = item.blurred ? taggedHref(item.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(item.id); }} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
@@ -561,27 +565,27 @@ function Countdown({ block }: { block: PresellBlock }) {
   </div>;
 }
 
-function PublicBlocks({ config, utmSource, onlyId }: { config: PresellConfig; utmSource?: UtmSource | null; onlyId?: string }) {
+function PublicBlocks({ config, utmSource, onlyId, preview }: { config: PresellConfig; utmSource?: UtmSource | null; onlyId?: string; preview?: boolean }) {
   const blocks = (config.blocks ?? []).filter(b => (!onlyId || b.id === onlyId) && b.enabled && b.visible);
   if (!blocks.length) return null;
   return <section className="pv-blocks" aria-label="Blocos">{blocks.map(block => {
     const cta = block.buttonLabel.trim() && safeHref(block.destination)
-      ? <a className="pv-block-cta" href={behavedHref(block.destination, utmSource, config)} target="_blank" rel="noopener noreferrer" data-analytics-event="button_click" data-analytics-id={block.id}>{block.buttonLabel}</a> : null;
-    const head = <>{block.title && <h2>{block.title}</h2>}{block.subtitle && <p>{block.subtitle}</p>}</>;
+      ? <a className="pv-block-cta" href={behavedHref(block.destination, utmSource, config)} target="_blank" rel="noopener noreferrer" data-analytics-event="button_click" data-analytics-id={block.id} {...editAttr(preview, "field:Texto do botão")}>{block.buttonLabel}</a> : null;
+    const head = <>{block.title && <h2 {...editAttr(preview, "field:Título")}>{block.title}</h2>}{block.subtitle && <p {...editAttr(preview, "field:Subtítulo/texto de apoio")}>{block.subtitle}</p>}</>;
     switch (block.type) {
       case "separator": return <hr key={block.id} className="pv-block-separator" />;
       case "spacer": return <div key={block.id} className={`pv-block-spacer pv-spacer-${block.size}`} aria-hidden="true" />;
-      case "text": return <div key={block.id} className={`pv-block pv-block-text pv-size-${block.size}`} style={{ textAlign: block.alignment }}>{head}{block.text && <p>{block.text}</p>}{cta}</div>;
+      case "text": return <div key={block.id} className={`pv-block pv-block-text pv-size-${block.size}`} style={{ textAlign: block.alignment }}>{head}{block.text && <p {...editAttr(preview, "field:Texto")}>{block.text}</p>}{cta}</div>;
       case "presence": return <div key={block.id} className="pv-block pv-presence">
         {block.imageUrl && <img src={block.imageUrl} alt="" width={48} height={48} />}
-        <div><strong><span className="pv-online-dot" aria-hidden="true" />{block.title || "Online agora"}</strong>
-        {(block.subtitle || block.text) && <p>{block.subtitle || block.text}</p>}</div></div>;
+        <div><strong {...editAttr(preview, "field:Título")}><span className="pv-online-dot" aria-hidden="true" />{block.title || "Online agora"}</strong>
+        {(block.subtitle || block.text) && <p {...editAttr(preview, "field:Texto")}>{block.subtitle || block.text}</p>}</div></div>;
       case "countdown": return <div key={block.id} className="pv-block">{head}<Countdown block={block} />{cta}</div>;
       case "coupon": return <div key={block.id} className="pv-block pv-coupon">{head}
-        {block.code && <button type="button" className="pv-coupon-code" data-copy-code={block.code} onClick={() => { void navigator.clipboard?.writeText(block.code); toast.success("Cupom copiado."); }}>{block.code}<small>toque para copiar</small></button>}{cta}</div>;
+        {block.code && <button type="button" className="pv-coupon-code" {...editAttr(preview, "field:Código do cupom")} data-copy-code={block.code} onClick={() => { void navigator.clipboard?.writeText(block.code); toast.success("Cupom copiado."); }}>{block.code}<small>toque para copiar</small></button>}{cta}</div>;
       case "previews": return <div key={block.id} className="pv-block">{head}
         <div className={`pv-previews pv-previews-${block.layout}`}>{block.items.filter(i => i.imageUrl).map(item => {
-          const inner = <>{item.badge && <span className="pv-preview-badge">{item.badge}</span>}<img src={item.imageUrl} alt={item.text || "Prévia"} loading="lazy" />{item.text && <span>{item.text}</span>}</>;
+          const inner = <>{item.badge && <span className="pv-preview-badge" {...editAttr(preview, "field:Selo (ex.: NOVO)")}>{item.badge}</span>}<img src={item.imageUrl} alt={item.text || "Prévia"} loading="lazy" />{item.text && <span {...editAttr(preview, "field:Legenda")}>{item.text}</span>}</>;
           return safeHref(item.destination)
             ? <a key={item.id} href={taggedHref(item.destination, utmSource)} target="_blank" rel="noopener noreferrer">{inner}</a>
             : <div key={item.id}>{inner}</div>;
@@ -590,9 +594,9 @@ function PublicBlocks({ config, utmSource, onlyId }: { config: PresellConfig; ut
         {block.items.map(item => <blockquote key={item.id} className="pv-testimonial">
           {item.imageUrl && <img src={item.imageUrl} alt="" width={40} height={40} />}
           <div>{item.rating > 0 && <span aria-label={`${item.rating} de 5 estrelas`}>{"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}</span>}
-          <p>{item.text}</p>{item.name && <footer>{item.name}</footer>}</div></blockquote>)}</div>;
+          <p {...editAttr(preview, "field:Depoimento")}>{item.text}</p>{item.name && <footer {...editAttr(preview, "field:Nome")}>{item.name}</footer>}</div></blockquote>)}</div>;
       case "faq": return <div key={block.id} className="pv-block">{head}
-        {block.items.filter(i => i.question).map(item => <details key={item.id} className="pv-faq"><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div>;
+        {block.items.filter(i => i.question).map(item => <details key={item.id} className="pv-faq"><summary {...editAttr(preview, "field:Pergunta")}>{item.question}</summary><p {...editAttr(preview, "field:Resposta")}>{item.answer}</p></details>)}</div>;
     }
   })}</section>;
 }
@@ -604,8 +608,8 @@ function UnifiedBlocks({ config, opts }: { config: PresellConfig; opts?: { utmSo
     const inner = kind === "button"
       ? <PublicButtons config={config} utmSource={opts?.utmSource} abVariant={opts?.abVariant} preview={opts?.preview} onlyId={itemId} />
       : kind === "highlight"
-        ? (config.profile.visibility.highlights ? <PublicHighlights config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null)
-        : (config.profile.visibility.blocks ? <PublicBlocks config={config} utmSource={opts?.utmSource} onlyId={itemId} /> : null);
+        ? (config.profile.visibility.highlights ? <PublicHighlights config={config} utmSource={opts?.utmSource} onlyId={itemId} preview={opts?.preview} /> : null)
+        : (config.profile.visibility.blocks ? <PublicBlocks config={config} utmSource={opts?.utmSource} onlyId={itemId} preview={opts?.preview} /> : null);
     if (!opts?.preview) return <div key={token} style={{ display: "contents" }}>{inner}</div>;
     // Na prévia do editor, cada bloco é clicável para selecionar no A/B.
     // Item oculto/desativado não some deixando só o contorno: vira um
@@ -634,11 +638,11 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
       if (!showStatus && !showBadge) return null;
       const justifyContent = config.layout.alignment === "left" ? "flex-start" : config.layout.alignment === "right" ? "flex-end" : "center";
       return <div key={id} className="pv-profile-status" style={{ justifyContent }}>
-        {showStatus && <ProfileStatus config={config} />}
-        {showBadge && <span className="pv-badge pv-status-badge" aria-label="Selo do perfil">{profile.badge}</span>}
+        {showStatus && <span {...editAttr(opts?.preview, "profile:status")}><ProfileStatus config={config} /></span>}
+        {showBadge && <span className="pv-badge pv-status-badge" aria-label="Selo do perfil" {...editAttr(opts?.preview, "profile:badge")}>{profile.badge}</span>}
       </div>;
     }
-    case "avatar": return profile.visibility.avatar ? <Avatar key={id} config={config} /> : null;
+    case "avatar": return profile.visibility.avatar ? <Avatar key={id} config={config} preview={opts?.preview} /> : null;
     case "name": {
       if (!isSectionVisible(config, "name")) return null;
       const hasPublicName = profile.visibility.name && config.textStyles.name.visible && profile.name.trim();
@@ -646,22 +650,22 @@ function renderSection(id: PresellConfig["layout"]["sectionOrder"][number], conf
         fontFamily: fontFamilyCss(config.appearance.nameFontFamily),
         fontSize: `${config.appearance.nameFontSize === "small" ? 22 : config.appearance.nameFontSize === "large" ? 36 : 28}px`,
         fontWeight: config.appearance.nameBold ? 800 : 500, textTransform: config.appearance.nameUppercase ? "uppercase" as const : undefined };
-      return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}{hasPublicName && profile.showVerified && <span className="pv-verified" aria-label="Verificado" title="Verificado" style={{ background: config.appearance.verifiedColor, color: readableOn(config.appearance.verifiedColor) }}>✓</span>}</h1>;
+      return <h1 key={id} className={hasPublicName ? "" : "pv-empty-heading"} style={headingStyle} {...editAttr(opts?.preview, "profile:name")}>{hasPublicName ? profile.name.trim() : "Página de apresentação"}{hasPublicName && profile.showVerified && <span className="pv-verified" aria-label="Verificado" {...editAttr(opts?.preview, "profile:verified")} style={{ background: config.appearance.verifiedColor, color: readableOn(config.appearance.verifiedColor) }}>✓</span>}</h1>;
     }
-    case "handle": return profile.visibility.handle && profile.handle.trim() ? <div key={id} className="handle" style={textStyle(config.textStyles.handle)}>{profile.handle}</div> : null;
-    case "subtitle": return profile.visibility.subtitle && profile.subtitle.trim() ? <p key={id} className="pv-subtitle" style={textStyle(config.textStyles.subtitle)}>{profile.subtitle}</p> : null;
+    case "handle": return profile.visibility.handle && profile.handle.trim() ? <div key={id} className="handle" style={textStyle(config.textStyles.handle)} {...editAttr(opts?.preview, "profile:handle")}>{profile.handle}</div> : null;
+    case "subtitle": return profile.visibility.subtitle && profile.subtitle.trim() ? <p key={id} className="pv-subtitle" style={textStyle(config.textStyles.subtitle)} {...editAttr(opts?.preview, "profile:subtitle")}>{profile.subtitle}</p> : null;
     // Bio como digitada (Orion): Enter vira quebra de linha na prévia e na
     // pública, sempre — sem depender do interruptor antigo preserveLineBreaks.
-    case "description": return profile.visibility.description && profile.description.trim() ? <p key={id} className="bio" style={{ ...textStyle(config.textStyles.description), whiteSpace: "pre-line" }}>{profile.description}</p> : null;
-    case "socials": return profile.visibility.socials ? <PublicSocials key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "description": return profile.visibility.description && profile.description.trim() ? <p key={id} className="bio" style={{ ...textStyle(config.textStyles.description), whiteSpace: "pre-line" }} {...editAttr(opts?.preview, "profile:bio")}>{profile.description}</p> : null;
+    case "socials": return profile.visibility.socials ? <PublicSocials key={id} config={config} utmSource={opts?.utmSource} preview={opts?.preview} /> : null;
     case "buttons": return profile.visibility.buttons ? <UnifiedBlocks key={id} config={config} opts={opts} /> : null;
-    case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)}>{profile.helper}</p> : null;
-    case "highlights": return config.blockOrder?.length || opts?.preview ? null : profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} /> : null;
-    case "blocks": return config.blockOrder?.length || opts?.preview ? null : profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} /> : null;
+    case "helper": return profile.visibility.helper && profile.helper.trim() ? <p key={id} className="helper" style={textStyle(config.textStyles.helper)} {...editAttr(opts?.preview, "profile:helper")}>{profile.helper}</p> : null;
+    case "highlights": return config.blockOrder?.length || opts?.preview ? null : profile.visibility.highlights ? <PublicHighlights key={id} config={config} utmSource={opts?.utmSource} preview={opts?.preview} /> : null;
+    case "blocks": return config.blockOrder?.length || opts?.preview ? null : profile.visibility.blocks ? <PublicBlocks key={id} config={config} utmSource={opts?.utmSource} preview={opts?.preview} /> : null;
     case "footer": {
       const footerText = profile.footer.trim();
       const isDefault = !footerText || footerText === "Feito com intenção" || /feito com LinkMach|LinkMach · MachBox/i.test(footerText);
-      return profile.visibility.footer && !isDefault ? <footer key={id} className="public-footer" style={textStyle(config.textStyles.footer)}>{footerText.split("✦").map((part, i) => <span key={`${i}-${part}`}>{i > 0 && <b aria-hidden="true">✦</b>}{part}</span>)}</footer> : null;
+      return profile.visibility.footer && !isDefault ? <footer key={id} className="public-footer" style={textStyle(config.textStyles.footer)} {...editAttr(opts?.preview, "profile:footer")}>{footerText.split("✦").map((part, i) => <span key={`${i}-${part}`}>{i > 0 && <b aria-hidden="true">✦</b>}{part}</span>)}</footer> : null;
     }
   }
 }
@@ -762,7 +766,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
     gap: `${config.layout.spacingVertical}px`,
   };
   return <div className={standalone ? `public-page-host${isPublicPage ? " paridade-publica-shell" : ""}` : undefined} style={shellStyle}>
-    <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style}>
+    <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style} {...editAttr(preview, "appearance")}>
       {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" /></div>}
       {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" style={{ filter: `blur(${config.appearance.backgroundBlur}px) brightness(${1 - config.appearance.backgroundDarken / 100})` }} src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}
       <div className="pv-ambient pv-ambient-one" aria-hidden="true" />

@@ -1521,3 +1521,10 @@ html.dark .button-option-card.selected,html.dark .layout-preset.selected,html.da
 html.dark .orion-tabs button.active,html.dark .appearance-tabs button.active{color:var(--obs-accent)!important;border-bottom-color:var(--obs-accent)!important}
 html.dark .login-shell{background:var(--obs-bg)!important;color:var(--obs-text)!important}
 html.dark .qa-day.active{background:var(--obs-selected)!important;border-color:var(--obs-accent)!important;color:var(--obs-text)!important}
+
+/* Clique-para-editar na prévia C: contorno discreto no hover do que é
+   clicável (só existe na prévia; a pública não tem data-edit-target). */
+.preview-frame-scroll.compact [data-edit-target]{cursor:pointer}
+.preview-frame-scroll.compact [data-edit-target]:hover{outline:1.5px dashed rgba(16,201,141,.65);outline-offset:2px;border-radius:6px}
+.preview-frame-scroll.compact main[data-edit-target]:hover{outline:none}
+.abc-field-flash{outline:2px solid #10c98d!important;outline-offset:3px;border-radius:8px;transition:outline-color .3s}

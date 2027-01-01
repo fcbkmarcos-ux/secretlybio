@@ -23,6 +23,7 @@ import { addBlockToConfig, blockCatalogTypes, blockTypeLabel, BlocksEditor, Link
 import type { InspectorGroup } from "@/components/presell/CollectionEditors";
 import { ToggleControl } from "@/components/presell/EditorControls";
 import { sectionTitles } from "@/components/presell/editor-utils";
+import { resolvePreviewEditTarget, type PreviewEditTarget } from "@/components/presell/preview-edit-target";
 import { toast as abcToast } from "sonner";
 
 const ProfileEditor = lazy(() => import("@/components/presell/ProfileEditors").then(module => ({ default: module.ProfileEditor })));
@@ -137,7 +138,7 @@ function PreviewZoomControl({ zoom, onZoom }: { zoom: number; onZoom: (zoom: num
   return <label className="preview-zoom-control"><span>Zoom</span><input type="range" min={50} max={100} step={5} value={zoom} onChange={event => onZoom(Number(event.target.value))} /><output>{zoom}%</output></label>;
 }
 
-function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, selectedToken, onSelectToken }: {
+function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, selectedToken, onEditTarget }: {
   config: PresellConfig;
   mode: PreviewMode;
   zoom: number;
@@ -145,7 +146,7 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
   onZoom?: (zoom: number) => void;
   compact?: boolean;
   selectedToken?: string | null;
-  onSelectToken?: (token: string | null) => void;
+  onEditTarget?: (target: PreviewEditTarget) => void;
 }) {
   const width = deviceWidth(mode);
   const height = deviceHeight(mode);
@@ -193,14 +194,14 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
       <button type="button" aria-pressed={mode === "desktop"} className={mode === "desktop" ? "active" : ""} onClick={() => onMode("desktop")}><Monitor size={14} />Desktop</button>
     </div>}
     <div ref={scrollRef} className={`preview-frame-scroll ${compact ? "compact" : ""}`}
-      onClickCapture={onSelectToken ? event => {
+      onClickCapture={onEditTarget ? event => {
         const target = event.target as HTMLElement;
         // Compartilhar, rodapé (Privacidade/Termos/Denunciar), modais e o
         // formulário funcionam na prévia igual à página publicada.
         if (target.closest(".pv-share, .paridade-rodape-publico, .paridade-modal-fundo, .pv-lead-form, .pv-lightbox")) return;
-        const el = target.closest("[data-block-token]");
+        // Clique na prévia é edição: nunca segue link nem abre destino.
         event.preventDefault(); event.stopPropagation();
-        onSelectToken(el ? el.getAttribute("data-block-token") : null);
+        onEditTarget(resolvePreviewEditTarget(target));
       } : undefined}>
       <div className="preview-scale-wrap" style={{ width: `${scaledWidth}px`, minWidth: `${scaledWidth}px`, height: `${contentHeight * effectiveZoom / 100}px`, visibility: measured ? undefined : "hidden" }}>
         <div ref={contentRef} className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${effectiveZoom / 100})`, transformOrigin: "top left" }}>
@@ -263,11 +264,48 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     else if (next === "overview" || next === "leads") setSelection({ kind: "secondary", id: next });
     else setSelection({ kind: "page", id: next });
   };
-  const selectAbc = (next: AbcSelection) => {
+  const pendingFieldRef = useRef<string | null>(null);
+  const selectAbc = (next: AbcSelection, field?: string) => {
+    pendingFieldRef.current = field ?? null;
     setSelection(next);
     setMobileTab("b");
-    requestAnimationFrame(() => inspectorRef.current?.scrollTo({ top: 0 }));
+    if (!field) requestAnimationFrame(() => inspectorRef.current?.scrollTo({ top: 0 }));
   };
+  // Clique na prévia: abre o B certo e rola/foca o campo clicado
+  // (nome, bio, texto do botão, fundo...), abrindo o grupo se fechado.
+  const editFromPreview = (target: PreviewEditTarget) => {
+    if (target.kind === "appearance") selectAbc({ kind: "page", id: "appearance" }, target.field);
+    else if (target.kind === "profile") selectAbc({ kind: "profile" }, target.field);
+    else selectAbc({ kind: "token", token: target.token }, target.field);
+  };
+  useEffect(() => {
+    const field = pendingFieldRef.current;
+    if (!field) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      const root = inspectorRef.current;
+      if (!root) return;
+      const labels = Array.from(root.querySelectorAll("label, h3, h4, strong, summary"));
+      const hit = labels.find(el => (el.textContent ?? "").trim() === field)
+        ?? labels.find(el => (el.textContent ?? "").trim().startsWith(field));
+      if (!hit) { if (tries > 20) { pendingFieldRef.current = null; window.clearInterval(timer); } return; }
+      pendingFieldRef.current = null;
+      window.clearInterval(timer);
+      let node: HTMLElement | null = hit as HTMLElement;
+      while (node && node !== root) {
+        if (node.tagName === "DETAILS") (node as HTMLDetailsElement).open = true;
+        node = node.parentElement;
+      }
+      hit.scrollIntoView({ block: "center", behavior: "smooth" });
+      hit.classList.add("abc-field-flash");
+      window.setTimeout(() => hit.classList.remove("abc-field-flash"), 1600);
+      const control = (hit as HTMLElement).querySelector?.("input:not([type=file]), textarea, select")
+        ?? hit.closest("label")?.querySelector("input:not([type=file]), textarea, select");
+      (control as HTMLElement | null)?.focus({ preventScroll: true });
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, [selection]);
   const [config, setConfigState] = useState<PresellConfig>(() => normalizeCollectionIds(page.draftConfig));
   const configRef = useRef(config);
   const lastSavedRef = useRef(JSON.stringify(normalizeCollectionIds(page.draftConfig)));
@@ -772,11 +810,11 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       </section>
       <section className="abc-col abc-col-c" aria-label="C — Prévia">
         <div className="abc-col-head"><span className="abc-letter">C</span>
-          <div><h2>Prévia</h2><p>Clique num bloco para editar</p></div></div>
+          <div><h2>Prévia</h2><p>Clique em qualquer parte para editar</p></div></div>
         <div className="abc-preview-body">
           <PreviewFrame config={previewConfig} mode="mobile" zoom={100} compact
             selectedToken={selectedToken}
-            onSelectToken={token => selectAbc(token ? { kind: "token", token } : { kind: "profile" })} />
+            onEditTarget={editFromPreview} />
         </div>
       </section>
     </div>
