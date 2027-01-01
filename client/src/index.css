@@ -1528,3 +1528,19 @@ html.dark .qa-day.active{background:var(--obs-selected)!important;border-color:v
 .preview-frame-scroll.compact [data-edit-target]:hover{outline:1.5px dashed rgba(16,201,141,.65);outline-offset:2px;border-radius:6px}
 .preview-frame-scroll.compact main[data-edit-target]:hover{outline:none}
 .abc-field-flash{outline:2px solid #10c98d!important;outline-offset:3px;border-radius:8px;transition:outline-color .3s}
+
+/* Editor de imagem preciso (2027-01-01): passos finos, grade ligável,
+   proporções, presets e qualidade — um componente só (MediaPicker). */
+.media-editor-stage:focus{outline:2px solid #10B981;outline-offset:2px}
+.numeric-range-controls{grid-template-columns:26px minmax(0,1fr) 26px 72px}
+.media-bump{min-height:27px;padding:0;border:1px solid #383838;border-radius:5px;background:#222222;color:#d5d5d5;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.media-bump:hover{border-color:#10B981;color:#fff}
+.media-step-row>button.media-toggle-on{border-color:#10B981;background:#123D2E;color:#E8EBE9}
+.media-step-row>button:disabled{opacity:.38;cursor:not-allowed}
+.media-row-label{font-size:8px;color:#929A96;align-self:center;padding-right:2px}
+.media-quality{margin:2px 0 0;font-size:8px;color:#929A96;line-height:1.5}
+.media-quality strong{color:#E8EBE9}
+html:not(.dark) .media-bump{background:#f4f4f5;border-color:#d4d4d8;color:#27272a}
+html:not(.dark) .media-step-row>button.media-toggle-on{background:#d1fae5;color:#065f46}
+html:not(.dark) .media-row-label,html:not(.dark) .media-quality{color:#52525b}
+html:not(.dark) .media-quality strong{color:#18181b}
