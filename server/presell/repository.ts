@@ -476,7 +476,27 @@ export async function removePageImage(pageId: string, ownerId: number, imageId: 
   return { success: true } as const;
 }
 
+
+/**
+ * Leitura pública com uma nova tentativa: o TiDB gratuito pode recusar/
+ * demorar a primeira conexão após deploy ou ociosidade, e isso virava 503
+ * na página pública mesmo com a página íntegra (flagras00, 2027-01-01).
+ * Só repete erro de conexão/transiente; erro de validação de config sobe
+ * na hora para não mascarar dado quebrado.
+ */
+export async function withPublicReadRetry<T>(read: () => Promise<T>, delayMs = 400): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/zod|validation|invalid/i.test(message)) throw error;
+    await new Promise(resolve => setTimeout(resolve, delayMs));
+    return read();
+  }
+}
+
 export async function getPublishedPageBySlug(slug: string) {
+  return withPublicReadRetry(async () => {
   const db = await requiredDb();
   const [page] = await db.select({
     slug: presellPages.slug,
@@ -484,6 +504,7 @@ export async function getPublishedPageBySlug(slug: string) {
   }).from(presellPages).where(and(eq(presellPages.slug, slug), eq(presellPages.status, "published"))).limit(1);
   if (!page?.publishedConfig) return null;
   return { ...page, publishedConfig: validateConfig(page.publishedConfig) };
+  });
 }
 
 /**

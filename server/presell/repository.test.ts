@@ -25,6 +25,7 @@ import {
   type PresellConfig,
 } from "../../shared/presell";
 import { appRouter } from "../routers";
+import { withPublicReadRetry } from "./repository";
 import type { TrpcContext } from "../_core/context";
 import {
   createPage,
@@ -602,5 +603,26 @@ describe("rota pública /p/:slug", () => {
     expect((await fetch(`${baseUrl}/p/${page.slug}`)).status).toBe(200);
     await unpublishPage(page.id, 1, 1);
     expect((await fetch(`${baseUrl}/p/${page.slug}`)).status).toBe(404);
+  });
+});
+
+describe("withPublicReadRetry (503 transitório do banco)", () => {
+  it("repete uma vez em erro de conexão e entrega o resultado", async () => {
+    let calls = 0;
+    const result = await withPublicReadRetry(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("connect ETIMEDOUT");
+      return "ok";
+    }, 1);
+    expect(result).toBe("ok");
+    expect(calls).toBe(2);
+  });
+  it("não repete erro de validação de config", async () => {
+    let calls = 0;
+    await expect(withPublicReadRetry(async () => {
+      calls += 1;
+      throw new Error("validation failed");
+    }, 1)).rejects.toThrow("validation");
+    expect(calls).toBe(1);
   });
 });
