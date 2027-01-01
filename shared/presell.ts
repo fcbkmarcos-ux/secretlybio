@@ -144,6 +144,36 @@ const avatarSchema = z.object({
   shadow: z.number().min(0).max(60),
 });
 
+// Enquadramento editável (mesmo sistema em todo o painel): campos com
+// default seguro — config antigo abre igual, padrão = comportamento atual.
+const mediaTransformSchema = z.object({
+  imagePositionX: z.number().min(0).max(100).default(50),
+  imagePositionY: z.number().min(0).max(100).default(50),
+  imageZoom: z.number().min(0.1).max(5).default(1),
+  imageRotation: z.number().min(-180).max(180).default(0),
+  imageFlipX: z.boolean().default(false),
+  imageFlipY: z.boolean().default(false),
+  imageFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
+});
+export type MediaTransformConfig = z.infer<typeof mediaTransformSchema>;
+
+export type TransformDefaults<P extends string> =
+  Record<`${P}PositionX` | `${P}PositionY` | `${P}Zoom` | `${P}Rotation`, number> &
+  Record<`${P}FlipX` | `${P}FlipY`, boolean> &
+  Record<`${P}FitMode`, "fill">;
+/** Valores padrão do enquadramento para construtores de objeto completo. */
+export function transformDefaults<P extends string>(prefix: P): TransformDefaults<P> {
+  return {
+    [`${prefix}PositionX`]: 50, [`${prefix}PositionY`]: 50, [`${prefix}Zoom`]: 1,
+    [`${prefix}Rotation`]: 0, [`${prefix}FlipX`]: false, [`${prefix}FlipY`]: false,
+    [`${prefix}FitMode`]: "fill",
+  } as TransformDefaults<P>;
+}
+export const defaultMediaTransform: MediaTransformConfig = {
+  imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0,
+  imageFlipX: false, imageFlipY: false, imageFitMode: "fill",
+};
+
 const socialSchema = z.object({
   id: idSchema,
   network: z.enum(["kwai", "instagram", "telegram", "whatsapp", "tiktok", "youtube", "x", "facebook", "spotify", "twitch", "pinterest", "linkedin", "snapchat", "threads", "discord", "onlyfans", "privacy", "email", "website", "custom"]),
@@ -181,6 +211,20 @@ const buttonSchema = z.object({
   layout: z.enum(["line", "card", "half"]).default("line"),
   cardBlur: z.number().min(0).max(100).default(0),
   imageUrl: imageUrlSchema.default(""),
+  imagePositionX: z.number().min(0).max(100).default(50),
+  imagePositionY: z.number().min(0).max(100).default(50),
+  imageZoom: z.number().min(0.1).max(5).default(1),
+  imageRotation: z.number().min(-180).max(180).default(0),
+  imageFlipX: z.boolean().default(false),
+  imageFlipY: z.boolean().default(false),
+  imageFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
+  iconImagePositionX: z.number().min(0).max(100).default(50),
+  iconImagePositionY: z.number().min(0).max(100).default(50),
+  iconImageZoom: z.number().min(0.1).max(5).default(1),
+  iconImageRotation: z.number().min(-180).max(180).default(0),
+  iconImageFlipX: z.boolean().default(false),
+  iconImageFlipY: z.boolean().default(false),
+  iconImageFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
   iconPosition: z.enum(["left", "right"]),
   enabled: z.boolean(),
   visible: z.boolean(),
@@ -246,7 +290,16 @@ const highlightSchema = z.object({
   lockText: shortText.default("Conteúdo bloqueado"),
   autoPlay: z.boolean().default(true),
   gallery: z.array(imageUrlSchema).max(20).default([]),
+  // Enquadramento por foto do carrossel, paralelo a `gallery` (mesmo índice).
+  galleryTransforms: z.array(mediaTransformSchema).max(20).default([]),
   videoUrl: z.string().max(2048).default(""),
+  videoPositionX: z.number().min(0).max(100).default(50),
+  videoPositionY: z.number().min(0).max(100).default(50),
+  videoZoom: z.number().min(0.1).max(5).default(1),
+  videoRotation: z.number().min(-180).max(180).default(0),
+  videoFlipX: z.boolean().default(false),
+  videoFlipY: z.boolean().default(false),
+  videoFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
   cardHeight: z.number().min(160).max(900).default(480),
   blurIntensity: z.number().min(0).max(100).default(70),
   autoPlayInterval: z.number().min(2).max(15).default(5),
@@ -289,6 +342,13 @@ const seoSchema = z.object({
   title: z.string().max(160).default(""),
   description: z.string().max(300).default(""),
   imageUrl: imageUrlSchema.default(""),
+  imagePositionX: z.number().min(0).max(100).default(50),
+  imagePositionY: z.number().min(0).max(100).default(50),
+  imageZoom: z.number().min(0.1).max(5).default(1),
+  imageRotation: z.number().min(-180).max(180).default(0),
+  imageFlipX: z.boolean().default(false),
+  imageFlipY: z.boolean().default(false),
+  imageFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
   noindex: z.boolean().default(false),
   gaId: z.string().max(40).regex(/^(G-[A-Z0-9]+)?$/i).default(""),
   metaPixelId: z.string().max(40).regex(/^\d*$/).default(""),
@@ -298,7 +358,15 @@ const seoSchema = z.object({
 });
 const blockItemSchema = z.object({
   id: idSchema, name: shortText.default(""), text: longText.default(""),
-  imageUrl: imageUrlSchema.default(""), destination: destinationSchema.default(""),
+  imageUrl: imageUrlSchema.default(""), 
+  imagePositionX: z.number().min(0).max(100).default(50),
+  imagePositionY: z.number().min(0).max(100).default(50),
+  imageZoom: z.number().min(0.1).max(5).default(1),
+  imageRotation: z.number().min(-180).max(180).default(0),
+  imageFlipX: z.boolean().default(false),
+  imageFlipY: z.boolean().default(false),
+  imageFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
+  destination: destinationSchema.default(""),
   badge: shortText.default(""), rating: z.number().int().min(0).max(5).default(5),
   question: shortText.default(""), answer: longText.default(""),
 });
@@ -307,7 +375,15 @@ const blockSchema = z.object({
   type: z.enum(["previews", "text", "presence", "countdown", "coupon", "testimonials", "faq", "separator", "spacer"]),
   enabled: z.boolean().default(true), visible: z.boolean().default(true),
   title: shortText.default(""), subtitle: shortText.default(""), text: longText.default(""),
-  imageUrl: imageUrlSchema.default(""), destination: destinationSchema.default(""),
+  imageUrl: imageUrlSchema.default(""), 
+  imagePositionX: z.number().min(0).max(100).default(50),
+  imagePositionY: z.number().min(0).max(100).default(50),
+  imageZoom: z.number().min(0.1).max(5).default(1),
+  imageRotation: z.number().min(-180).max(180).default(0),
+  imageFlipX: z.boolean().default(false),
+  imageFlipY: z.boolean().default(false),
+  imageFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
+  destination: destinationSchema.default(""),
   buttonLabel: shortText.default(""), code: z.string().max(80).default(""),
   layout: z.enum(["grid", "carousel", "grid3", "mosaic", "stacked"]).default("grid"),
   alignment: z.enum(["left", "center", "right"]).default("center"),
@@ -393,7 +469,7 @@ export const presellConfigSchema = z.object({
   sectionTitles: z.object({ highlights: shortText }),
   leadCapture: leadCaptureSchema.default({ enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." }),
   abTest: abTestSchema.default({ enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" }),
-  seo: seoSchema.default({ title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" }),
+  seo: seoSchema.default({ title: "", description: "", imageUrl: "", ...transformDefaults("image"), noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" }),
   blocks: z.array(blockSchema).max(30).default([]),
   // Ordem única intercalada (molde): tokens "button:<id>", "highlight:<id>",
   // "block:<id>". Aditivo: página antiga sem ordem deriva botões→destaques→blocos.
@@ -413,6 +489,13 @@ export const presellConfigSchema = z.object({
     backgroundType: z.enum(["solid", "linear", "radial", "image", "video"]),
     modelName: z.string().max(80).default(""),
     backgroundVideoUrl: destinationSchema.default(""),
+    backgroundVideoPositionX: z.number().min(0).max(100).default(50),
+    backgroundVideoPositionY: z.number().min(0).max(100).default(50),
+    backgroundVideoZoom: z.number().min(0.1).max(5).default(1),
+    backgroundVideoRotation: z.number().min(-180).max(180).default(0),
+    backgroundVideoFlipX: z.boolean().default(false),
+    backgroundVideoFlipY: z.boolean().default(false),
+    backgroundVideoFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
     buttonShape: z.enum(["pill", "rounded", "square", "outline", "glass", "shadow"]).default("rounded"),
     buttonFill: z.enum(["solid", "outline", "glass"]).default("solid"),
     buttonBorderStyle: z.enum(["smooth", "torn", "wave"]).default("smooth"),
@@ -420,6 +503,13 @@ export const presellConfigSchema = z.object({
     buttonCornerRadius: z.union([z.literal(0), z.literal(6), z.literal(14), z.literal(22), z.literal(999)]).default(14),
     headerLayout: z.enum(["classic", "cover", "card", "compact", "classic-minimal", "inline-minimal", "cover-minimal", "band", "portrait", "name-on-photo", "name-above"]).default("classic-minimal"),
     coverUrl: imageUrlSchema.default(""),
+    coverPositionX: z.number().min(0).max(100).default(50),
+    coverPositionY: z.number().min(0).max(100).default(50),
+    coverZoom: z.number().min(0.1).max(5).default(1),
+    coverRotation: z.number().min(-180).max(180).default(0),
+    coverFlipX: z.boolean().default(false),
+    coverFlipY: z.boolean().default(false),
+    coverFitMode: z.enum(["fill", "fit", "free"]).default("fill"),
     secondaryTextColor: hexColorSchema.default("#A1A1AA"),
     buttonTextColor: hexColorSchema.default("#FFFFFF"),
     nameFontFamily: z.enum(["Do sistema", "Inter", "DM Sans", "Poppins", "Montserrat", "Roboto", "Space Grotesk", "Sora", "Outfit", "Manrope", "Syne", "Oswald", "Bebas Neue", "Anton", "Archivo Black", "Space Mono", "DM Mono", "Playfair", "Playfair Display", "Lora", "Fraunces", "Instrument Serif", "Caveat", "Pacifico", "Permanent Marker", "Manrope", "system-ui", "serif", "Open Sans", "Lato", "Merriweather", "Raleway", "Nunito", "Work Sans", "Archivo", "Plus Jakarta Sans", "Libre Baskerville", "Dancing Script"]).default("Manrope"),
@@ -655,7 +745,7 @@ export function createDefaultPresellConfig(): PresellConfig {
     sectionTitles: { highlights: "EM DESTAQUE" },
     leadCapture: { enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." },
     abTest: { enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" },
-    seo: { title: "", description: "", imageUrl: "", noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" },
+    seo: { title: "", description: "", imageUrl: "", ...transformDefaults("image"), noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" },
     blocks: [],
     blockOrder: [],
     linkBehavior: { openInApp: true, forceBrowser: false },
@@ -682,9 +772,9 @@ export function createDefaultPresellConfig(): PresellConfig {
     appearance: {
       backgroundType: "solid",
       modelName: "",
-      backgroundVideoUrl: "",
+      backgroundVideoUrl: "", ...transformDefaults("backgroundVideo"),
       buttonShape: "rounded", buttonFill: "glass", buttonBorderStyle: "smooth", buttonShadowLevel: "none", buttonCornerRadius: 14,
-      headerLayout: "classic-minimal", coverUrl: "", secondaryTextColor: "#C9B48A", buttonTextColor: "#FFFBEB",
+      headerLayout: "classic-minimal", coverUrl: "", ...transformDefaults("cover"), secondaryTextColor: "#C9B48A", buttonTextColor: "#FFFBEB",
       nameFontFamily: "Manrope", nameFontSize: "medium", nameBold: true, textFontSize: "medium",
       buttonSize: "medium", buttonTextAlign: "auto", buttonWidth: "full", blockSpacing: "normal",
       blockEntry: "rise", buttonShadow: true, buttonArrow: true, buttonShadowColor: "#000000", buttonUppercase: false, buttonShine: false, nameUppercase: false, verifiedColor: "#F59E0B", backgroundBlur: 0, backgroundDarken: 45, showMachBoxSeal: true,
@@ -760,7 +850,7 @@ export const PRESELL_TEMPLATES: Array<{ id: PresellTemplateId; title: string; de
 
 function templateButton(id: string, internalName: string, title: string, description: string, url: string): PresellButton {
   return {
-    id, internalName, title, description, url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", iconPosition: "right", cardBlur: 0,
+    id, internalName, title, description, url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "", icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", ...transformDefaults("image"), ...transformDefaults("iconImage"), iconPosition: "right", cardBlur: 0,
     enabled: true, visible: true, openInNewTab: true, inheritGlobalBackground: false, featured: false, autoClick: false, autoClickSeconds: 5,
     style: {
       backgroundType: "gradient", backgroundColor: "#6366F1", gradientStart: "#6366F1", gradientEnd: "#8B5CF6",
@@ -808,7 +898,7 @@ export function createTemplateConfig(kind: PresellTemplateId): PresellConfig {
       imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5,
       inheritGlobalBorderColor: false, width: 360, height: 240, aspectRatio: "3:2", shape: "card",
       borderColor: "#27272A", borderWidth: 1, borderRadius: 10, shadow: 16, overlayColor: "#100d16",
-      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
+      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
     }];
     config.leadCapture.enabled = true;
     return config;
@@ -880,7 +970,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       overlayColor: "#100d16",
       overlayOpacity: 0.75,
       textAlignment: "left" as const,
-      textPosition: "bottom" as const, blurred: item.blurred === true, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
+      textPosition: "bottom" as const, blurred: item.blurred === true, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
     };
   }) : [];
   const buttons: PresellButton[] = [];
@@ -893,7 +983,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       title: typeof raw[titleKey] === "string" ? raw[titleKey].slice(0, 240) : "",
       description: "",
       url, destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
-      icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
+      icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", ...transformDefaults("image"), ...transformDefaults("iconImage"),
       iconPosition: "right", cardBlur: 0,
       enabled: Boolean(url),
       visible: true,

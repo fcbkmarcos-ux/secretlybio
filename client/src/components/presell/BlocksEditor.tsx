@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { moveBlockToken, orderedBlockTokens, type PresellBlock, type PresellConfig } from "@shared/presell";
+import { moveBlockToken, orderedBlockTokens, transformDefaults, type PresellBlock, type PresellConfig } from "@shared/presell";
 import { BlockCardHeader, Field, RangeField, SelectField, ToggleControl } from "./EditorControls";
 import { duplicateId, moveItem, type ConfigSetter } from "./editor-utils";
 import { createDefaultButton, createDefaultHighlight, useGaveta, type InspectorGroup } from "./CollectionEditors";
@@ -35,13 +35,13 @@ const defaults: Partial<Record<PresellBlock["type"], Partial<PresellBlock>>> = {
 };
 const newBlock = (type: PresellBlock["type"]): PresellBlock => ({
   id: duplicateId(), type, enabled: true, visible: true, title: "", subtitle: "", text: "",
-  imageUrl: "", destination: "", buttonLabel: "", code: "",
+  imageUrl: "", ...transformDefaults("image"), destination: "", buttonLabel: "", code: "",
   layout: "grid", alignment: "center", size: "medium", countdownMode: "visit",
   countdownMinutes: 15, countdownEndAt: "", expiredText: "",
   items: type === "testimonials" || type === "faq" || type === "previews" ? [newItem()] : [],
   ...defaults[type],
 });
-const newItem = () => ({ id: duplicateId(), name: "", text: "", imageUrl: "", destination: "", badge: "", rating: 5, question: "", answer: "" });
+const newItem = () => ({ id: duplicateId(), name: "", text: "", imageUrl: "", ...transformDefaults("image"), destination: "", badge: "", rating: 5, question: "", answer: "" });
 
 
 export function addBlockToConfig(config: PresellConfig, type: string): { next: PresellConfig; token: string } {

@@ -3,7 +3,7 @@ import { ArrowUpRight, GripVertical, ImagePlus, Link2, MessageCircle, Plus, Tras
 import { SiDiscord, SiFacebook, SiInstagram, SiOnlyfans, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiThreads, SiTiktok, SiTwitch, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
 import { toast } from "sonner";
-import { buttonDestination, type PresellConfig, type PresellButton, type PresellHighlight, type PresellSocial } from "@shared/presell";
+import { buttonDestination, transformDefaults, type PresellConfig, type PresellButton, type PresellHighlight, type PresellSocial } from "@shared/presell";
 import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButtons, SelectField, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { VideoUploader } from "./VideoUploader";
@@ -142,7 +142,7 @@ export const createDefaultButton = (appearance: PresellConfig["appearance"]): Pr
     title: "Novo botão",
     description: "",
     url: "", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
-    icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
+    icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", ...transformDefaults("image"), ...transformDefaults("iconImage"),
     iconPosition: "left", cardBlur: 0,
     enabled: true,
     visible: true,
@@ -415,7 +415,7 @@ const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | 
 export const createDefaultHighlight = (config: PresellConfig): PresellHighlight => ({
   id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
-  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], videoUrl: "", cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
+  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
 });
 export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0, onlyId, group }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number; onlyId?: string; group?: InspectorGroup }) {
   const show = (g: InspectorGroup) => !group || group === g;

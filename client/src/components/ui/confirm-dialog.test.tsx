@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { createDefaultPresellConfig, type PresellButton, type PresellConfig } from "@shared/presell";
+import { createDefaultPresellConfig, type PresellButton, type PresellConfig, transformDefaults } from "@shared/presell";
 import { ConfirmProvider, useConfirm } from "./confirm-dialog";
 import { ButtonsEditor } from "../presell/CollectionEditors";
 
@@ -14,7 +14,7 @@ const testButton: PresellButton = {
   title: "Fale comigo",
   description: "",
   url: "https://example.com/contato", destinationType: "link", telegramUsername: "", emailAddress: "", phoneNumber: "", copyText: "", robotUsername: "", whatsappNumber: "", whatsappMessage: "", checkoutUrl: "", visibleFrom: "any", audience: "all", showFrom: "", showUntil: "",
-  icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "",
+  icon: "arrow", iconMode: "library", iconNetwork: "telegram", iconUrl: "", layout: "line", imageUrl: "", ...transformDefaults("image"), ...transformDefaults("iconImage"),
   iconPosition: "right", cardBlur: 0,
   enabled: true,
   visible: true,
