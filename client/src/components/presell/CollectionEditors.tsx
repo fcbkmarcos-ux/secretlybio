@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { buttonDestination, type PresellConfig, type PresellButton, type PresellHighlight, type PresellSocial } from "@shared/presell";
 import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButtons, SelectField, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
+import { VideoUploader } from "./VideoUploader";
 import { useConfirm } from "../ui/confirm-dialog";
 import { duplicateId, moveItem, socialNetworkOptions, validatePublicLink, type ConfigSetter } from "./editor-utils";
 
@@ -482,9 +483,6 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         <RangeField label="Altura do destaque" value={item.cardHeight ?? 480} min={160} max={900} step={10} unit="px"
           onChange={cardHeight => update(item.id, { cardHeight })} />
         <p className="field-help paridade-field-help">Controla a altura do card na página: menor pra caber mais coisa embaixo, maior pra foto aparecer grande.</p>
-        <Field label="Vídeo do destaque (opcional)" value={item.videoUrl} maxLength={2048} placeholder="https://.../video.mp4"
-          help="Link direto de um MP4. Com vídeo, ele toca sozinho, mudo e em loop no lugar da foto — e borra junto se o ofuscar estiver ligado."
-          onChange={videoUrl => update(item.id, { videoUrl })} />
         <ToggleControl variant="card" label="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
           checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
         {item.blurred && <ToggleControl variant="card" label="Sombra sobre a foto" help="Escurece embaixo da foto pra legenda ler melhor. Desligado, a foto fica limpa, sem overlay."
@@ -509,6 +507,12 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
         </ToggleControl>
         </>}
         {show("conteudo") && <>
+        <VideoUploader pageId={pageId} title="Vídeo do destaque (opcional)" currentUrl={item.videoUrl}
+          onChange={videoUrl => update(item.id, { videoUrl })}
+          help="MP4 curto e leve, até 50 MB. Com vídeo, ele toca sozinho, mudo e em loop no lugar da foto — e borra junto se o ofuscar estiver ligado."
+          successToast="Vídeo do destaque enviado."
+          linkLabel="Link do vídeo (MP4/WebM)" linkPlaceholder="https://.../video.mp4"
+          linkHelp="Link direto de um MP4. Toca mudo, em loop, no lugar da foto." />
         <MediaPicker pageId={pageId} label="Enviar mais fotos (carrossel)" currentUrl="" images={images} targetWidth={width} targetHeight={height}
           onSelect={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })}
           onSelectExisting={url => update(item.id, { gallery: [...new Set([...item.gallery, url])].slice(0, 20) })} />
