@@ -80,3 +80,59 @@ export const sameTransform = (a: MediaTransform, b: MediaTransform) =>
   a.imagePositionX === b.imagePositionX && a.imagePositionY === b.imagePositionY &&
   a.imageZoom === b.imageZoom && a.imageRotation === b.imageRotation &&
   a.imageFlipX === b.imageFlipX && a.imageFlipY === b.imageFlipY && a.imageFitMode === b.imageFitMode;
+
+export const DEFAULT_TRANSFORM: MediaTransform = {
+  imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0,
+  imageFlipX: false, imageFlipY: false, imageFitMode: "fill",
+};
+
+/** Lê o enquadramento de um objeto do config pelo prefixo dos campos
+ * (image, video, cover, backgroundVideo, iconImage, backgroundImage).
+ * Campo ausente (config antigo) cai no padrão = comportamento atual. */
+export function transformFrom(source: Record<string, unknown> | object, prefix: string): MediaTransform {
+  const record = source as Record<string, unknown>;
+  const num = (key: string, fallback: number) =>
+    typeof record[key] === "number" && Number.isFinite(record[key]) ? record[key] as number : fallback;
+  const fit = record[`${prefix}FitMode`];
+  return {
+    imagePositionX: num(`${prefix}PositionX`, 50),
+    imagePositionY: num(`${prefix}PositionY`, 50),
+    imageZoom: num(`${prefix}Zoom`, 1),
+    imageRotation: num(`${prefix}Rotation`, 0),
+    imageFlipX: record[`${prefix}FlipX`] === true,
+    imageFlipY: record[`${prefix}FlipY`] === true,
+    imageFitMode: fit === "fit" || fit === "free" ? fit : "fill",
+  };
+}
+
+/** Converte um patch do editor (image*) para os campos do prefixo no config. */
+export function transformPatch(prefix: string, patch: Partial<MediaTransform>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (patch.imagePositionX !== undefined) out[`${prefix}PositionX`] = patch.imagePositionX;
+  if (patch.imagePositionY !== undefined) out[`${prefix}PositionY`] = patch.imagePositionY;
+  if (patch.imageZoom !== undefined) out[`${prefix}Zoom`] = patch.imageZoom;
+  if (patch.imageRotation !== undefined) out[`${prefix}Rotation`] = patch.imageRotation;
+  if (patch.imageFlipX !== undefined) out[`${prefix}FlipX`] = patch.imageFlipX;
+  if (patch.imageFlipY !== undefined) out[`${prefix}FlipY`] = patch.imageFlipY;
+  if (patch.imageFitMode !== undefined) out[`${prefix}FitMode`] = patch.imageFitMode;
+  return out;
+}
+
+/**
+ * Estilo de exibição do enquadramento na página pública/prévia.
+ * Zoom mínimo 1 no modo preencher: foto sempre cobre a área, sem expor
+ * fundo vazio (lição do card do destaque). Posição via objectPosition.
+ */
+export function mediaTransformStyle(transform: MediaTransform, filter?: string): {
+  objectFit: "cover" | "contain"; objectPosition: string; transform: string;
+  transformOrigin: string; filter?: string;
+} {
+  const zoom = transform.imageFitMode === "fit" ? transform.imageZoom : Math.max(1, transform.imageZoom);
+  return {
+    objectFit: transform.imageFitMode === "fit" ? "contain" : "cover",
+    objectPosition: `${transform.imagePositionX}% ${transform.imagePositionY}%`,
+    transform: `scale(${zoom}) rotate(${transform.imageRotation}deg) scaleX(${transform.imageFlipX ? -1 : 1}) scaleY(${transform.imageFlipY ? -1 : 1})`,
+    transformOrigin: `${transform.imagePositionX}% ${transform.imagePositionY}%`,
+    ...(filter ? { filter } : {}),
+  };
+}

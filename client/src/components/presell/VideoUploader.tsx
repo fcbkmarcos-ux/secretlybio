@@ -3,6 +3,8 @@ import { LoaderCircle, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Field } from "./EditorControls";
 import { trpc } from "@/lib/trpc";
+import { MediaFraming } from "./MediaFraming";
+import type { MediaTransform } from "./media-transform";
 
 export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -17,7 +19,7 @@ export function validateVideoFile(file: { type: string; size: number }): string 
 /** Enviar vídeo: upload MP4/WebM até 50 MB direto ao Cloudinary do dex
  * (assinado pelo servidor), miniatura, trocar/excluir e link como alternativa
  * discreta. Mesmo componente no fundo da página e no destaque. */
-export function VideoUploader({ pageId, title, currentUrl, onChange, help, successToast, linkLabel, linkPlaceholder, linkHelp }: {
+export function VideoUploader({ pageId, title, currentUrl, onChange, help, successToast, linkLabel, linkPlaceholder, linkHelp, transform, onTransformChange, targetWidth = 900, targetHeight = 1200 }: {
   pageId: string;
   title: string;
   currentUrl: string;
@@ -27,6 +29,11 @@ export function VideoUploader({ pageId, title, currentUrl, onChange, help, succe
   linkLabel: string;
   linkPlaceholder: string;
   linkHelp: string;
+  /** Enquadramento preciso do vídeo (mesmo sistema da foto). */
+  transform?: MediaTransform;
+  onTransformChange?: (patch: Partial<MediaTransform>) => void;
+  targetWidth?: number;
+  targetHeight?: number;
 }) {
   const signUpload = trpc.presell.videos.signUpload.useMutation();
   const [error, setError] = useState("");
@@ -71,7 +78,10 @@ export function VideoUploader({ pageId, title, currentUrl, onChange, help, succe
   };
   return <div className="fundo-video">
     <strong>{title}</strong>
-    {currentUrl && <video className="fundo-video-preview" src={currentUrl} autoPlay muted loop playsInline preload="metadata" aria-label={`Prévia do ${title.toLowerCase()}`} />}
+    {currentUrl && (transform && onTransformChange
+      ? <MediaFraming url={currentUrl} kind="video" label={title} targetWidth={targetWidth} targetHeight={targetHeight}
+          transform={transform} onTransformChange={onTransformChange} />
+      : <video className="fundo-video-preview" src={currentUrl} autoPlay muted loop playsInline preload="metadata" aria-label={`Prévia do ${title.toLowerCase()}`} />)}
     <div className="fundo-video-acoes">
       <label className="small-add media-file-label">
         {progress !== null ? <LoaderCircle size={14} className="spin" /> : <Upload size={14} />}
