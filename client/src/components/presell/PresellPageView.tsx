@@ -23,6 +23,31 @@ const actionIcons = {
   mail: Mail, calendar: CalendarDays, download: Download, sparkles: Sparkles,
 };
 
+/**
+ * Layout compacto (pedido do dex, 2027-01-01): página simples com só o
+ * botão principal + o módulo de destaque abaixo dele (sem outros blocos)
+ * renderiza elegante e compacta — destaque ~30% menor, sem concorrer com
+ * o botão e sem exigir rolagem no celular. Escopado nessa composição pra
+ * não surpreender páginas com mais elementos; o config salvo não muda
+ * (a altura configurada continua no editor, a renderização aplica o fator
+ * igual na prévia e na pública).
+ */
+export const HIGHLIGHT_COMPACT_FACTOR = 0.7;
+
+export function isCompactPresellLayout(config: PresellConfig): boolean {
+  const visibleButtons = config.buttons.filter(item => item.enabled && item.visible && item.title.trim());
+  const visibleHighlights = config.highlights.filter(item => item.enabled && item.visible);
+  const visibleBlocks = (config.blocks ?? []).filter(item => item.enabled && item.visible);
+  return visibleButtons.length === 1 && visibleHighlights.length === 1 && visibleBlocks.length === 0;
+}
+
+/** Altura renderizada do card do destaque no layout compacto: 70% da
+ * configurada, com teto responsivo pra caber na tela do celular. */
+export function compactHighlightHeight(cardHeight: number | undefined): { height: string; maxHeight: string } {
+  const configured = Math.min(900, Math.max(160, cardHeight ?? 480));
+  return { height: `${Math.round(configured * HIGHLIGHT_COMPACT_FACTOR)}px`, maxHeight: "52dvh" };
+}
+
 /** Marca um link de saída com a UTM da origem do visitante. */
 function taggedHref(raw: string, utmSource?: UtmSource | null): string | undefined {
   const safe = safeHref(raw);
@@ -422,11 +447,17 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
   const heroLockedTitle = hero.title || config.sectionTitles.highlights;
   // Formato do destaque vale também no card principal: Largo = 16/9,
   // Quadrado = 1/1 (a altura salva não domina mais); Cartão = altura salva.
+  const compact = isCompactPresellLayout(config);
   const heroMediaStyle: CSSProperties = hero.shape === "wide"
     ? { aspectRatio: "16 / 9", height: "auto" }
     : hero.shape === "square"
       ? { aspectRatio: "1 / 1", height: "auto" }
-      : { height: hero.cardHeight ?? 480 };
+      : compact ? compactHighlightHeight(hero.cardHeight) : { height: hero.cardHeight ?? 480 };
+  // Formato com proporção fixa não encolhe pela altura: no layout compacto
+  // o card fica mais estreito e centralizado, proporcional ao botão.
+  const heroButtonStyle: CSSProperties | undefined = compact && hero.shape !== "card"
+    ? { width: "84%", marginInline: "auto" }
+    : undefined;
   const heroContents = hero.blurred ? (
     <span className="pv-hero-media pv-hero-media-locked" style={heroMediaStyle}>
       {heroImg}
@@ -451,8 +482,8 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
       </span>
     </span>
   );
-  return <section className="pv-highlights-section" aria-label={config.sectionTitles.highlights || "Destaques"}>
-    <button type="button" className={hero.blurred ? "pv-hero pv-hero-locked" : "pv-hero"} key={hero.id} onClick={() => { const href = hero.blurred ? taggedHref(hero.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(hero.id); }} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={[hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal"}>{heroContents}</button>
+  return <section className={`pv-highlights-section${compact ? " pv-highlights-compact" : ""}`} aria-label={config.sectionTitles.highlights || "Destaques"}>
+    <button type="button" style={heroButtonStyle} className={`${hero.blurred ? "pv-hero pv-hero-locked" : "pv-hero"}${compact ? " pv-hero-compact" : ""}`} key={hero.id} onClick={() => { const href = hero.blurred ? taggedHref(hero.destination, utmSource) : null; if (href) window.open(href, "_blank", "noopener,noreferrer"); else setOpenId(hero.id); }} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={[hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal"}>{heroContents}</button>
     {rest.length > 0 && <>
     {config.textStyles.sectionTitle.visible && <h2 className="section-heading" style={textStyle(config.textStyles.sectionTitle)}><span>{config.sectionTitles.highlights || "EM DESTAQUE"}</span><i /></h2>}
     <div className={`highlight-grid pv-highlight-grid pv-highlight-cols-${config.layout.highlightColumns}`} style={{ gridTemplateColumns: `repeat(${config.layout.highlightColumns}, minmax(0, 1fr))`, gap: `${config.layout.spacingHorizontal}px` }}>
@@ -777,7 +808,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
     gap: `${config.layout.spacingVertical}px`,
   };
   return <div className={standalone ? `public-page-host${isPublicPage ? " paridade-publica-shell" : ""}` : undefined} style={shellStyle}>
-    <main className={`public-page ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style} {...editAttr(preview, "appearance")}>
+    <main className={`public-page ${isCompactPresellLayout(config) ? "pv-layout-compact" : ""} ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style} {...editAttr(preview, "appearance")}>
       {config.appearance.backgroundType === "image" && config.appearance.backgroundImageUrl && <div className="pv-bg-image" aria-hidden="true"><img src={config.appearance.backgroundImageUrl} alt="" style={mediaTransformStyle(transformFrom(config.appearance, "backgroundImage"), `blur(${config.appearance.backgroundBlur}px) brightness(${1 - Math.max(config.appearance.backgroundDarken / 100, config.appearance.brightness * config.appearance.opacity)})`)} /></div>}
       {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" style={mediaTransformStyle(transformFrom(config.appearance, "cover"))} /></div>}
       {config.appearance.backgroundType === "video" && safeHref(config.appearance.backgroundVideoUrl) && <video className="pv-bg-video" style={mediaTransformStyle(transformFrom(config.appearance, "backgroundVideo"), `blur(${config.appearance.backgroundBlur}px) brightness(${1 - config.appearance.backgroundDarken / 100})`)} src={config.appearance.backgroundVideoUrl} autoPlay muted loop playsInline aria-hidden="true" />}

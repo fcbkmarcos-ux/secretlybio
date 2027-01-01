@@ -145,3 +145,52 @@ describe("QA 2026-12-31: destaque, selos e prévia", () => {
     expect(container.querySelector(".pv-button-card-empty")?.textContent).toContain("Envie uma foto");
   });
 });
+
+describe("layout compacto: botão principal + destaque (2027-01-01)", () => {
+  function simpleConfig(patch: Record<string, unknown> = {}): PresellConfig {
+    const base = createTemplateConfig("infoproduct");
+    const button = { ...base.buttons[0], id: "b1", title: "ENTRAR NO GRUPINHO FREE", url: "https://t.me/exemplo", enabled: true, visible: true };
+    const highlight = { ...base.highlights[0], id: "h1", title: "Destaques", description: "veja tudo aqui", imageUrl: "https://example.com/foto.jpg", enabled: true, visible: true, blurred: true, shape: "card" as const, cardHeight: 480, ...patch } as PresellConfig["highlights"][number];
+    return { ...base, buttons: [button], highlights: [highlight], blocks: [], blockOrder: ["button:b1", "highlight:h1"] };
+  }
+
+  it("fator 0,70 sobre a altura configurada, com teto responsivo, sem reescrever o config", async () => {
+    const { compactHighlightHeight, HIGHLIGHT_COMPACT_FACTOR, isCompactPresellLayout } = await import("./PresellPageView");
+    expect(HIGHLIGHT_COMPACT_FACTOR).toBe(0.7);
+    expect(compactHighlightHeight(480)).toEqual({ height: "336px", maxHeight: "52dvh" });
+    expect(compactHighlightHeight(undefined)).toEqual({ height: "336px", maxHeight: "52dvh" });
+    expect(compactHighlightHeight(900)).toEqual({ height: "630px", maxHeight: "52dvh" });
+    const config = simpleConfig();
+    expect(isCompactPresellLayout(config)).toBe(true);
+    const { container } = render(<PresellPageView config={config} standalone preview />);
+    expect(container.querySelector(".pv-layout-compact")).toBeTruthy();
+    const media = container.querySelector(".pv-hero-media-locked") as HTMLElement;
+    expect(media.style.height).toBe("336px");
+    expect(media.style.maxHeight).toBe("52dvh");
+    // Config salvo intacto: a altura configurada continua 480.
+    expect(config.highlights[0].cardHeight).toBe(480);
+    // Botão principal preservado e antes do destaque.
+    const button = screen.getByRole("link", { name: /ENTRAR NO GRUPINHO FREE/ });
+    const hero = container.querySelector(".pv-hero-compact") as HTMLElement;
+    expect(button.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("página com mais elementos não entra no compacto (sem surpreender outras páginas)", async () => {
+    const { isCompactPresellLayout } = await import("./PresellPageView");
+    const base = simpleConfig();
+    const twoHighlights: PresellConfig = { ...base, highlights: [base.highlights[0], { ...base.highlights[0], id: "h2" }], blockOrder: ["button:b1", "highlight:h1", "highlight:h2"] };
+    expect(isCompactPresellLayout(twoHighlights)).toBe(false);
+    const { container } = render(<PresellPageView config={twoHighlights} standalone preview />);
+    expect(container.querySelector(".pv-layout-compact")).toBeNull();
+    const media = container.querySelector(".pv-hero-media-locked") as HTMLElement;
+    expect(media.style.height).toBe("480px");
+  });
+
+  it("formato Quadrado no compacto fica mais estreito e centralizado", () => {
+    const { container } = render(<PresellPageView config={simpleConfig({ shape: "square" })} standalone preview />);
+    const hero = container.querySelector(".pv-hero-compact") as HTMLElement;
+    expect(hero.style.width).toBe("84%");
+    const media = container.querySelector(".pv-hero-media-locked") as HTMLElement;
+    expect(media.style.aspectRatio).toBe("1 / 1");
+  });
+});

@@ -1546,3 +1546,26 @@ html:not(.dark) .media-row-label,html:not(.dark) .media-quality{color:#52525b}
 html:not(.dark) .media-quality strong{color:#18181b}
 
 .pv-bg-image{position:absolute;inset:0;overflow:hidden;pointer-events:none}.pv-bg-image img{width:100%;height:100%;display:block}
+
+/* Layout compacto da página pública (2027-01-01): só botão principal +
+   destaque abaixo. Espaçamento equilibrado, sem vazios excessivos, e
+   elementos internos do destaque proporcionais ao card ~30% menor.
+   Vale igual na prévia do editor e na pública (mesmo PresellPageView). */
+.pv-layout-compact .pv-content{gap:14px!important;padding-bottom:22px!important}
+.pv-layout-compact:not(.pv-header-cover):not(.pv-header-cover-minimal):not(.pv-header-band) .pv-content{padding-top:24px!important}
+.pv-layout-compact .pv-highlights-section{margin-top:2px}
+.pv-hero-compact{border-radius:16px}
+.pv-hero-compact .pv-hero-media{border-radius:16px}
+.pv-hero-compact .pv-lock-title{top:8px;font-size:10px;letter-spacing:.14em}
+.pv-hero-compact .pv-lock-center{font-size:15px;gap:3px}
+.pv-hero-compact .pv-lock-center small{font-size:10px!important;letter-spacing:.12em}
+.pv-hero-compact .pv-lock-caption{left:11px;right:11px;bottom:8px;font-size:11px}
+.pv-hero-compact .pv-hero-badge{top:10px;left:10px;padding:4px 10px;font-size:10px;letter-spacing:1.3px}
+.pv-hero-compact .pv-hero-open-copy{left:13px;right:13px;bottom:11px;gap:3px}
+.pv-hero-compact .pv-hero-open-copy small{font-size:10px}
+.pv-hero-compact .pv-hero-open-copy strong{font-size:18px}
+.pv-hero-compact .pv-hero-open-copy>span{font-size:12.5px}
+@media(max-width:480px){
+  .pv-layout-compact .pv-content{gap:12px!important}
+  .pv-layout-compact:not(.pv-header-cover):not(.pv-header-cover-minimal):not(.pv-header-band) .pv-content{padding-top:18px!important}
+}
