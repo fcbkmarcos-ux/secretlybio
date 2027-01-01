@@ -3,6 +3,7 @@ import { Check, ImagePlus, LoaderCircle, Minus, Plus, RotateCcw, Scan, Trash2, U
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useConfirm } from "../ui/confirm-dialog";
+import { FALLBACK_SAVED_MESSAGE, uploadImageWithFallback } from "./image-fallback";
 
 type ExistingImage = { id: string; imageUrl: string; fileName: string; fileSize: number };
 type UploadMime = "image/jpeg" | "image/png" | "image/webp";
@@ -50,7 +51,7 @@ export function MediaPicker({ pageId, label, currentUrl, images, targetWidth, ta
   // da conversão e revalidado no servidor antes de decodificar). Um arquivo
   // de 5 MB vira ~6,7 MB de JSON; o fluxo foi mantido porque a API de upload
   // é JSON — mudar para multipart exigiria trocar o contrato do tRPC.
-  const send = async () => { if (!file) return; setError(""); try { const mimeType = file.type as UploadMime; const baseName = file.name.replace(/\.[^.]+$/, "") || "imagem"; const result = await upload.mutateAsync({ pageId, fileName: `${baseName}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: bytesToBase64(await file.arrayBuffer()) }); onSelect(result.imageUrl); await utils.presell.images.list.invalidate({ pageId }); setFile(null); toast.success("Imagem original enviada; enquadramento salvo separadamente."); } catch (caught) { const message = caught instanceof Error ? caught.message : "Não foi possível enviar a imagem."; setError(message); toast.error(message); } };
+  const send = async () => { if (!file) return; setError(""); try { const mimeType = file.type as UploadMime; const baseName = file.name.replace(/\.[^.]+$/, "") || "imagem"; const result = await uploadImageWithFallback(file, async () => (await upload.mutateAsync({ pageId, fileName: `${baseName}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: bytesToBase64(await file.arrayBuffer()) })).imageUrl, Math.max(targetWidth, targetHeight)); onSelect(result.url); await utils.presell.images.list.invalidate({ pageId }); setFile(null); toast.success(result.fallback ? FALLBACK_SAVED_MESSAGE : "Imagem original enviada; enquadramento salvo separadamente."); } catch (caught) { const message = caught instanceof Error ? caught.message : "Não foi possível enviar a imagem."; setError(message); toast.error(message); } };
   const reset = () => patch({ imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill" });
   const removeFromLibrary = async (image: ExistingImage) => { if (!await confirm(`Retirar “${image.fileName}” do acervo desta presell?`, { danger: true })) return; try { await removeImage.mutateAsync({ pageId, imageId: image.id }); onRemoveImage?.(image); if (!onRemoveImage && currentUrl === image.imageUrl) onSelect(""); await utils.presell.images.list.invalidate({ pageId }); toast.success("Referência removida do acervo."); } catch (caught) { const message = caught instanceof Error ? caught.message : "Não foi possível remover a referência."; setError(message); toast.error(message); } };
   return <div className="media-picker">

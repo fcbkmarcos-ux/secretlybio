@@ -14,8 +14,16 @@ const safeUrl = (value: string) => {
   }
 };
 const destinationSchema = z.string().max(2048).refine(safeUrl, "Use um destino HTTP, HTTPS, email ou telefone válido.");
-const imageUrlSchema = z.string().max(2048).refine(value => {
+/** Teto da data URL de fallback (imagem comprimida salva na própria página
+ * quando o armazenamento recusa o upload). ~750 KB binários viram ~1M de
+ * caracteres em base64; o teto aqui é o tamanho da string. */
+export const MAX_IMAGE_DATA_URL_LENGTH = 1_000_000;
+const imageDataUrlPattern = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const isImageDataUrl = (value: string) => value.length <= MAX_IMAGE_DATA_URL_LENGTH && imageDataUrlPattern.test(value);
+const imageUrlSchema = z.string().max(MAX_IMAGE_DATA_URL_LENGTH).refine(value => {
   if (!value) return true;
+  if (value.startsWith("data:")) return isImageDataUrl(value);
+  if (value.length > 2048) return false;
   if (value.startsWith("/manus-storage/") || value.startsWith("/uploads/")) return !value.includes("..") && !value.includes("\\") && !value.startsWith("//");
   try {
     const url = new URL(value);

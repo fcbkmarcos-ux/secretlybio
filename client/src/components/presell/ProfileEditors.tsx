@@ -5,6 +5,7 @@ import type { PresellConfig, TextStyle } from "@shared/presell";
 import { trpc } from "@/lib/trpc";
 import { ColorField, EmojiField, Field, Group, RangeField, SelectField, TextStyleEditor, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
+import { FALLBACK_SAVED_MESSAGE, uploadImageWithFallback } from "./image-fallback";
 import { useConfirm } from "../ui/confirm-dialog";
 import type { ConfigSetter } from "./editor-utils";
 
@@ -60,10 +61,10 @@ export function ProfileEditor({ config, setConfig, pageMeta }: { config: Presell
       for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
       const mimeType = file.type as "image/jpeg" | "image/png" | "image/webp";
       const baseName = file.name.replace(/\.[^.]+$/, "") || "foto";
-      const result = await upload.mutateAsync({ pageId: pageMeta.pageId, fileName: `${baseName}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: window.btoa(binary) });
-      setConfig(current => ({ ...current, profile: { ...current.profile, avatar: { ...current.profile.avatar, url: result.imageUrl, zoom: 1, positionX: 50, positionY: 50, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill" } } }));
+      const result = await uploadImageWithFallback(file, async () => (await upload.mutateAsync({ pageId: pageMeta.pageId, fileName: `${baseName}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: window.btoa(binary) })).imageUrl, 800);
+      setConfig(current => ({ ...current, profile: { ...current.profile, avatar: { ...current.profile.avatar, url: result.url, zoom: 1, positionX: 50, positionY: 50, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill" } } }));
       await utils.presell.images.list.invalidate({ pageId: pageMeta.pageId });
-      toast.success("Foto enviada.");
+      toast.success(result.fallback ? FALLBACK_SAVED_MESSAGE : "Foto enviada.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível enviar a foto.");
     } finally { setUploading(false); }

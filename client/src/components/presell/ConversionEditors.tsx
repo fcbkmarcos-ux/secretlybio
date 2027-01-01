@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useConfirm } from "../ui/confirm-dialog";
+import { FALLBACK_SAVED_MESSAGE, uploadImageWithFallback } from "./image-fallback";
 import { Check, Search, X } from "lucide-react";
 import type { PresellConfig } from "@shared/presell";
 import { countryName, formatCountryCodes, parseCountryCodes, searchCountries } from "@shared/countries";
@@ -65,9 +66,9 @@ export function SeoEditor({ config, setConfig, pageId, slug }: { config: Presell
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       const mimeType = file.type as "image/jpeg" | "image/png" | "image/webp";
       const base = file.name.replace(/\.[^.]+$/, "") || "compartilhamento";
-      const result = await upload.mutateAsync({ pageId, fileName: `${base}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: window.btoa(binary) });
-      update("imageUrl", result.imageUrl);
-      toast.success("Imagem de compartilhamento enviada.");
+      const result = await uploadImageWithFallback(file, async () => (await upload.mutateAsync({ pageId, fileName: `${base}.${mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp"}`, mimeType, dataBase64: window.btoa(binary) })).imageUrl, 1200);
+      update("imageUrl", result.url);
+      toast.success(result.fallback ? FALLBACK_SAVED_MESSAGE : "Imagem de compartilhamento enviada.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível enviar a imagem."); }
     finally { if (fileRef.current) fileRef.current.value = ""; }
   };

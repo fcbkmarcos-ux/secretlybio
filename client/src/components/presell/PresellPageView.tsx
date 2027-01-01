@@ -71,6 +71,7 @@ function safeHref(raw: string): string | undefined {
 }
 
 function cssUrl(raw: string): string {
+  if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(raw)) return `url(${JSON.stringify(raw)})`;
   if ((raw.startsWith("/manus-storage/") || raw.startsWith("/uploads/")) && !raw.includes("..") && !raw.includes("\\")) return `url(${JSON.stringify(raw)})`;
   const safe = safeHref(raw);
   if (!safe || !/^https?:/i.test(safe)) return "none";

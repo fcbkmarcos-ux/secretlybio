@@ -97,9 +97,12 @@ export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPu
     ? pageSeo.description.trim().slice(0, 300)
     : expandedDescription.slice(0, 155);
   const visibleHighlight = highlightsAreVisible ? config.highlights.find(item => item.enabled && item.visible && item.imageUrl) : undefined;
-  const imageUrl = pageSeo.imageUrl.trim()
-    ? pageSeo.imageUrl.trim()
-    : avatarIsVisible && profile.avatar.url ? profile.avatar.url : visibleHighlight?.imageUrl || SOCIAL_IMAGE_PATH;
+  // Data URL (fallback sem armazenamento) não serve como og:image: crawlers
+  // ignoram e ela inflaria o HTML. Só URL http(s)/local entra aqui.
+  const shareable = (value?: string) => value && !value.startsWith("data:") ? value : "";
+  const imageUrl = shareable(pageSeo.imageUrl.trim())
+    || (avatarIsVisible ? shareable(profile.avatar.url) : "")
+    || shareable(visibleHighlight?.imageUrl) || SOCIAL_IMAGE_PATH;
   const visibleNameTerms = nameIsVisible ? profile.name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean) : [];
   const visibleHandleTerms = handleIsVisible ? profile.handle.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean) : [];
   const keywordSet = new Set(["presell", "página de apresentação", "links na bio", ...visibleNameTerms, ...visibleHandleTerms]);
