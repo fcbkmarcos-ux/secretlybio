@@ -1570,3 +1570,7 @@ html:not(.dark) .media-quality strong{color:#18181b}
   .pv-layout-compact .pv-content{gap:12px!important}
   .pv-layout-compact:not(.pv-header-cover):not(.pv-header-cover-minimal):not(.pv-header-band) .pv-content{padding-top:18px!important}
 }
+
+/* Multilíngue: copies traduzidas podem ser mais longas — nunca cortam nem deformam. */
+.pv-lock-text,.pv-hero-title,.pv-hero-caption,.pv-button-copy strong,.pv-button-copy small,.bio,.pv-subtitle,.helper{overflow-wrap:anywhere;max-width:100%}
+.pv-button{height:auto;min-height:46px}

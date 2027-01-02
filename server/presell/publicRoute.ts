@@ -4,7 +4,10 @@ import type { Express, Request, Response } from "express";
 import { PresellPageView } from "../../client/src/components/presell/PresellPageView";
 import { renderPublicErrorDocument, renderSeoHead, SOCIAL_IMAGE_PATH, type PageSeo } from "../_core/seo";
 import { createDefaultPresellConfig, normalizeUtmSource, sourceFromReferrer, type UtmSource, transformDefaults } from "../../shared/presell";
-import { getPublishedPageByCustomDomain, getPublishedPageBySlug, isValidSlug } from "./repository";
+import { getPublishedPageByCustomDomain, getPublishedPageBySlug, isValidSlug, updatePublishedTranslations } from "./repository";
+import { applyTranslations, detectPageLang, isPageLang, missingTranslations, PAGE_LANG_LABELS, SYSTEM_STRINGS, type PageLang } from "../../shared/i18n";
+import { fillTranslations } from "./translate";
+import type { PresellConfig } from "../../shared/presell";
 import { resolvePreviewToken } from "./preview";
 import { registerAnalyticsTrackRoute } from "./analytics";
 import { registerLeadSubmitRoute } from "./leads";
@@ -63,11 +66,11 @@ function trackingScript(gaId: string, pixelId: string, tiktokPixelId = ""): stri
   if (/^[A-Za-z0-9]+$/.test(tiktokPixelId)) out += `<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e){var n="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=n;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]={};var o=d.createElement("script");o.type="text/javascript";o.async=!0;o.src=n+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load("${tiktokPixelId}");ttq.page()}(window,document,"ttq");</script>`;
   return out;
 }
-function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false, extra = "", faviconUrl = ""): string {
+function makeDocument(stylesheetHref: string, body: string, analyticsSlug?: string, analytics?: { variant?: "a" | "b"; source?: UtmSource | null }, previewBanner = false, extra = "", faviconUrl = "", lang: PageLang = "pt-BR"): string {
   const banner = previewBanner
     ? `<div style="background:#6366F1;color:#fff;text-align:center;font:600 13px/1.4 'DM Sans',sans-serif;padding:10px 16px">Prévia compartilhada — isto é um rascunho, não a página pública.</div>`
     : "";
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#100e14" /><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}" />${/^https:\/\//.test(faviconUrl) ? `<link rel="icon" href="${escapeAttr(faviconUrl)}" />` : ""}<!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body>${banner}${body}${extra}${lightboxScript()}${analyticsSlug ? analyticsScript(analyticsSlug, analytics?.variant, analytics?.source) : ""}</body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#100e14" /><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}" />${/^https:\/\//.test(faviconUrl) ? `<link rel="icon" href="${escapeAttr(faviconUrl)}" />` : ""}<!-- SEO_METADATA_START --><!-- SEO_METADATA_END --></head><body>${banner}${body}${extra}${lightboxScript()}${analyticsSlug ? analyticsScript(analyticsSlug, analytics?.variant, analytics?.source) : ""}</body></html>`;
 }
 
 export function publicMetadata(page: NonNullable<Awaited<ReturnType<typeof getPublishedPageBySlug>>>): Partial<PageSeo> {
@@ -184,6 +187,55 @@ function hasGateCookie(req: Request, slug: string, hash: string): boolean {
   const value = raw.slice(gateCookie(slug).length + 1);
   return value.length === hash.length && timingSafeEqual(Buffer.from(value), Buffer.from(hash));
 }
+
+const LANG_COOKIE = "lm_lang";
+function cookieValue(req: Request, name: string): string | null {
+  const raw = String(req.headers.cookie || "").split(";").map(x => x.trim()).find(x => x.startsWith(`${name}=`));
+  return raw ? decodeURIComponent(raw.slice(name.length + 1)) : null;
+}
+/** Seletor discreto de idioma: links ?lang=xx (o servidor grava a escolha em cookie). */
+function languageSelectorHtml(config: PresellConfig, current: PageLang, basePath: string): string {
+  if (!config.i18n.enabled || !config.i18n.showSelector || config.i18n.enabledLangs.length < 2) return "";
+  const links = config.i18n.enabledLangs.map(lang =>
+    `<a href="${basePath}?lang=${lang}" hreflang="${lang}"${lang === current ? ' aria-current="true" style="opacity:1;font-weight:800"' : ' style="opacity:.65"'}>${lang.split("-")[0].toUpperCase()}</a>`,
+  ).join('<span aria-hidden="true" style="opacity:.35">·</span>');
+  return `<nav aria-label="Idioma / Language" style="position:fixed;top:10px;right:12px;z-index:60;display:flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:rgba(10,10,12,.55);backdrop-filter:blur(8px);font:600 11px/1 Manrope,system-ui,sans-serif;color:#fff">${links}</nav>`;
+}
+/**
+ * Resolve o idioma do visitante e devolve o config já traduzido.
+ * Manual (?lang/cookie) > Accept-Language > país > padrão do admin.
+ * Tradução faltando: tenta gerar com orçamento curto sem travar a
+ * abertura; o que não der fica no idioma padrão e o cache persiste
+ * para a próxima visita.
+ */
+async function localizedConfig(req: Request, slug: string, config: PresellConfig): Promise<{ config: PresellConfig; lang: PageLang; selector: string }> {
+  const i18n = config.i18n;
+  if (!i18n?.enabled) return { config, lang: i18n?.defaultLang ?? "pt-BR", selector: "" };
+  const manual = typeof req.query.lang === "string" ? req.query.lang : cookieValue(req, LANG_COOKIE);
+  const lang = detectPageLang({
+    manual,
+    acceptLanguage: String(req.headers["accept-language"] || ""),
+    country: String(req.headers["cf-ipcountry"] || req.headers["x-vercel-ip-country"] || ""),
+    enabledLangs: i18n.enabledLangs,
+    defaultLang: i18n.defaultLang,
+    fallbackLang: i18n.fallbackLang,
+  });
+  let effective = config;
+  if (lang !== i18n.defaultLang && missingTranslations(config, lang).length > 0) {
+    try {
+      const filled = await fillTranslations(config, [lang], { budgetMs: 2500, concurrency: 6 });
+      effective = filled.config;
+      if (filled.translated > 0) {
+        void updatePublishedTranslations(slug, filled.config.i18n.translations).catch(() => undefined);
+      }
+    } catch { /* padrão imediato, sem espaço vazio */ }
+  }
+  return {
+    config: applyTranslations(effective, lang),
+    lang,
+    selector: languageSelectorHtml(config, lang, `/p/${slug}`),
+  };
+}
 export function registerPublicPresellRoute(app: Express, getStylesheetHref: () => string) {
   registerAnalyticsTrackRoute(app);
   registerLeadSubmitRoute(app);
@@ -234,8 +286,9 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       const page = await getPublishedPageByCustomDomain(host);
       if (!page) { next(); return; }
       const stylesheetHref = getStylesheetHref();
-      const body = renderToStaticMarkup(createElement(PresellPageView, { config: page.publishedConfig, standalone: true, slug: page.slug }));
-      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug), `/p/${page.slug}`, publicMetadata(page));
+      const localized = await localizedConfig(req, page.slug, page.publishedConfig);
+      const body = renderToStaticMarkup(createElement(PresellPageView, { config: localized.config, standalone: true, slug: page.slug, lang: localized.lang }));
+      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, undefined, false, localized.selector, page.publishedConfig.seo.faviconUrl, localized.lang), `/p/${page.slug}`, publicMetadata(page));
       res.status(200).set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).type("html").send(html);
     } catch (error) {
       console.error("[Custom domain] Rendering failed:", error instanceof Error ? error.message : error);
@@ -287,7 +340,11 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       const passwordHash = page.publishedConfig.protection.passwordHash;
       if (passwordHash && !hasGateCookie(req, page.slug, passwordHash)) {
         const wrong = req.query.senha === "erro";
-        res.status(401).set({ "Cache-Control": "no-store" }).type("html").send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Página protegida | LinkMach</title><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}"></head><body><main style="max-width:380px;margin:12vh auto;padding:28px;font-family:sans-serif;text-align:center"><h1>Página protegida</h1><p>Digite a senha para continuar.</p>${wrong ? '<p role="alert">Senha incorreta.</p>' : ""}<form method="post" action="/p/${page.slug}/gate"><input type="password" name="password" required style="width:100%;padding:14px;border-radius:12px" aria-label="Senha"><button style="width:100%;padding:14px;margin-top:12px;border-radius:12px">Entrar</button></form></main></body></html>`);
+        const gateLang = page.publishedConfig.i18n?.enabled
+          ? detectPageLang({ manual: typeof req.query.lang === "string" ? req.query.lang : cookieValue(req, LANG_COOKIE), acceptLanguage: String(req.headers["accept-language"] || ""), country: String(req.headers["cf-ipcountry"] || req.headers["x-vercel-ip-country"] || ""), enabledLangs: page.publishedConfig.i18n.enabledLangs, defaultLang: page.publishedConfig.i18n.defaultLang, fallbackLang: page.publishedConfig.i18n.fallbackLang })
+          : "pt-BR";
+        const sys = SYSTEM_STRINGS[gateLang];
+        res.status(401).set({ "Cache-Control": "no-store" }).type("html").send(`<!doctype html><html lang="${gateLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${sys.passwordTitle} | LinkMach</title><link rel="stylesheet" href="${escapeAttr(stylesheetHref)}"></head><body><main style="max-width:380px;margin:12vh auto;padding:28px;font-family:sans-serif;text-align:center"><h1>${sys.passwordTitle}</h1><p>${sys.passwordText}</p>${wrong ? `<p role="alert">${sys.passwordWrong}</p>` : ""}<form method="post" action="/p/${page.slug}/gate"><input type="password" name="password" required style="width:100%;padding:14px;border-radius:12px" aria-label="${sys.passwordTitle}"><button style="width:100%;padding:14px;margin-top:12px;border-radius:12px">${sys.passwordButton}</button></form></main></body></html>`);
         return;
       }
       // Origem UTM: ?utm_source=... tem prioridade; sem ela, o referrer.
@@ -300,13 +357,21 @@ export function registerPublicPresellRoute(app: Express, getStylesheetHref: () =
       const abVariant: "a" | "b" = ab.enabled && ab.variantBTitle.trim() ? (randomInt(2) === 0 ? "a" : "b") : "a";
       const leadSubmitted = req.query.lead === "ok";
       const leadError = req.query.lead === "erro";
-      const body = renderToStaticMarkup(createElement(PresellPageView, { config: page.publishedConfig, standalone: true, slug: page.slug, utmSource, abVariant, leadSubmitted, leadError }));
-      const extra = blocksScript(page.publishedConfig.protection.copyProtection) + trackingScript(page.publishedConfig.seo.gaId, page.publishedConfig.seo.metaPixelId, page.publishedConfig.seo.tiktokPixelId);
-      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }, false, extra, page.publishedConfig.seo.faviconUrl), `/p/${page.slug}`, publicMetadata(page));
-      res.status(200).set({
+      const localized = await localizedConfig(req, page.slug, page.publishedConfig);
+      const body = renderToStaticMarkup(createElement(PresellPageView, { config: localized.config, standalone: true, slug: page.slug, utmSource, abVariant, leadSubmitted, leadError, lang: localized.lang }));
+      const extra = localized.selector + blocksScript(page.publishedConfig.protection.copyProtection) + trackingScript(page.publishedConfig.seo.gaId, page.publishedConfig.seo.metaPixelId, page.publishedConfig.seo.tiktokPixelId);
+      const html = renderSeoHead(makeDocument(stylesheetHref, body, page.slug, { variant: abVariant, source: utmSource }, false, extra, page.publishedConfig.seo.faviconUrl, localized.lang), `/p/${page.slug}`, publicMetadata(page));
+      const headers: Record<string, string> = {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
-      }).type("html").send(html);
+        "Content-Language": localized.lang,
+        Vary: "Accept-Language, Cookie",
+      };
+      // Escolha manual (?lang=) fica salva e tem prioridade nas próximas visitas.
+      if (typeof req.query.lang === "string" && isPageLang(req.query.lang)) {
+        headers["Set-Cookie"] = `${LANG_COOKIE}=${req.query.lang}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 180}`;
+      }
+      res.status(200).set(headers).type("html").send(html);
     } catch (error) {
       // Keep the public response generic, but retain the real server-side
       // diagnostic. A 503 here can come from the database, an invalid stored

@@ -3,7 +3,12 @@ import {
 } from "lucide-react";
 import { SiFacebook, SiInstagram, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiTiktok, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
-import React, { type CSSProperties, type ReactNode } from "react";
+import React, { createContext, useContext, type CSSProperties, type ReactNode } from "react";
+import { SYSTEM_STRINGS, type PageLang } from "@shared/i18n";
+
+/** Idioma do visitante: textos fixos do sistema saem do dicionário. */
+const PageLangContext = createContext<PageLang>("pt-BR");
+const useSystemStrings = () => SYSTEM_STRINGS[useContext(PageLangContext)];
 import type { PresellBlock, PresellConfig, PresellSocial, TextStyle } from "@shared/presell";
 import { applyLinkBehavior, audienceVisible, buttonDestination, highlightTelegramHref, orderedBlockTokens, validateWhatsApp, withUtm, type PresellHighlight, type UtmSource } from "@shared/presell";
 import { useEffect, useState, type FormEvent } from "react";
@@ -308,6 +313,7 @@ function AutoClickBadge({ seconds, href, preview }: { seconds: number; href?: st
   return <span className="pv-auto-click" aria-label={`Abre automaticamente em ${Math.max(left,0)} segundos`}>{Math.max(left, 0)}s</span>;
 }
 function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { config: PresellConfig; utmSource?: UtmSource | null; abVariant?: "a" | "b"; preview?: boolean; onlyId?: string }) {
+  const sys = useSystemStrings();
   const now = Date.now();
   const items = config.buttons.filter(item => (!onlyId || item.id === onlyId) && audienceVisible(item.audience, config.protection.botFilter !== "off", Boolean(preview)) && item.enabled && item.visible && item.title.trim() && (item.destinationType === "copy" ? item.copyText.trim().length > 0 : safeHref(buttonDestination(item)))
     && (item.visibleFrom === "any" || (item.visibleFrom === "direct" ? !utmSource : utmSource === item.visibleFrom))
@@ -374,13 +380,13 @@ function PublicButtons({ config, utmSource, abVariant, preview, onlyId }: { conf
       };
       return <a
         className={`public-cta pv-button ${item.featured ? "pv-button-featured" : ""} pv-button-layout-${item.layout} pv-button-fill-${fill} pv-button-border-${borderStyle} pv-button-text-${textAlign} ${style.animation !== "none" ? `pv-animation-${style.animation}` : ""} pv-icon-left ${config.appearance.buttonShine ? "pv-button-shine" : ""}`}
-        key={item.id} href={item.destinationType === "copy" ? undefined : behavedHref(buttonDestination(item), utmSource, config)} target={item.destinationType !== "copy" && item.openInNewTab ? "_blank" : undefined} onClick={item.destinationType === "copy" ? event => { event.preventDefault(); void navigator.clipboard?.writeText(item.copyText); toast.success("Texto copiado."); } : undefined}
+        key={item.id} href={item.destinationType === "copy" ? undefined : behavedHref(buttonDestination(item), utmSource, config)} target={item.destinationType !== "copy" && item.openInNewTab ? "_blank" : undefined} onClick={item.destinationType === "copy" ? event => { event.preventDefault(); void navigator.clipboard?.writeText(item.copyText); toast.success(sys.copied); } : undefined}
         rel={item.openInNewTab ? "noopener noreferrer" : undefined} style={{ ...buttonStyle, color: textColor }}
         data-analytics-event="button_click" data-analytics-id={item.id}
         aria-label={[displayItem.title, item.description].filter(Boolean).join(". ")}
       >{item.layout === "card" && (item.imageUrl
         ? <img className="pv-button-card-photo" src={item.imageUrl} alt="" loading="lazy" style={mediaTransformStyle(transformFrom(item, "image"), (item.cardBlur ?? 0) > 0 ? `blur(${((item.cardBlur ?? 0) / 100) * 20}px)` : undefined)} />
-        : <span className="pv-button-card-photo pv-button-card-empty" aria-hidden="true">{preview ? "Envie uma foto para o card" : ""}</span>)}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} textColorOverride={textColor} preview={preview} /></span>{item.featured && <span className="pv-featured-badge">DESTAQUE</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
+        : <span className="pv-button-card-photo pv-button-card-empty" aria-hidden="true">{preview ? "Envie uma foto para o card" : ""}</span>)}<span className="pv-button-row"><ButtonContent config={config} item={displayItem} textColorOverride={textColor} preview={preview} /></span>{item.featured && <span className="pv-featured-badge">{sys.featured}</span>}{item.autoClick && <AutoClickBadge seconds={item.autoClickSeconds} href={behavedHref(buttonDestination(item), utmSource, config)} preview={preview} />}</a>;
     })}
     </div>
   </section>;
@@ -569,6 +575,7 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
  * volta para a página com ?lead=ok, onde a confirmação é exibida.
  */
 function LeadForm({ config, slug, leadSubmitted, leadError, preview = false }: { config: PresellConfig; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean }) {
+  const sys = useSystemStrings();
   const capture = config.leadCapture;
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -615,11 +622,11 @@ function LeadForm({ config, slug, leadSubmitted, leadError, preview = false }: {
     <form {...(preview ? {} : { action: "/api/leads/submit", method: "post" })} onSubmit={(event) => void submit(event)}>
       {!preview && <><input type="hidden" name="slug" value={slug ?? ""} />
       <input type="hidden" name="backTo" value={slug ? `/p/${slug}` : ""} /></>}
-      <label><span>Nome</span><input name="name" value={name} onChange={event => setName(event.target.value)} maxLength={160} autoComplete="name" placeholder="Seu nome" /></label>
+      <label><span>{sys.leadName}</span><input name="name" value={name} onChange={event => setName(event.target.value)} maxLength={160} autoComplete="name" placeholder={sys.leadNamePlaceholder} /></label>
       <label><span>WhatsApp</span><input name="whatsapp" value={whatsapp} onChange={event => setWhatsapp(event.target.value)} maxLength={32} autoComplete="tel" inputMode="tel" placeholder="(11) 99999-9999" /></label>
       {notice && <p role="status" className="pv-lead-notice">{notice}</p>}
       {error && <p role="alert" className="pv-lead-error">{error}</p>}
-      <button type="submit" disabled={sending}>{sending ? "Enviando…" : capture.buttonLabel}</button>
+      <button type="submit" disabled={sending}>{sending ? sys.leadSending : capture.buttonLabel}</button>
     </form>
   </section>;
 }
@@ -814,7 +821,8 @@ function ShareSheet({ slug, name }: { slug?: string; name: string }) {
   </div>;
 }
 
-export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false, selectedToken }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean; selectedToken?: string | null }) {
+export function PresellPageView({ config, standalone = false, displayWidth, utmSource, abVariant, slug, leadSubmitted, leadError, preview = false, selectedToken, lang }: { config: PresellConfig; standalone?: boolean; displayWidth?: number; utmSource?: UtmSource | null; abVariant?: "a" | "b"; slug?: string; leadSubmitted?: boolean; leadError?: boolean; preview?: boolean; selectedToken?: string | null; lang?: PageLang }) {
+  const sys = SYSTEM_STRINGS[lang ?? config.i18n?.defaultLang ?? "pt-BR"];
   useGoogleFonts([config.appearance.nameFontFamily, config.appearance.fontFamily]);
   // PONTO DE INTEGRAÇÃO (frente A): a ordem das seções vem de
   // config.layout.sectionOrder. Hoje botões, destaques e blocos renderizam
@@ -846,7 +854,7 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
     textAlign: config.layout.alignment,
     gap: `${config.layout.spacingVertical}px`,
   };
-  return <div className={standalone ? `public-page-host${isPublicPage ? " paridade-publica-shell" : ""}` : undefined} style={shellStyle}>
+  return <PageLangContext.Provider value={lang ?? config.i18n?.defaultLang ?? "pt-BR"}><div className={standalone ? `public-page-host${isPublicPage ? " paridade-publica-shell" : ""}` : undefined} style={shellStyle}>
     <main className={`public-page ${isCompactPresellLayout(config) ? "pv-layout-compact" : ""} ${standalone && whatsapp ? "pv-has-whatsapp" : ""} pv-card-${config.appearance.cardStyle} pv-header-${config.appearance.headerLayout} pv-entry-${config.appearance.blockEntry} pv-spacing-${config.appearance.blockSpacing} pv-text-${config.appearance.textFontSize} ${standalone ? "public-page--standalone" : ""} ${config.appearance.transitions ? "" : "pv-transitions-off"}`} style={style} {...editAttr(preview, "appearance")}>
       {config.appearance.backgroundType === "image" && config.appearance.backgroundImageUrl && <div className="pv-bg-image" aria-hidden="true"><img src={config.appearance.backgroundImageUrl} alt="" style={mediaTransformStyle(transformFrom(config.appearance, "backgroundImage"), `blur(${config.appearance.backgroundBlur}px) brightness(${1 - Math.max(config.appearance.backgroundDarken / 100, config.appearance.brightness * config.appearance.opacity)})`)} /></div>}
       {(config.appearance.headerLayout === "cover" || config.appearance.headerLayout === "cover-minimal" || config.appearance.headerLayout === "band") && config.appearance.coverUrl && <div className="pv-cover" aria-hidden="true"><img src={config.appearance.coverUrl} alt="" style={mediaTransformStyle(transformFrom(config.appearance, "cover"))} /></div>}
@@ -857,10 +865,10 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
         {orderedSections}
         {standalone && (slug || preview) && <LeadForm config={config} slug={slug} leadSubmitted={leadSubmitted} leadError={leadError} preview={preview} />}
         <PublicFooter slug={slug} />
-        {standalone && config.protection.ageGate && !preview && <div className="pv-age-gate" data-age-gate role="dialog" aria-modal="true" aria-label="Conteúdo para maiores de 18 anos">
-          <div><span className="pv-age-badge">+18</span><h2>Conteúdo para maiores de 18 anos</h2>
-          <p>Confirme sua idade para continuar.</p>
-          <button type="button" data-age-confirm>Tenho +18 anos</button></div></div>}
+        {standalone && config.protection.ageGate && !preview && <div className="pv-age-gate" data-age-gate role="dialog" aria-modal="true" aria-label={sys.ageTitle}>
+          <div><span className="pv-age-badge">+18</span><h2>{sys.ageTitle}</h2>
+          <p>{sys.ageText}</p>
+          <button type="button" data-age-confirm>{sys.ageButton}</button></div></div>}
       </div>
       {(standalone || preview) && <ShareSheet slug={slug} name={config.profile.name} />}
       {standalone && whatsapp && <a className="pv-whatsapp-fixed" href={taggedHref(whatsapp.href, utmSource)} target="_blank" rel="noopener noreferrer" data-analytics-event={whatsapp.event} data-analytics-id={whatsapp.id} aria-label="Chamar no WhatsApp">
@@ -868,5 +876,5 @@ export function PresellPageView({ config, standalone = false, displayWidth, utmS
         <span><strong>Chamar no WhatsApp</strong><small>resposta rápida · toca aqui</small></span>
       </a>}
     </main>
-  </div>;
+  </div></PageLangContext.Provider>;
 }

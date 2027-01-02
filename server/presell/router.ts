@@ -4,7 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { presellImages } from "../../drizzle/schema";
-import { createDefaultPresellConfig, createTemplateConfig, presellConfigSchema, type PresellTemplateId } from "../../shared/presell";
+import { createDefaultPresellConfig, createTemplateConfig, presellConfigSchema, type PresellConfig, type PresellTemplateId } from "../../shared/presell";
 import { getDb } from "../db";
 import { configuredPublicOrigin } from "../_core/seo";
 import { signCloudinaryVideoUpload, storageIsConfigured, storageProvider, storagePut } from "../storage";
@@ -12,6 +12,8 @@ import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { analyticsEventTypes, getAnalyticsOverview, getAnalyticsSummary, recordAnalyticsEvent } from "./analytics";
 import { countLeadsByPage, exportLeadsCsv, listLeads, submitLead } from "./leads";
 import { createPreviewToken, listPreviewTokens, revokePreviewToken } from "./preview";
+import { fillTranslations, translationStatus } from "./translate";
+import { PAGE_LANGS } from "../../shared/i18n";
 import {
   createPage,
   deletePage,
@@ -102,8 +104,44 @@ export const presellRouter = router({
     duplicate: protectedProcedure.input(z.object({ pageId, copyAnalytics: z.boolean().default(false) })).mutation(({ ctx, input }) => duplicatePage(input.pageId, ctx.user.id, input.copyAnalytics)),
     delete: protectedProcedure.input(z.object({ pageId })).mutation(({ ctx, input }) => deletePage(input.pageId, ctx.user.id)),
     publish: protectedProcedure.input(z.object({ pageId, expectedUpdatedAt: z.coerce.date().optional() })).mutation(async ({ ctx, input }) => {
+      // Ao publicar, gera as traduções que faltam (só copies novas/alteradas)
+      // e grava no rascunho antes de publicar. Serviço gratuito indisponível
+      // não bloqueia a publicação: a página sai no idioma padrão e completa depois.
+      try {
+        const owned = await getOwnedPage(input.pageId, ctx.user.id);
+        const draft = owned.draftConfig as PresellConfig;
+        if (draft.i18n?.enabled) {
+          const filled = await fillTranslations(draft, draft.i18n.enabledLangs, { budgetMs: 15000 });
+          if (filled.translated > 0) {
+            await saveDraft(input.pageId, ctx.user.id, ctx.user.id, filled.config, false, input.expectedUpdatedAt);
+            const page = await publishPage(input.pageId, ctx.user.id, ctx.user.id);
+            return { ...page, publicUrl: publicPageUrl(page.slug) };
+          }
+        }
+      } catch (error) {
+        console.error("[i18n publish] fill failed:", error instanceof Error ? error.message : error);
+      }
       const page = await publishPage(input.pageId, ctx.user.id, ctx.user.id, input.expectedUpdatedAt);
       return { ...page, publicUrl: publicPageUrl(page.slug) };
+    }),
+    /** Gera/atualiza traduções automáticas do rascunho (botão no editor). */
+    translate: protectedProcedure.input(z.object({
+      pageId,
+      lang: z.enum(PAGE_LANGS).optional(),
+      config: pageConfig.optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const owned = await getOwnedPage(input.pageId, ctx.user.id);
+      const base = (input.config ?? owned.draftConfig) as PresellConfig;
+      const langs = input.lang ? [input.lang] : base.i18n.enabledLangs;
+      const filled = await fillTranslations(base, langs, { budgetMs: 45000 });
+      await saveDraft(input.pageId, ctx.user.id, ctx.user.id, filled.config, false);
+      return {
+        config: filled.config,
+        translated: filled.translated,
+        failed: filled.failed,
+        pending: filled.pending,
+        status: translationStatus(filled.config),
+      };
     }),
     unpublish: protectedProcedure.input(z.object({ pageId })).mutation(({ ctx, input }) => unpublishPage(input.pageId, ctx.user.id, ctx.user.id)),
     history: protectedProcedure.input(z.object({ pageId })).query(({ ctx, input }) => listHistory(input.pageId, ctx.user.id)),

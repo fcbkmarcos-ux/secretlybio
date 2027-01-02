@@ -534,6 +534,24 @@ export async function resolvePublishedPageId(slug: string): Promise<string | nul
   return page?.id ?? null;
 }
 
+/**
+ * Persiste traduções geradas sob demanda na página pública: mescla só o
+ * cache `i18n.translations` no config publicado, sem tocar em copy, link
+ * ou qualquer outro campo. Melhor esforço — falha aqui não derruba a página.
+ */
+export async function updatePublishedTranslations(slug: string, translations: PresellConfig["i18n"]["translations"]): Promise<void> {
+  const db = await requiredDb();
+  const [page] = await db.select({ id: presellPages.id, publishedConfig: presellPages.publishedConfig })
+    .from(presellPages).where(and(eq(presellPages.slug, slug), eq(presellPages.status, "published"))).limit(1);
+  if (!page?.publishedConfig) return;
+  const config = validateConfig(page.publishedConfig);
+  for (const [lang, table] of Object.entries(translations)) {
+    const key = lang as keyof typeof config.i18n.translations;
+    config.i18n.translations[key] = { ...(config.i18n.translations[key] ?? {}), ...table };
+  }
+  await db.update(presellPages).set({ publishedConfig: config }).where(eq(presellPages.id, page.id));
+}
+
 export async function exportPage(pageId: string, ownerId: number) {
   const page = await getOwnedPage(pageId, ownerId);
   const db = await requiredDb();

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, ArrowUpRight, BarChart3, Check, Copy, ExternalLink, Eye, EyeOff, Globe, GripVertical, Image as ImageIcon,
-  LayoutDashboard, LayoutGrid, Link2, LogOut, Minus, Monitor, Moon, MoreHorizontal, Palette, Plus, Redo2, Settings,
+  Languages, LayoutDashboard, LayoutGrid, Link2, LogOut, Minus, Monitor, Moon, MoreHorizontal, Palette, Plus, Redo2, Settings,
   ShieldCheck, Smartphone, Sun, Tablet, Trash2, Type, Undo2, Share2, User, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +19,8 @@ import { PresellPageView } from "@/components/presell/PresellPageView";
 import { PageAnalytics } from "@/components/presell/AnalyticsPanel";
 import { LeadsPanel } from "@/components/presell/LeadsPanel";
 import { AbTestEditor, LeadCaptureEditor, ProtectionEditor, SeoEditor } from "@/components/presell/ConversionEditors";
+import { LanguagesEditor } from "@/components/presell/LanguagesEditor";
+import { applyTranslations, type PageLang } from "@shared/i18n";
 import { addBlockToConfig, blockCatalogTypes, blockTypeLabel, BlocksEditor, LinkBehaviorEditor } from "@/components/presell/BlocksEditor";
 import type { InspectorGroup } from "@/components/presell/CollectionEditors";
 import { ToggleControl } from "@/components/presell/EditorControls";
@@ -39,7 +41,7 @@ const SettingsEditor = lazy(() => import("@/components/presell/SettingsEditor").
 const LoginScreen = lazy(() => import("./Home").then(module => ({ default: module.LoginScreen })));
 
 type OwnedPage = inferRouterOutputs<AppRouter>["presell"]["pages"]["get"];
-type SectionId = "overview" | "profile" | "content" | "appearance" | "leads" | "protection" | "settings";
+type SectionId = "overview" | "profile" | "content" | "appearance" | "leads" | "protection" | "settings" | "languages";
 type PreviewMode = "mobile" | "tablet" | "desktop";
 type SaveState = "saved" | "pending" | "saving" | "error";
 
@@ -138,7 +140,7 @@ function PreviewZoomControl({ zoom, onZoom }: { zoom: number; onZoom: (zoom: num
   return <label className="preview-zoom-control"><span>Zoom</span><input type="range" min={50} max={100} step={5} value={zoom} onChange={event => onZoom(Number(event.target.value))} /><output>{zoom}%</output></label>;
 }
 
-function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, selectedToken, onEditTarget }: {
+function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, selectedToken, onEditTarget, lang }: {
   config: PresellConfig;
   mode: PreviewMode;
   zoom: number;
@@ -147,6 +149,7 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
   compact?: boolean;
   selectedToken?: string | null;
   onEditTarget?: (target: PreviewEditTarget) => void;
+  lang?: PageLang;
 }) {
   const width = deviceWidth(mode);
   const height = deviceHeight(mode);
@@ -221,7 +224,7 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
         <div ref={contentRef} className="preview-scale-content" style={{ width: `${width}px`, transform: `scale(${effectiveZoom / 100})`, transformOrigin: "top left" }}>
           <div className={`preview-device preview-device-${mode}`}>
             {mode === "mobile" && <span className="preview-device-notch" aria-hidden="true" />}
-            <PresellPageView config={config} standalone displayWidth={width} preview selectedToken={selectedToken} />
+            <PresellPageView config={config} standalone displayWidth={width} preview selectedToken={selectedToken} lang={lang} />
           </div>
         </div>
       </div>
@@ -241,7 +244,7 @@ function EditorOverview({ page, saveState, activeItems }: { page: OwnedPage; sav
 type AbcSelection =
   | { kind: "profile" }
   | { kind: "token"; token: string }
-  | { kind: "page"; id: "appearance" | "settings" | "protection" }
+  | { kind: "page"; id: "appearance" | "settings" | "protection" | "languages" }
   | { kind: "secondary"; id: "overview" | "leads" };
 
 function AbcGroup({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
@@ -361,7 +364,9 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
   const canUndo = timelineVersion >= 0 && timelineRef.current.past.length > 0;
   const canRedo = timelineVersion >= 0 && timelineRef.current.future.length > 0;
   const images = imagesQuery.data ?? [];
-  const previewConfig = previewVersion === "published" && page.status === "published" && page.publishedConfig ? page.publishedConfig : config;
+  const [previewLang, setPreviewLang] = useState<PageLang | null>(null);
+  const basePreviewConfig = previewVersion === "published" && page.status === "published" && page.publishedConfig ? page.publishedConfig : config;
+  const previewConfig = previewLang ? applyTranslations(basePreviewConfig, previewLang) : basePreviewConfig;
   const activeItems = config.socials.filter(item => item.enabled).length + config.buttons.filter(item => item.enabled && item.visible).length + config.highlights.filter(item => item.enabled && item.visible).length + (config.blocks ?? []).filter(item => item.enabled && item.visible).length;
   const sectionTitle = editorSections.find(item => item.id === section)?.title ?? "Métricas";
 
@@ -640,7 +645,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
     : selection.kind === "token"
       ? { title: tokenInfo(selection.token).title, sub: tokenInfo(selection.token).sub }
       : selection.kind === "page"
-        ? { title: selection.id === "appearance" ? "Aparência" : selection.id === "settings" ? "Endereço e SEO" : "Proteção", sub: "Vale para a página inteira" }
+        ? { title: selection.id === "appearance" ? "Aparência" : selection.id === "settings" ? "Endereço e SEO" : selection.id === "languages" ? "Idiomas da página" : "Proteção", sub: "Vale para a página inteira" }
         : { title: selection.id === "overview" ? "Métricas" : "Leads", sub: selection.id === "overview" ? "Resumo e desempenho" : "Captura, contatos e teste A/B" };
   const inspectorGroups = (render: (group: InspectorGroup) => ReactNode) => <>
     <AbcGroup title="Conteúdo">{render("conteudo")}</AbcGroup>
@@ -688,6 +693,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
       <SettingsEditor pageId={page.id} pageName={page.name} pageSlug={page.slug} pageStatus={page.status} customDomain={page.customDomain ?? null} onImported={next => setConfig(next)} onReset={resetConfig} />
       <SeoEditor config={config} setConfig={setConfig} pageId={page.id} slug={page.slug} images={images} />
     </LazyEditorSection>;
+    if (selection.kind === "page" && selection.id === "languages") return <LanguagesEditor pageId={page.id} config={config} setConfig={setConfig} previewLang={previewLang} onPreviewLang={setPreviewLang} />;
     if (selection.kind === "page") return <ProtectionEditor config={config} setConfig={setConfig} />;
     if (selection.id === "overview") return <EditorOverview page={page} saveState={saveState} activeItems={activeItems} />;
     return <><LeadsPanel pageId={page.id} /><LeadCaptureEditor config={config} setConfig={setConfig} /><AbTestEditor config={config} setConfig={setConfig} /></>;
@@ -797,6 +803,9 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
           {abcRow({ key: "protection", title: "Proteção", sub: "+18, senha e filtros", Icon: ShieldCheck,
             selected: selection.kind === "page" && selection.id === "protection",
             onSelect: () => selectAbc({ kind: "page", id: "protection" }) })}
+          {abcRow({ key: "languages", title: "Idiomas da página", sub: "Tradução automática", Icon: Languages,
+            selected: selection.kind === "page" && selection.id === "languages",
+            onSelect: () => selectAbc({ kind: "page", id: "languages" }) })}
           <div className="abc-list-label">Mais</div>
           {abcRow({ key: "overview", title: "Métricas", sub: "Visualizações e cliques", Icon: BarChart3,
             selected: selection.kind === "secondary" && selection.id === "overview",
@@ -827,7 +836,7 @@ function PageEditorWorkspace({ page }: { page: OwnedPage }) {
           <div><h2>Prévia</h2><p>Clique em qualquer parte para editar</p></div></div>
         <div className="abc-preview-body">
           <PreviewFrame config={previewConfig} mode="mobile" zoom={100} compact
-            selectedToken={selectedToken}
+            selectedToken={selectedToken} lang={previewLang ?? undefined}
             onEditTarget={editFromPreview} />
         </div>
       </section>

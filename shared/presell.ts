@@ -373,6 +373,33 @@ const leadCaptureSchema = z.object({
   successMessage: z.string().max(240).default("Obrigado! Seu contato foi registrado."),
 });
 
+const pageLangSchema = z.enum(["pt-BR", "es", "en", "pt-PT", "fr", "de", "it"]);
+/**
+ * Multilíngue: conteúdo original no config (idioma principal) e cache de
+ * traduções por idioma/hash do texto. Default seguro: config antigo abre
+ * igual, com o sistema ligado e sem nenhuma tradução gerada ainda (a
+ * página mostra o idioma padrão até gerar).
+ */
+const i18nSchema = z.object({
+  enabled: z.boolean().default(true),
+  defaultLang: pageLangSchema.default("pt-BR"),
+  fallbackLang: pageLangSchema.default("pt-BR"),
+  showSelector: z.boolean().default(true),
+  enabledLangs: z.array(pageLangSchema).max(7).default(["pt-BR", "es", "en", "pt-PT", "fr", "de", "it"]),
+  translations: z.partialRecord(pageLangSchema, z.record(
+    z.string().regex(/^[a-f0-9]{8}$/),
+    z.object({ text: z.string().max(4000), manual: z.boolean().optional() }),
+  )).default({}),
+}).default({
+  enabled: true, defaultLang: "pt-BR", fallbackLang: "pt-BR", showSelector: true,
+  enabledLangs: ["pt-BR", "es", "en", "pt-PT", "fr", "de", "it"], translations: {},
+});
+export type PresellI18n = z.infer<typeof i18nSchema>;
+export const defaultI18n = (): PresellI18n => ({
+  enabled: true, defaultLang: "pt-BR", fallbackLang: "pt-BR", showSelector: true,
+  enabledLangs: ["pt-BR", "es", "en", "pt-PT", "fr", "de", "it"], translations: {},
+});
+
 const abTestSchema = z.object({
   enabled: z.boolean().default(false),
   /** Título da variante B do botão principal (o 1º botão habilitado). */
@@ -511,6 +538,7 @@ export const presellConfigSchema = z.object({
   }),
   sectionTitles: z.object({ highlights: shortText }),
   leadCapture: leadCaptureSchema.default({ enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." }),
+  i18n: i18nSchema,
   abTest: abTestSchema.default({ enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" }),
   seo: seoSchema.default({ title: "", description: "", imageUrl: "", ...transformDefaults("image"), noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" }),
   blocks: z.array(blockSchema).max(30).default([]),
@@ -790,6 +818,7 @@ export function createDefaultPresellConfig(): PresellConfig {
     },
     sectionTitles: { highlights: "EM DESTAQUE" },
     leadCapture: { enabled: false, title: "Quer receber novidades?", subtitle: "Deixe seu nome e WhatsApp — sem spam, só o essencial.", buttonLabel: "Quero receber", successMessage: "Obrigado! Seu contato foi registrado." },
+    i18n: defaultI18n(),
     abTest: { enabled: false, variantBTitle: "", variantBBackgroundColor: "#6366F1", variantBTextColor: "#FFFFFF" },
     seo: { title: "", description: "", imageUrl: "", ...transformDefaults("image"), noindex: false, gaId: "", metaPixelId: "", faviconUrl: "", pixelId: "", tiktokPixelId: "" },
     blocks: [],
