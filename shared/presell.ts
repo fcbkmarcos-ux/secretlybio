@@ -106,6 +106,39 @@ export function validatePublicLink(value: string): string | null {
   }
 }
 
+/** Link válido do Telegram: t.me/... ou telegram.me/... (convite +hash, @usuário ou joinchat). Aceita sem https://. */
+export function normalizeTelegramUrl(value: string): string | null {
+  const raw = value.trim();
+  if (!raw) return null;
+  const candidate = /^(?:www\.)?(?:t\.me|telegram\.me)\//i.test(raw) ? `https://${raw}` : raw;
+  try {
+    const url = new URL(candidate);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host !== "t.me" && host !== "telegram.me") return null;
+    const path = url.pathname.replace(/^\/+/, "");
+    if (!path) return null;
+    return `https://t.me/${path}${url.search}`;
+  } catch {
+    return null;
+  }
+}
+export const isTelegramUrl = (value: string) => normalizeTelegramUrl(value) !== null;
+/** Mensagem de validação do campo "Link do Telegram" do destaque. */
+export function validateTelegramLink(value: string): string | null {
+  if (!value.trim()) return "Cole o link de convite do grupo (ex.: https://t.me/+...).";
+  return isTelegramUrl(value) ? null : "Isso não parece um link do Telegram. Use um endereço t.me/... ou telegram.me/...";
+}
+/**
+ * Destino do clique no destaque inteiro. Um lugar só grava: `destination`
+ * é o Link do Telegram. Config antigo (sem o interruptor) com link do
+ * Telegram já redireciona; desligado ou link inválido não redireciona.
+ */
+export function highlightTelegramHref(item: { destination: string; telegramRedirectEnabled?: boolean }): string | null {
+  if (item.telegramRedirectEnabled === false) return null;
+  return normalizeTelegramUrl(item.destination);
+}
+
 export const textStyleSchema = z.object({
   color: hexColorSchema,
   inheritGlobalColor: z.boolean().default(false),
@@ -308,6 +341,11 @@ const highlightSchema = z.object({
   cardHeight: z.number().min(160).max(900).default(480),
   blurIntensity: z.number().min(0).max(100).default(70),
   autoPlayInterval: z.number().min(2).max(15).default(5),
+  // Redirecionamento direto pro Telegram: `destination` é o Link do
+  // Telegram. Opcional pra config antigo abrir igual (undefined = ligado
+  // quando o destino já é link do Telegram).
+  telegramRedirectEnabled: z.boolean().optional(),
+  telegramOpenInNewTab: z.boolean().default(true),
 });
 
 const textStylesSchema = z.object({
@@ -906,7 +944,7 @@ export function createTemplateConfig(kind: PresellTemplateId): PresellConfig {
       imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5,
       inheritGlobalBorderColor: false, width: 360, height: 240, aspectRatio: "3:2", shape: "card",
       borderColor: "#27272A", borderWidth: 1, borderRadius: 10, shadow: 16, overlayColor: "#100d16",
-      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
+      overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5, telegramRedirectEnabled: true, telegramOpenInNewTab: true,
     }];
     config.leadCapture.enabled = true;
     return config;
@@ -978,7 +1016,7 @@ export function migrateLegacyPresellConfig(input: unknown): PresellConfig {
       overlayColor: "#100d16",
       overlayOpacity: 0.75,
       textAlignment: "left" as const,
-      textPosition: "bottom" as const, blurred: item.blurred === true, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
+      textPosition: "bottom" as const, blurred: item.blurred === true, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5, telegramRedirectEnabled: true, telegramOpenInNewTab: true,
     };
   }) : [];
   const buttons: PresellButton[] = [];

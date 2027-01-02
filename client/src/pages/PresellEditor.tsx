@@ -10,7 +10,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { createDefaultPresellConfig, moveBlockToken, normalizeCollectionIds, orderedBlockTokens, type PresellConfig } from "@shared/presell";
+import { createDefaultPresellConfig, highlightTelegramHref, moveBlockToken, normalizeCollectionIds, orderedBlockTokens, type PresellConfig } from "@shared/presell";
 import type { AppRouter } from "../../../server/routers";
 import type { ConfigSetter } from "@/components/presell/editor-utils";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -199,6 +199,20 @@ function PreviewFrame({ config, mode, zoom, onMode, onZoom, compact = false, sel
         // Compartilhar, rodapé (Privacidade/Termos/Denunciar), modais e o
         // formulário funcionam na prévia igual à página publicada.
         if (target.closest(".pv-share, .paridade-rodape-publico, .paridade-modal-fundo, .pv-lead-form, .pv-lightbox")) return;
+        // Ctrl/Cmd+clique num destaque testa o redirecionamento do
+        // Telegram igual à página pública, sem perder a seleção/edição.
+        if (event.ctrlKey || event.metaKey) {
+          const token = target.closest("[data-block-token]")?.getAttribute("data-block-token") ?? "";
+          if (token.startsWith("highlight:")) {
+            const highlight = config.highlights.find(item => item.id === token.slice("highlight:".length));
+            const href = highlight ? highlightTelegramHref(highlight) : null;
+            if (href) {
+              event.preventDefault(); event.stopPropagation();
+              window.open(href, "_blank", "noopener,noreferrer");
+              return;
+            }
+          }
+        }
         // Clique na prévia é edição: nunca segue link nem abre destino.
         event.preventDefault(); event.stopPropagation();
         onEditTarget(resolvePreviewEditTarget(target));

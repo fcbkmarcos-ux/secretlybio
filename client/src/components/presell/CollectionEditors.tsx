@@ -3,7 +3,7 @@ import { ArrowUpRight, GripVertical, ImagePlus, Link2, MessageCircle, Plus, Tras
 import { SiDiscord, SiFacebook, SiInstagram, SiOnlyfans, SiPinterest, SiSnapchat, SiSpotify, SiTelegram, SiThreads, SiTiktok, SiTwitch, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { IconType } from "react-icons";
 import { toast } from "sonner";
-import { buttonDestination, transformDefaults, type PresellConfig, type PresellButton, type PresellHighlight, type PresellSocial } from "@shared/presell";
+import { buttonDestination, highlightTelegramHref, isTelegramUrl, transformDefaults, validateTelegramLink, type PresellConfig, type PresellButton, type PresellHighlight, type PresellSocial } from "@shared/presell";
 import { BlockCardHeader, ColorField, EmojiField, Field, RangeField, ReorderButtons, SelectField, ToggleControl } from "./EditorControls";
 import { MediaPicker } from "./MediaPicker";
 import { VideoUploader } from "./VideoUploader";
@@ -435,7 +435,7 @@ const ratioDimensions: Record<Exclude<PresellHighlight["aspectRatio"], "auto" | 
 export const createDefaultHighlight = (config: PresellConfig): PresellHighlight => ({
   id: duplicateId(), internalName: `Destaque ${config.highlights.length + 1}`, title: "", category: "", description: "", imageUrl: "", destination: "", label: "", enabled: false, visible: true,
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, imageRotation: 0, imageFlipX: false, imageFlipY: false, imageFitMode: "fill", customAspectRatio: 1.5, inheritGlobalBorderColor: true, width: 360, height: 240, aspectRatio: config.layout.highlightAspect, shape: "card", borderColor: config.appearance.highlightColor, borderWidth: 1, borderRadius: 10, shadow: 16,
-  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5,
+  overlayColor: "#100d16", overlayOpacity: 0.75, textAlignment: "left", textPosition: "bottom", blurred: false, lockText: "Conteúdo bloqueado", autoPlay: true, gallery: [], galleryTransforms: [], videoUrl: "", ...transformDefaults("video"), cardHeight: 480, blurIntensity: 70, autoPlayInterval: 5, telegramRedirectEnabled: true, telegramOpenInNewTab: true,
 });
 export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = false, indexOffset = 0, onlyId, group }: { pageId: string; config: PresellConfig; setConfig: ConfigSetter; images: ImageRecord[]; hideAdd?: boolean; indexOffset?: number; onlyId?: string; group?: InspectorGroup }) {
   const show = (g: InspectorGroup) => !group || group === g;
@@ -497,14 +497,25 @@ export function HighlightsEditor({ pageId, config, setConfig, images, hideAdd = 
           <Field label="Categoria" value={item.category} maxLength={240} onChange={category => update(item.id, { category })} />
           <Field label="Texto de identificação" value={item.label} maxLength={240} onChange={label => update(item.id, { label })} />
           <Field label="Descrição" value={item.description} maxLength={4000} multiline onChange={description => update(item.id, { description })} />
-          <Field label="URL de destino" value={item.destination} maxLength={2048} placeholder="Opcional: https://..." onChange={destination => update(item.id, { destination })} help={linkError || "Sem URL, o cartão não executará ação nem terá href vazio."} />
+          <Field label="Link do Telegram" value={item.destination} maxLength={2048} placeholder="https://t.me/+..." onChange={destination => update(item.id, { destination })} help={(item.telegramRedirectEnabled ?? isTelegramUrl(item.destination)) ? (validateTelegramLink(item.destination) || "Clicando em qualquer parte do destaque, a pessoa vai direto pra esse grupo.") : (linkError || "Redirecionamento desligado: o clique não leva ao Telegram.")} />
         </div>
+        <ToggleControl variant="card" label="Redirecionar para o Telegram" help="O destaque inteiro vira um clique só: imagem, título e texto levam direto ao grupo, sem página no meio."
+          checked={item.telegramRedirectEnabled ?? isTelegramUrl(item.destination)} onChange={telegramRedirectEnabled => update(item.id, { telegramRedirectEnabled })}>
+          {(item.telegramRedirectEnabled ?? isTelegramUrl(item.destination)) && <>
+            <ToggleControl label="Abrir o grupo em nova aba" checked={item.telegramOpenInNewTab ?? true}
+              onChange={telegramOpenInNewTab => update(item.id, { telegramOpenInNewTab })} />
+            <button type="button" className="paridade-btn-soft" disabled={!highlightTelegramHref(item)}
+              onClick={() => { const href = highlightTelegramHref(item); if (href) window.open(href, "_blank", "noopener,noreferrer"); }}>
+              Testar link do Telegram</button>
+            <p className="field-help">Na prévia, clique normal edita; Ctrl+clique (ou Cmd+clique) no destaque testa o link.</p>
+          </>}
+        </ToggleControl>
         </>}
         {show("aparencia") && <>
         <RangeField label="Altura do destaque" value={item.cardHeight ?? 480} min={160} max={900} step={10} unit="px"
           onChange={cardHeight => update(item.id, { cardHeight })} />
         <p className="field-help paridade-field-help">Controla a altura do card na página: menor pra caber mais coisa embaixo, maior pra foto aparecer grande.</p>
-        <ToggleControl variant="card" label="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para a URL de destino, sem abrir a imagem."
+        <ToggleControl variant="card" label="Ofuscar imagem (borrar)" help="A foto fica borrada com Toque para ver por cima. Clicando, a pessoa vai direto para o Link do Telegram, sem abrir a imagem."
           checked={item.blurred} onChange={blurred => update(item.id, { blurred })} />
         {item.blurred && <ToggleControl variant="card" label="Sombra sobre a foto" help="Escurece embaixo da foto pra legenda ler melhor. Desligado, a foto fica limpa, sem overlay."
           checked={item.overlayOpacity > 0} onChange={on => update(item.id, { overlayOpacity: on ? 0.75 : 0 })}>
