@@ -444,18 +444,18 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
   // grupo, sem página intermediária. Config antigo ofuscado com outro
   // destino mantém o clique direto de antes; desligado/inválido abre a
   // imagem (sem ofuscar) em vez de quebrar.
-  const highlightClick = (item: PresellHighlight) => {
+  // A página pública é HTML renderizado no servidor, sem hidratação do
+  // React: um <button onClick> fica morto lá (foi o bug da grupinho
+  // free — foco/borda, mas nada navega). Com destino, o destaque sai
+  // como <a href> de verdade; na prévia do editor o clique normal é
+  // interceptado para editar e o Ctrl+clique testa o link.
+  const highlightLinkHref = (item: PresellHighlight): string | null => {
     const telegramHref = highlightTelegramHref(item);
-    if (telegramHref) {
-      const href = taggedHref(telegramHref, utmSource) ?? telegramHref;
-      if (item.telegramOpenInNewTab ?? true) window.open(href, "_blank", "noopener,noreferrer");
-      else window.location.assign(href);
-      return;
-    }
-    if (item.telegramRedirectEnabled === undefined && item.blurred) {
-      const href = taggedHref(item.destination, utmSource);
-      if (href) { window.open(href, "_blank", "noopener,noreferrer"); return; }
-    }
+    if (telegramHref) return taggedHref(telegramHref, utmSource) ?? telegramHref;
+    if (item.telegramRedirectEnabled === undefined && item.blurred) return taggedHref(item.destination, utmSource) ?? null;
+    return null;
+  };
+  const highlightClick = (item: PresellHighlight) => {
     if (!item.blurred) setOpenId(item.id);
   };
   if (!items.length) return null;
@@ -510,7 +510,14 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
     </span>
   );
   return <section className={`pv-highlights-section${compact ? " pv-highlights-compact" : ""}`} aria-label={config.sectionTitles.highlights || "Destaques"}>
-    <button type="button" style={heroButtonStyle} className={`${hero.blurred ? "pv-hero pv-hero-locked" : "pv-hero"}${compact ? " pv-hero-compact" : ""}`} key={hero.id} onClick={() => highlightClick(hero)} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={[hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal"}>{heroContents}</button>
+    {(() => {
+      const heroHref = highlightLinkHref(hero);
+      const heroClass = `${hero.blurred ? "pv-hero pv-hero-locked" : "pv-hero"}${compact ? " pv-hero-compact" : ""}`;
+      const heroLabel = [hero.title, hero.category, hero.description].filter(Boolean).join(". ") || "Abrir destaque principal";
+      return heroHref
+        ? <a style={heroButtonStyle} className={heroClass} key={hero.id} href={heroHref} target={(hero.telegramOpenInNewTab ?? true) ? "_blank" : undefined} rel="noopener noreferrer" data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={heroHref} aria-label={heroLabel}>{heroContents}</a>
+        : <button type="button" style={heroButtonStyle} className={heroClass} key={hero.id} onClick={() => highlightClick(hero)} data-analytics-event="highlight_click" data-analytics-id={hero.id} data-destination={taggedHref(hero.destination, utmSource) ?? ""} aria-label={heroLabel}>{heroContents}</button>;
+    })()}
     {rest.length > 0 && <>
     {config.textStyles.sectionTitle.visible && <h2 className="section-heading" style={textStyle(config.textStyles.sectionTitle)}><span>{config.sectionTitles.highlights || "EM DESTAQUE"}</span><i /></h2>}
     <div className={`highlight-grid pv-highlight-grid pv-highlight-cols-${config.layout.highlightColumns}`} style={{ gridTemplateColumns: `repeat(${config.layout.highlightColumns}, minmax(0, 1fr))`, gap: `${config.layout.spacingHorizontal}px` }}>
@@ -541,7 +548,12 @@ function PublicHighlights({ config, utmSource, onlyId, preview }: { config: Pres
             {item.label && <small className="pv-highlight-label" style={textStyle(config.textStyles.highlightLabel)} {...editAttr(preview, "field:Texto de identificação")}>{item.label}</small>}
           </div>}
         </>;
-        return <button type="button" className={`highlight pv-highlight pv-highlight--${item.shape}`} key={item.id} onClick={() => highlightClick(item)} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={[item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque"}>{contents}</button>;
+        const itemHref = highlightLinkHref(item);
+        const itemClass = `highlight pv-highlight pv-highlight--${item.shape}`;
+        const itemLabel = [item.title, item.category, item.description].filter(Boolean).join(". ") || "Abrir destaque";
+        return itemHref
+          ? <a className={itemClass} key={item.id} href={itemHref} target={(item.telegramOpenInNewTab ?? true) ? "_blank" : undefined} rel="noopener noreferrer" style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={itemHref} aria-label={itemLabel}>{contents}</a>
+          : <button type="button" className={itemClass} key={item.id} onClick={() => highlightClick(item)} style={style} data-analytics-event="highlight_click" data-analytics-id={item.id} data-destination={taggedHref(item.destination, utmSource) ?? ""} aria-label={itemLabel}>{contents}</button>;
       })}
     </div></>}
     {openItem && <HighlightLightbox item={openItem} utmSource={utmSource} onClose={() => setOpenId(null)} />}

@@ -53,26 +53,43 @@ function configWithHighlight(patch: Record<string, unknown>): PresellConfig {
 }
 
 describe("clique no destaque inteiro", () => {
-  it("clicar no título/texto leva direto ao Telegram em nova aba", () => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
-    const { container } = render(<PresellPageView config={configWithHighlight({})} standalone />);
-    fireEvent.click(container.querySelector(".pv-lock-caption")!);
-    expect(open).toHaveBeenCalledWith("https://t.me/+grupo", "_blank", "noopener,noreferrer");
+  // Regressão grupinho free (2027-01-01): a pública é HTML do servidor
+  // sem hidratação — destaque como <button onClick> não navega. Com
+  // redirecionamento, tem que sair <a href> de verdade.
+  it("destaque borrado da grupinho free sai como link de verdade pro Telegram", () => {
+    const { container } = render(<PresellPageView config={configWithHighlight({ destination: "https://t.me/+JuTkmdU5kz83NTAx", telegramRedirectEnabled: true, telegramOpenInNewTab: true })} standalone />);
+    const anchor = container.querySelector("a.pv-hero") as HTMLAnchorElement;
+    expect(anchor).not.toBeNull();
+    expect(anchor.getAttribute("href")).toBe("https://t.me/+JuTkmdU5kz83NTAx");
+    expect(anchor.target).toBe("_blank");
+    expect(anchor.rel).toContain("noopener");
+    // título, cadeado e legenda dentro do link (área inteira clicável)
+    expect(anchor.querySelector(".pv-lock-title")?.textContent).toContain("Destaques");
+    expect(anchor.querySelector(".pv-lock-center")).not.toBeNull();
+    expect(anchor.querySelector(".pv-lock-caption")?.textContent).toContain("veja tudo aqui");
+    expect(container.querySelector("button.pv-hero")).toBeNull();
   });
-  it("sem ofuscar também redireciona (área inteira clicável)", () => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
-    const { container } = render(<PresellPageView config={configWithHighlight({ blurred: false })} standalone />);
-    fireEvent.click(container.querySelector(".pv-hero")!);
-    expect(open).toHaveBeenCalledWith("https://t.me/+grupo", "_blank", "noopener,noreferrer");
+  it("sem ofuscar também é link; nova aba desligada navega na mesma", () => {
+    const { container } = render(<PresellPageView config={configWithHighlight({ blurred: false, telegramOpenInNewTab: false })} standalone />);
+    const anchor = container.querySelector("a.pv-hero") as HTMLAnchorElement;
+    expect(anchor.getAttribute("href")).toBe("https://t.me/+grupo");
+    expect(anchor.target).toBe("");
   });
-  it("desligado não redireciona e link inválido não quebra", () => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+  it("destaque da grade com Telegram também sai como link", () => {
+    const base = configWithHighlight({});
+    const second = { ...base.highlights[0], id: "h2", title: "Outro" };
+    const { container } = render(<PresellPageView config={{ ...base, highlights: [base.highlights[0], second], blockOrder: [] }} standalone />);
+    const gridAnchor = container.querySelector("a.pv-highlight") as HTMLAnchorElement;
+    expect(gridAnchor).not.toBeNull();
+    expect(gridAnchor.getAttribute("href")).toBe("https://t.me/+grupo");
+  });
+  it("desligado ou link inválido não vira link e não quebra", () => {
     const off = render(<PresellPageView config={configWithHighlight({ telegramRedirectEnabled: false })} standalone />);
-    fireEvent.click(off.container.querySelector(".pv-hero")!);
-    expect(open).not.toHaveBeenCalled();
+    expect(off.container.querySelector("a.pv-hero")).toBeNull();
+    expect(off.container.querySelector("button.pv-hero")).not.toBeNull();
     cleanup();
     const bad = render(<PresellPageView config={configWithHighlight({ destination: "https://exemplo.com", telegramRedirectEnabled: true })} standalone />);
-    fireEvent.click(bad.container.querySelector(".pv-hero")!);
-    expect(open).not.toHaveBeenCalled();
+    expect(bad.container.querySelector("a.pv-hero")).toBeNull();
+    expect(bad.container.querySelector("button.pv-hero")).not.toBeNull();
   });
 });
